@@ -1,0 +1,84 @@
+// blueprint.h - building a craft from parts (builder logic, host-testable).
+// A blueprint is just a Craft whose parts have local positions; state fields unused.
+#ifndef SKY_BLUEPRINT_H
+#define SKY_BLUEPRINT_H
+
+#include "craft.h"
+#include "world.h"
+
+// Empty craft with no parts.
+void blueprint_clear(Craft *bp);
+
+// Place the first part (root) at local (0,0). Returns index or -1.
+int blueprint_place_root(Craft *bp, int def);
+
+// Half-width (m) of part `pdef`'s body at local height `off` above its centre: linear
+// between botW (bottom) and topW (top); a 0 / unset topW or botW counts as w. Side parts
+// sit against this surface (placement and the builder ghost share it).
+float blueprint_surface_hw(int pdef, float off);
+// Widest surface half-width along a side part of height h centred at `off`: the part's
+// root sits clear of the parent over its whole length (a fin on a tapered pod never sinks in).
+float blueprint_side_hw(int pdef, float off, float h);
+// The same for a placed part P: a resized tank is a plain cylinder of its own width.
+float blueprint_part_side_hw(const Part *P, float off, float h);
+// Half-width of parent P where a side part `def` at height `off` touches it (legs: at the hinge hub).
+float blueprint_side_hw_for(const Part *P, int def, float off);
+// Side offset a landing leg really gets on parent P (its hinge hub stays on P); other parts: `off`.
+float blueprint_leg_off(int def, const Part *P, float off);
+
+// Candidate attach point for placing `def` near local point (px,py) (builder cursor,
+// metres). Searches free nodes of existing parts within `radius` metres.
+// On success fills parent, attach (ATT_*), offset (for radial: local y of the
+// attach point on the parent's side, relative to the parent centre) and returns 1.
+int blueprint_find_attach(const Craft *bp, int def, float px, float py, float radius,
+                          int *parent, int *attach, float *offset);
+
+// Attach `def` to parent at the given node. If `symmetry` and the attach is
+// radial (SIDE_L/R), also attaches a mirrored twin on the opposite side.
+// Returns index of the (first) new part or -1 (no room / overlapping / invalid).
+// New parts get stage -1; call blueprint_autostage afterwards.
+int blueprint_attach(Craft *bp, int def, int parent, int attach, float offset, int symmetry);
+
+// Remove part i and everything attached below it in the tree (children, recursively),
+// and its symmetry twin's subtree when `symmetry`. Root removal clears everything.
+void blueprint_remove(Craft *bp, int i, int symmetry);
+
+// Index of the topmost part whose rectangle contains (px,py), or -1.
+int blueprint_pick(const Craft *bp, float px, float py);
+
+// Same, but a miss falls back to the closest part within `slop` metres of the point.
+int blueprint_pick_slop(const Craft *bp, float px, float py, float slop);
+
+// Hand-staged design: give every unstaged stageable part (stage -1) one new stage placed
+// before the first stage holding a parachute (after everything if no parachute), shifting
+// the chute stages up. Existing stages keep their order.
+void blueprint_stage_new(Craft *bp);
+
+// Recompute every part's local x,y from the tree (parents first) — call after edits.
+void blueprint_layout(Craft *bp);
+// Re-stack a flying craft's parts on their nodes after part sizes changed (old saves, e.g. the
+// 2026-12-02 taller engines). Roots stay put, then everything shifts so the lowest point stays
+// where it was; mass/com refreshed, parked anchor kept. Returns 1 if anything moved.
+int craft_relayout(Craft *c);
+
+// Assign stages automatically: bottom-most engines fire first, then each decoupler
+// above them with the engines above it, parachutes last; legs and fairings get their own
+// stage after the engines above them. Matches what a player expects by default.
+void blueprint_autostage(Craft *bp);
+
+// Move part i to another stage (creates/compacts stage numbers).
+void blueprint_set_stage(Craft *bp, int i, int stage);
+
+// Validate for launch. Returns 1 if OK, else 0 and writes a short reason into msg
+// (e.g. "NEEDS A COMMAND POD", "NO PARTS").
+int blueprint_validate(const Craft *bp, char *msg, int msgLen);
+
+// Save / load as a small text file. Return 0 on success.
+int blueprint_save(const Craft *bp, const char *path);
+int blueprint_load(Craft *bp, const char *path);
+
+// Turn a blueprint into a live craft standing on the Earth launch pad at time t
+// (fuel full, temps ambient, crew = sum of seats, throttle 0, sas on).
+void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid);
+
+#endif

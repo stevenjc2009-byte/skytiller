@@ -1,0 +1,79 @@
+# builder_launch.txt - failed launch without a pod, save/clear/load, successful launch.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_pick tank 2x4
+cmd bp_drop 0 0
+cmd bp_pick heron
+cmd bp_drop 0 -2.7
+wait 4
+# GO (bar 6) -> refused
+touch 295 226
+wait 8
+shot bld_nopod
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick chute
+cmd bp_drop 0 1
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick splitter 2m
+cmd bp_drop 0 -6.65
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -10.8
+cmd bp_pick heron
+cmd bp_drop 0 -15.5
+cmd bp_pick side clamp
+cmd bp_drop 1.15 -10.8
+cmd bp_pick tank 1x4
+cmd bp_drop 1.9 -10.8
+cmd bp_pick cone 1m
+cmd bp_drop 1.9 -7.8
+cmd bp_pick kestrel
+cmd bp_drop 1.9 -13.8
+wait 4
+# drop the held part so the A below can never place one
+press B
+wait 3
+# SAVE (menu button top-right, then the SAVE row) -> slot 1
+touch 307 13
+wait 6
+shot bld_menu_open
+touch 160 64
+wait 6
+shot bld_save_dialog
+touch 100 85
+wait 6
+# slot 1 already holds a design: confirm SAVE OVER (A); harmless if it was empty
+press A
+wait 6
+# CLEAR (menu, CLEAR row) -> YES
+touch 307 13
+wait 6
+touch 160 114
+wait 6
+shot bld_clear_confirm
+touch 89 187
+wait 6
+shot bld_cleared
+# LOAD (menu, LOAD row) -> slot 1
+touch 307 13
+wait 6
+touch 160 89
+wait 6
+shot bld_load_dialog
+touch 100 85
+wait 8
+shot bld_loaded
+cmd bp_stats
+# GO -> flight
+touch 295 226
+wait 40
+shot bld_launched
+wait 10
+quit

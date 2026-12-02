@@ -1,0 +1,28 @@
+// flight_ap.h - the debug "FLY HERE AUTOMATICALLY" autopilot inside the flight scene:
+// starts it from the map's NAVIGATE TO panel, runs it every step (sim/autopilot.h), hands
+// control back on any flight input, and shows its status line on the top screen.
+#ifndef SKY_FLIGHT_AP_H
+#define SKY_FLIGHT_AP_H
+
+#include "../sim/world.h"
+
+// Start flying the active craft to `body` (toast + log). 0 = refused (toast says why).
+int flight_ap_start(World *w, int body);
+// Stop at once; toast "AUTOPILOT OFF" when `toast` and it was running.
+void flight_ap_stop(int toast);
+// Start flying the map's maneuver node: burn dv (SOI frame) centred on tNode. 0 = refused.
+int flight_ap_start_node(World *w, double tNode, Vec2d dv);
+int flight_ap_running(void);
+int flight_ap_node(void);            // 1 = running, flying the maneuver node
+int flight_ap_target(void);          // body it is flying to (-1 = none)
+// Once per step, before flight_controls' writes: a flight control used by the player stops
+// the autopilot. Returns 1 while it still flies (skip the stick / throttle / stage / warp keys).
+int flight_ap_check_input(int mapOpen);
+// Once per step, just before world_step: ap_update + ap_apply while it runs.
+void flight_ap_step(World *w, float dt);
+// Status panel (top screen, under the altitude panel): while running and a few s after.
+void flight_ap_draw_status(void);
+// Autotest: one log line with phase, status, SOI, Pe, Ap.
+void flight_ap_log_state(const World *w);
+
+#endif

@@ -1,0 +1,71 @@
+# e2e_launch.txt - whole game path with real buttons: title -> menu -> BUILD ROCKET ->
+# build (helper cmds) -> GO -> throttle, stage, tilt, booster separation, map, pause.
+wait 90
+shot e2e_title
+press A
+wait 20
+shot e2e_menu
+press A
+wait 30
+shot e2e_builder_empty
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick chute
+cmd bp_drop 0 1
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick splitter 2m
+cmd bp_drop 0 -6.65
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -10.8
+cmd bp_pick heron
+cmd bp_drop 0 -15.5
+cmd bp_pick side clamp
+cmd bp_drop 1.15 -10.8
+cmd bp_pick tank 1x4
+cmd bp_drop 1.9 -10.8
+cmd bp_pick cone 1m
+cmd bp_drop 1.9 -7.8
+cmd bp_pick kestrel
+cmd bp_drop 1.9 -13.8
+wait 10
+shot e2e_builder_rocket
+cmd bp_stats
+touch 295 226
+wait 40
+shot e2e_pad
+cmd fstate
+hold X 80
+release X
+press A
+wait 120
+shot e2e_liftoff
+cmd fstate
+hold CPAD_RIGHT 25
+release CPAD_RIGHT
+wait 300
+shot e2e_climb
+cmd fstate
+wait 600
+shot e2e_high
+cmd fstate
+press A
+wait 60
+shot e2e_booster_sep
+cmd fstate
+press SELECT
+wait 30
+shot e2e_map
+press SELECT
+wait 20
+press START
+wait 20
+shot e2e_pause
+press START
+wait 20
+cmd fstate
+quit

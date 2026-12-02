@@ -1,0 +1,116 @@
+# Map HUD-8 + GAME-2: crowded craft list (22 crafts) scrolled by NEXT, NEAREST and a drag;
+# then a maneuver node through the editor buttons: NEW NODE (at the next Ap), burn step
+# 100 m/s, PROGRADE held (repeats), radial out, slide along the orbit, DONE; then big burns
+# that leave Earth's SOI and that fall into the ground; then a node on the Moon-bound
+# craft whose small burn changes the Moon encounter. nodestate logs each step.
+cmd mapdemo
+wait 30
+cmd mapcrowd 18
+wait 10
+shot mn_list_crowd
+cmd mapstats
+touch 291 127 3
+wait 4
+touch 291 127 3
+wait 4
+touch 291 127 3
+wait 4
+touch 291 127 3
+wait 4
+touch 291 127 3
+wait 4
+touch 291 127 3
+wait 4
+touch 291 127 3
+wait 8
+shot mn_list_next7
+touch 238 127 3
+wait 8
+shot mn_list_nearest
+touch 238 127 3
+wait 8
+shot mn_list_nearest2
+drag 230 60 230 115 20
+wait 8
+shot mn_list_dragged
+touch 278 41 3
+wait 8
+shot mn_list_bodies
+touch 199 41 3
+wait 4
+# NEW NODE on the active craft (ORBITER), editor opens
+touch 279 162 3
+wait 10
+shot mn_node_new
+cmd nodestate
+# burn step 1 -> 10 -> 100 m/s, PROGRADE held 40 frames (12 presses = 1200 m/s)
+touch 238 116 3
+wait 3
+touch 238 116 3
+wait 3
+touch 41 162 40
+wait 12
+shot mn_node_pro
+cmd nodestate
+cmd mapstats
+# radial out x3, slide on (coarse) x2
+touch 278 162 3
+wait 3
+touch 278 162 3
+wait 3
+touch 278 162 3
+wait 3
+touch 296 85 3
+wait 3
+touch 296 85 3
+wait 12
+shot mn_node_radial
+cmd nodestate
+hold L 40
+release L
+wait 10
+shot mn_node_radial_far
+# DONE: back to the normal panel, node still drawn
+touch 239 201 3
+wait 10
+shot mn_node_done
+# escape: a big prograde burn leaves Earth's SOI (orbit around the Sun drawn)
+cmd node pro 3200
+cmd node rad 0
+wait 12
+hold L 60
+release L
+wait 10
+shot mn_node_escape
+cmd nodestate
+cmd mapstats
+# impact: node back to the Ap, a 150 m/s retrograde burn brings Pe under the ground
+cmd node ap
+cmd node pro -150
+wait 12
+touch 270 201 3
+wait 10
+shot mn_node_impact
+cmd nodestate
+# Moon-bound craft: control it, new node early on the transfer, small prograde burn
+cmd node clear
+cmd mapsel 1
+wait 4
+touch 203 162 3
+wait 6
+touch 279 162 3
+wait 4
+cmd node slide -0.45
+cmd node pro 12
+wait 14
+touch 239 201 3
+wait 6
+touch 270 201 3
+wait 6
+hold L 30
+release L
+wait 10
+shot mn_node_moon
+cmd nodestate
+cmd mapstats
+quit

@@ -1,0 +1,51 @@
+# ion_flight.txt - FEAT-4: probe + gas flask + Halo Ion + Sun Array in orbit, ion burn: plume, EC and gas falling.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick probe
+cmd bp_drop 0 0
+cmd bp_pick gas flask
+cmd bp_drop 0 -0.7
+cmd bp_pick halo ion
+cmd bp_drop 0 -1.6
+cmd bp_pick sun array
+cmd bp_drop 1.6 0
+wait 4
+press B
+wait 3
+# GO (bar 6)
+touch 295 226
+wait 120
+cmd orbit Earth 400000
+wait 30
+cmd fstate
+shot ion_fl_coast
+# open the Sun Array (it folds for launch): SYSTEMS tab, SOLAR is the only slot (121,160); 1.5 s to open
+touch 67 212 2
+wait 10
+touch 121 160 2
+wait 150
+shot ion_fl_solar_open
+cmd fstate
+# back to the CONTROL tab
+touch 67 160 2
+wait 10
+# light the engine (SPACE stage key = A) and open throttle
+press A
+wait 20
+cmd throttle 1
+wait 60
+shot ion_fl_burn
+cmd fstate
+cmd zoom 40
+wait 30
+shot ion_fl_burn_close
+wait 300
+shot ion_fl_burn_later
+cmd fstate
+cmd throttle 0
+wait 20
+shot ion_fl_off
+quit

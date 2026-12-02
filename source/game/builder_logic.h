@@ -1,0 +1,112 @@
+// builder_logic.h - pure builder helpers (no 3DS calls, host-tested in
+// tests/test_builder.c): part grid layout + hit test + scroll, category lists,
+// snapped ghost position, auto-fit zoom, part lookup by name, stage tidy-up.
+#ifndef SKY_BUILDER_LOGIC_H
+#define SKY_BUILDER_LOGIC_H
+
+#include "../sim/craft.h"
+
+// ---- bottom-screen layout (pixels, 320x240) ----
+// Bottom = building only: picker column (2 rows of 4 category tabs over the part
+// grid, or the stage list in STAGES mode) on the left, the build view on the right
+// over the full height (menu + zoom buttons in its top-right corner, STAGES + GO in
+// its bottom-right corner), "+" / "-" stage buttons bottom-left in STAGES mode.
+// Every readout lives on the top screen.
+#define BL_TAB_Y 0
+#define BL_TAB_H 22
+#define BL_TAB_COLS 4                 // 8 categories: 2 rows of 4
+#define BL_TAB_ROWS ((CAT_COUNT + BL_TAB_COLS - 1) / BL_TAB_COLS)
+#define BL_LEFT_W 132                 // part picker column (tabs + grid)
+#define BL_TAB_W (BL_LEFT_W / BL_TAB_COLS)
+#define BL_GRID_X 0
+#define BL_GRID_Y (BL_TAB_Y + BL_TAB_ROWS * BL_TAB_H + 2)
+#define BL_GRID_W BL_LEFT_W
+#define BL_GRID_H (BL_BAR_Y - 2 - BL_GRID_Y)   // down to the button row (4 rows)
+#define BL_GRID_COLS 3
+#define BL_CELL_W (BL_GRID_W / BL_GRID_COLS)
+#define BL_CELL_H 41
+#define BL_VIEW_X 134                 // build view: full height on the right
+#define BL_VIEW_Y 0
+#define BL_VIEW_W 186
+#define BL_VIEW_H 240
+#define BL_FIT_H 212                  // camera fit height: the view above the STAGES / GO row
+#define BL_BAR_Y 212                  // button row (GO, STAGES; "+" "-" in STAGES mode)
+#define BL_BAR_H 28
+#define BL_SROW_H 26                  // stage list row height
+#define BL_SLIST_H (BL_GRID_Y + BL_GRID_H)   // stage list: tabs + grid area (top 0)
+
+// 1 if (x,y) is over the part-selection area (tabs + grid / stage list): a part
+// dragged off the rocket and released here is deleted.
+int bl_in_delete_zone(float x, float y);
+// Camera fit of the local box into the build view (BL_VIEW_W x BL_FIT_H).
+void bl_view_fit(float minx, float miny, float maxx, float maxy, float *cx, float *cy, float *scale);
+// Stage list: row under screen y (scroll px) among n rows, or -1.
+int bl_stage_row_hit(float y, float scroll, int n);
+// Row a dragged stage lands on at screen y: clamped to 0..n-1.
+int bl_stage_drag_target(float y, float scroll, int n);
+// Largest stage-list scroll for n rows (0 when they all fit).
+float bl_stage_max_scroll(int n);
+
+// Category tab c's rectangle (screen px).
+void bl_tab_rect(int c, float *x, float *y, float *w, float *h);
+// Category tab under (x,y), or -1.
+int bl_tab_hit(float x, float y);
+
+// Parts of category `cat` the builder offers, in catalogue order. Returns count.
+int bl_cat_parts(int cat, int *out, int max);
+
+// Grid cell i's rectangle (screen px) for a scroll offset (px, >= 0).
+void bl_grid_cell(int i, float scroll, float *x, float *y, float *w, float *h);
+// Index of the cell under (x,y) among n cells, or -1 (outside grid / no cell).
+int bl_grid_hit(float x, float y, float scroll, int n);
+// Largest scroll offset for n cells (0 when they all fit).
+float bl_grid_max_scroll(int n);
+// Clamp a scroll offset into 0..max for n cells.
+float bl_grid_clamp_scroll(float scroll, int n);
+// Nearest whole-row scroll offset (clamped): the grid rests showing full rows only.
+float bl_grid_snap_scroll(float scroll, int n);
+
+// Local centre and flip a part `def` would get at the given attach node
+// (same rules as blueprint_attach). Returns 0 for a bad parent index.
+int bl_snap_pos(const Craft *bp, int def, int parent, int attach, float off,
+                float *x, float *y, int *flip);
+
+// Zoom/centre that fits the local box (with `margin` metres around it) into a
+// viewW x viewH pixel area, scale clamped to [minScale, maxScale].
+void bl_fit(float minx, float miny, float maxx, float maxy, float viewW, float viewH,
+            float margin, float minScale, float maxScale, float *cx, float *cy, float *scale);
+
+// Part id from a builder-offered name ("Tank 2x4", case/space-insensitive),
+// sprite name ("tank_2x4") or decimal index. -1 if none.
+int bl_find_part(const char *text);
+
+// Power / monopropellant / ore totals over a design: the sim's res_build_stats
+// (resources.h) plus part counts for the no-power warning.
+typedef struct {
+    float ecMax;        // EC stored (batteries, pods, probe, fuel cells)
+    float ecSun;        // EC/s made in full sunlight (solar + isotope cores)
+    float ecShade;      // EC/s made in shade (isotope cores)
+    float ecCell;       // EC/s extra from fuel cells while switched on
+    float ecUse;        // EC/s used with everything running (res_build_stats ecUseMax), >= 0
+    float monoMax;      // kg monopropellant
+    float oreMax;       // kg ore
+    float gasMax;       // kg ion gas
+    float ecIon;        // EC/s the ion engines draw at full throttle, >= 0
+    int nProbe;         // probe cores
+    int nSource;        // power sources (solar, isotope core, fuel cell)
+    int nRcs;           // RCS thrusters
+    int noPower;        // 1 = a probe and no power source: it goes dead when its battery runs out
+} BlRes;
+void bl_res_stats(const Craft *bp, BlRes *r);
+
+// Split text for a line of at most maxChars: returns the length of the first line,
+// breaking at the last space that fits (hard cut if none); *next = start of the rest.
+int bl_wrap(const char *text, int maxChars, const char **next);
+
+// Renumber used stages to 0..n-1 keeping their order (after removals).
+void bl_compact_stages(Craft *bp);
+
+// Parts of stage s (indices), returns count (<= max).
+int bl_stage_parts(const Craft *bp, int s, int *out, int max);
+
+#endif

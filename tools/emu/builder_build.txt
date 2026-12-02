@@ -1,0 +1,50 @@
+# builder_build.txt - empty builder, root pod by real touches, then a 2-stage
+# rocket with mirrored side boosters (clamp + tank + cone + engine) by cmds.
+wait 40
+cmd scene builder
+wait 30
+shot bld_empty
+# real touches: COMMAND tab, Acorn Pod cell, then tap the placement view
+touch 11 12
+wait 4
+touch 22 66
+wait 6
+shot bld_picked
+touch 227 92
+wait 10
+shot bld_root
+cmd bp_stats
+# upper stage
+cmd bp_pick chute
+cmd bp_drop 0 1
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick splitter 2m
+cmd bp_drop 0 -6.65
+# lower stage
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -10.8
+cmd bp_pick heron
+cmd bp_drop 0 -15.5
+wait 4
+shot bld_core
+# side boosters, symmetry on (default)
+cmd bp_pick side clamp
+cmd bp_drop 1.15 -10.8
+cmd bp_pick tank 1x4
+cmd bp_drop 1.9 -10.8
+cmd bp_pick cone 1m
+cmd bp_drop 1.9 -7.8
+cmd bp_pick kestrel
+cmd bp_drop 1.9 -13.8
+cmd bp_pick fin
+cmd bp_drop 2.75 -12
+wait 6
+shot bld_boosters
+cmd bp_stats
+cmd bp_where 0 0
+cmd bp_where 0 -10.8
+wait 30
+quit

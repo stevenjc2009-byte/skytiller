@@ -1,0 +1,151 @@
+// builder_menu.c - the builder's button rectangles (shared with builder_bot.c), the menu
+// (top-right button / START) and the save / load / clear / overwrite dialogs. Split out of
+// builder.c on 2026-12-02 to keep it under 400 lines.
+#include "builder.h"
+#include "game.h"
+#include "scene.h"
+#include "../platform/input.h"
+#include "../platform/log.h"
+#include "../ui/ui.h"
+
+static int tap_rect(void (*rect)(int, float *, float *, float *, float *), int k) {
+    float x, y, w, h;
+    rect(k, &x, &y, &w, &h);
+    return ui_tap(x, y, w, h);
+}
+
+// Bottom-screen button rectangles shared with builder_bot.c (via the same maths).
+void bld_bar_rect(int k, float *x, float *y, float *w, float *h) {
+    *w = 44.0f;
+    *h = (float)BL_BAR_H - 2.0f;
+    *x = 2.0f + (float)k * 45.3f;
+    *y = (float)BL_BAR_Y + 1.0f;
+}
+void bld_menu_btn_rect(float *x, float *y, float *w, float *h) {   // view top-right corner
+    *w = *h = 22.0f;
+    *x = (float)(BL_VIEW_X + BL_VIEW_W) - 24.0f;
+    *y = (float)BL_VIEW_Y + 2.0f;
+}
+void bld_zoom_rect(int k, float *x, float *y, float *w, float *h) {   // view: 0 + / 1 -, left of the menu
+    *w = *h = 22.0f;
+    *x = (float)(BL_VIEW_X + BL_VIEW_W) - 48.0f - (float)k * 24.0f;
+    *y = (float)BL_VIEW_Y + 2.0f;
+}
+void bld_modal_rect(int k, float *x, float *y, float *w, float *h) {
+    // k 0..5 = slots (2 columns), 6 = close/no, 7 = yes
+    if (k < BLD_SLOTS) {
+        *w = 112.0f; *h = 30.0f;
+        *x = 44.0f + (float)(k % 2) * 120.0f;
+        *y = 70.0f + (float)(k / 2) * 34.0f;
+    } else {
+        *w = 70.0f; *h = 26.0f;
+        *x = k == 6 ? 206.0f : 44.0f;   // aligned to the slot grid edges (44..276)
+        *y = 174.0f;
+    }
+}
+void bld_menu_rect(int k, float *x, float *y, float *w, float *h) {   // menu rows BMI_*
+    *w = 150.0f;
+    *h = 22.0f;
+    *x = 85.0f;
+    *y = 28.0f + (float)k * 25.0f;
+}
+int bld_menu_enabled(int k) {
+    const Craft *bp = &g_game.blueprint;
+    if (k == BMI_CLEAR) return bp->nparts > 0;
+    if (k == BMI_FLIP)
+        return g_bld.sel >= 0 && g_bld.sel < bp->nparts &&
+               !(g_parts[bp->parts[g_bld.sel].def].nodes & NODE_RADIAL);
+    return 1;
+}
+
+void bld_open_modal(int m) {
+    g_bld.modal = m;   // the slot list is kept current by bld_save_slot, no rescan here
+    if (m == BM_MENU) log_printf("builder: menu open");
+}
+
+void bld_toggle_sym(void) {
+    g_bld.sym = !g_bld.sym;
+    bld_toast(g_bld.sym ? "SYMMETRY ON" : "SYMMETRY OFF", 0);
+}
+
+// The menu (top-right button / START): the old bar's BACK SAVE LOAD CLEAR AUTO SYM,
+// plus FLIP PART (was in the tool strip) and RESUME.
+static void update_menu(void) {
+    if (input_pressed(KEY_B) || input_pressed(KEY_START) || tap_rect(bld_menu_rect, BMI_RESUME)) {
+        g_bld.modal = BM_NONE;
+        log_printf("builder: menu closed");
+        return;
+    }
+    for (int k = 1; k < BMI_COUNT; k++) {
+        if (!bld_menu_enabled(k) || !tap_rect(bld_menu_rect, k)) continue;
+        log_printf("builder: menu item %d", k);
+        switch (k) {
+        case BMI_SAVE: bld_open_modal(BM_SAVE); break;
+        case BMI_LOAD: bld_open_modal(BM_LOAD); break;
+        case BMI_CLEAR: bld_open_modal(BM_CLEAR); break;
+        case BMI_AUTO: g_bld.modal = BM_NONE; bld_autostage(); break;
+        case BMI_SYM: bld_toggle_sym(); break;   // the menu stays open, showing ON / OFF
+        case BMI_FLIP: g_bld.modal = BM_NONE; bld_flip_selected(); break;
+        case BMI_QUIT:
+            g_bld.modal = BM_NONE;
+            if (!scene_set_by_name("menu", NULL)) bld_toast("NO MENU YET", 1);
+            break;
+        default: break;
+        }
+        return;
+    }
+}
+
+void bld_update_modal(void) {
+    if (g_bld.modal == BM_MENU) {
+        update_menu();
+        return;
+    }
+    if (input_pressed(KEY_B) || tap_rect(bld_modal_rect, 6)) {
+        // NO goes back to the list
+        g_bld.modal = g_bld.modal == BM_OVERWRITE ? BM_SAVE : g_bld.modal == BM_REPLACE ? BM_LOAD : BM_NONE;
+        return;
+    }
+    if (g_bld.modal == BM_OVERWRITE) {
+        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, 7)) {
+            bld_save_slot(g_bld.pendSlot);
+            g_bld.modal = BM_NONE;
+        }
+        return;
+    }
+    if (g_bld.modal == BM_REPLACE) {
+        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, 7)) {
+            bld_load_slot(g_bld.pendSlot);
+            g_bld.modal = BM_NONE;
+        }
+        return;
+    }
+    if (g_bld.modal == BM_CLEAR) {
+        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, 7)) {
+            bld_clear();
+            g_bld.modal = BM_NONE;
+        }
+        return;
+    }
+    for (int k = 0; k < BLD_SLOTS; k++) {
+        if (!tap_rect(bld_modal_rect, k)) continue;
+        if (g_bld.modal == BM_SAVE && g_bld.slotParts[k] != -1) {
+            g_bld.pendSlot = k;            // a saved design is there: ask first
+            g_bld.modal = BM_OVERWRITE;
+            return;
+        }
+        if (g_bld.modal == BM_SAVE) bld_save_slot(k);
+        else if (g_bld.slotParts[k] >= 0) {
+            if (bld_design_dirty()) {      // unsaved work would be lost: ask first
+                g_bld.pendSlot = k;
+                g_bld.modal = BM_REPLACE;
+                return;
+            }
+            bld_load_slot(k);
+        }
+        else if (g_bld.slotParts[k] == BLD_SLOT_DAMAGED) { bld_toast("THAT DESIGN IS DAMAGED", 1); return; }
+        else { bld_toast("THAT SLOT IS EMPTY", 1); return; }
+        g_bld.modal = BM_NONE;
+        return;
+    }
+}

@@ -1,0 +1,85 @@
+# plane_wings.txt - FEAT-1: the plane parts in the builder (built plane, part info, AERO and
+# ENGINE tabs), then the demo plane in flight on Earth: placed at 1500 m, 160 m/s east, nose
+# prograde, jet staged at 25 % throttle, SAS off, elevator trimmed nose-up by holding the pad
+# (trim walks 0.2/s), then hands off with physics warp; fstate logs the altitude as it goes.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -3.1
+cmd bp_pick swift jet
+cmd bp_drop 0 -6.5
+cmd bp_pick short wing
+cmd bp_drop 0.74 -3.0
+cmd bp_pick elevator
+cmd bp_drop 0.72 -4.9
+cmd bp_stats
+wait 6
+# whole plane at the default zoom (R zooms in; 40 frames cut off the nose and the jet)
+shot pl_bld_plane
+hold R 40
+release ALL
+wait 4
+shot pl_bld_plane_close
+cmd bp_pick long wing
+cmd bp_cat 4
+wait 6
+shot pl_bld_aero_tab
+cmd bp_pick gale jet
+cmd bp_cat 2
+wait 6
+shot pl_bld_engine_tab
+cmd bp_pick elevator
+wait 6
+shot pl_bld_elevator_info
+# ---- flight ----
+cmd demo plane
+wait 40
+cmd alt 1500
+cmd vel 160 0
+cmd point pro
+press DUP
+wait 2
+press A
+wait 2
+cmd throttle 0.25
+wait 4
+cmd fstate
+hold CPAD_RIGHT 90
+release ALL
+cmd zoom 10
+wait 30
+shot pl_fly_trim
+cmd fstate
+cmd warp 3
+wait 600
+cmd fstate
+cmd warp 0
+cmd zoom 12
+wait 6
+shot pl_fly_level_a
+cmd zoom 30
+wait 4
+shot pl_fly_level_close
+cmd zoom 3
+wait 4
+shot pl_fly_level_far
+cmd warp 3
+wait 600
+cmd fstate
+cmd warp 0
+cmd zoom 12
+wait 6
+shot pl_fly_level_b
+cmd warp 3
+wait 600
+cmd fstate
+cmd warp 0
+wait 6
+shot pl_fly_level_c
+log
+quit

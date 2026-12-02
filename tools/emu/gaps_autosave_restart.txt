@@ -1,0 +1,17 @@
+# gaps_autosave_restart.txt - run right after gaps_autosave.txt (the SD card keeps
+# crafts/autosave.txt between runs): on a fresh boot the 5-part design comes back.
+# Then empties the builder and leaves, which removes autosave.txt (cleanup).
+wait 40
+cmd scene builder
+wait 20
+log restart-before
+cmd bp_autosave 1
+wait 10
+log restart-restored
+cmd bp_stats
+shot gas_restart_restored
+cmd bp_clear
+cmd scene menu
+wait 20
+log restart-cleared
+quit

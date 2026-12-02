@@ -1,0 +1,37 @@
+# Flight: capsule re-entry. Basic craft at 34 km (top of the air is 30 km) doing
+# 1.7 km/s and falling 400 m/s; drop the tank, heat shield forward (nose retrograde),
+# physics warp, plasma + heating, camera cycle (D-pad down), arm the chute.
+cmd demo basic
+wait 20
+cmd alt 34000 Earth
+cmd vel 1700 -400
+cmd point retro
+press A
+wait 2
+press A
+wait 30
+cmd point retro
+cmd zoom 8
+cmd fstate
+press DDOWN
+wait 20
+shot flight_reentry_camera
+press DDOWN
+wait 2
+press DRIGHT
+press DRIGHT
+press DRIGHT
+wait 150
+shot flight_reentry_plasma
+cmd fstate
+wait 150
+shot flight_reentry_hot
+cmd fstate
+wait 150
+shot flight_reentry_late
+cmd fstate
+press A
+wait 900
+shot flight_reentry_after
+cmd fstate
+quit

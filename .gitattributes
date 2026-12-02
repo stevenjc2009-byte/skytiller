@@ -1,0 +1,11 @@
+# Text files are stored and checked out with LF; the 3DS tools and gcc are fine with it.
+* text=auto eol=lf
+
+# Binary assets and build outputs: never touch their bytes.
+*.png binary
+*.wav binary
+*.bnr binary
+*.icn binary
+*.cia binary
+*.3dsx binary
+*.elf binary

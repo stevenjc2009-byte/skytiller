@@ -1,0 +1,107 @@
+# bui_tabs.txt - builder screens after the 8-tab palette + top-screen stats move.
+# Opens every category tab by a real tap (2 rows of 4 tabs: row 1 y 11, row 2 y 33,
+# columns x 16 49 82 115), scrolls the long tabs (FUEL 14 parts, UTILITY 13) by
+# dragging the grid up, then part cards in hand from POWER / MINING / RCS and a
+# rocket with solar, battery, RCS and drill parts. Shots: tab_* (bottom screen),
+# top_* (top screen), copied to docs/screens/parts by hand.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+wait 4
+touch 16 11
+wait 6
+shot tab_command_1
+touch 49 11
+wait 6
+shot tab_fuel_1
+# drag the grid up one row (starts on a cell: it is picked, then the grid scrolls)
+drag 66 190 66 120 12
+wait 8
+shot tab_fuel_2
+touch 82 11
+wait 6
+shot tab_engines_1
+touch 115 11
+wait 6
+shot tab_coupling_1
+touch 16 33
+wait 6
+shot tab_aero_1
+touch 49 33
+wait 6
+shot tab_utility_1
+drag 66 190 66 120 12
+wait 8
+shot tab_utility_2
+touch 82 33
+wait 6
+shot tab_power_1
+touch 115 33
+wait 6
+shot tab_mining_1
+# part cards: a part in hand from each new category (real tap on a grid cell)
+touch 82 33
+wait 6
+touch 22 67
+wait 6
+shot top_hand_power_sun_tile
+cmd bp_pick sun array
+wait 6
+shot top_hand_power_sun_array
+cmd bp_pick fuel cell
+wait 6
+shot top_hand_power_fuel_cell
+touch 115 33
+wait 6
+touch 22 67
+wait 6
+shot top_hand_mining_drill
+cmd bp_pick ore refinery
+wait 6
+shot top_hand_mining_refinery
+cmd bp_pick puffer quad
+wait 6
+shot top_hand_rcs_quad
+cmd bp_pick mono tank 1m
+wait 6
+shot top_hand_mono_tank
+cmd bp_pick heron
+wait 6
+shot top_hand_engine
+# a probe with no power source: the warning line
+cmd bp_pick mote probe
+cmd bp_drop 0 0
+wait 6
+press B
+wait 4
+shot top_probe_no_power
+cmd bp_stats
+# a lander: pod, battery, tank, engine, with RCS, solar wings and a drill on the tank side
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick acorn pod
+cmd bp_drop 0 0
+cmd bp_pick battery 1m
+cmd bp_drop 0 -0.9
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -3.5
+cmd bp_pick wren
+cmd bp_drop 0 -6.3
+cmd bp_pick puffer quad
+cmd bp_drop 0.8 -1.3
+cmd bp_pick sun wing
+cmd bp_drop 0.8 -2.4
+cmd bp_pick ore drill
+cmd bp_drop 0.9 -4.2
+wait 6
+press B
+wait 4
+shot top_rocket_power_rcs_drill
+cmd bp_stats
+# select the drill on the rocket: card shows ON ROCKET + its stage
+cmd bp_select 0.9 -4.2
+wait 6
+shot top_selected_drill
+wait 10
+quit

@@ -1,0 +1,20 @@
+# fair_base.txt - baseline look: today's fairing over a probe payload, a tank selected.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick probe
+cmd bp_drop 0 0
+cmd bp_pick fairing_2
+cmd bp_drop 0 -0.5
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick heron
+cmd bp_drop 0 -6.1
+wait 8
+cmd bp_stats
+shot fb_build
+cmd bp_select 0 -2.7
+wait 4
+shot fb_sel

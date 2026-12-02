@@ -1,0 +1,56 @@
+# flight_sweep3.txt - X held from the builder launch does not throttle up; A mashed as the
+# rocket crashes does not pick REVERT on the crash panel.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+wait 6
+# launch with X and keep holding it
+hold X 40
+cmd fstate
+release X
+wait 4
+hold X 20
+release X
+cmd fstate
+cmd throttle 0
+# drop it from 400 m at 250 m/s down: crash
+cmd alt 400
+cmd vel 0 -250
+wait 20
+press A
+wait 15
+press A
+wait 15
+press A
+wait 15
+press A
+wait 15
+press A
+wait 15
+press A
+wait 15
+press A
+wait 15
+shot sw3_crash_panel
+cmd fstate
+wait 48
+cmd fstate
+press A
+wait 12
+press A
+cmd fstate
+wait 24
+cmd fstate
+press A
+wait 40
+shot sw3_after_fresh_A
+cmd fstate
+quit

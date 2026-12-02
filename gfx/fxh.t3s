@@ -1,0 +1,6 @@
+--atlas -f rgba8888 -z auto
+fxh/canopy_semi.png
+fxh/canopy_full.png
+fxh/canopy_lines.png
+fxh/drogue_full.png
+fxh/drogue_semi.png

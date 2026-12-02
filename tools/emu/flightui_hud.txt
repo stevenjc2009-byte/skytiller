@@ -1,0 +1,38 @@
+# Flight HUD: DELTA-V / TWR / BURN panel (top left) and TO AP / TO PE (bottom right).
+# Pad, thrusting, an eccentric orbit, then a landing (the orbit rows must go away).
+cmd demo twostage
+wait 30
+shot hud_pad
+cmd fstate
+press A
+wait 5
+cmd throttle 1
+wait 90
+shot hud_ascent
+cmd fstate
+cmd throttle 0
+cmd orbit Earth 120000
+wait 30
+shot hud_orbit_circ
+cmd fstate
+# prograde burn: raises the apoapsis (the orbit comes from the live state, not a cmd)
+cmd point pro
+cmd throttle 1
+wait 40
+cmd throttle 0
+wait 20
+shot hud_orbit_ap
+cmd fstate
+# retrograde burn long enough to dip the periapsis under the surface
+cmd point retro
+cmd throttle 1
+wait 120
+cmd throttle 0
+wait 20
+shot hud_orbit_pe
+cmd fstate
+cmd land Earth
+wait 60
+shot hud_landed
+cmd fstate
+quit

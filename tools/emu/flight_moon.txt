@@ -1,0 +1,35 @@
+# Flight: lander standing on the Moon. EVA (touch), walk, plant a flag (Y),
+# walk back and board (B), lift off again.
+cmd demo lander_top
+wait 20
+cmd land Moon
+cmd alt 6 Moon
+wait 420
+shot flight_moon_landed
+cmd fstate
+touch 134 212 2
+wait 60
+shot flight_moon_eva
+cmd fstate
+hold CPAD_RIGHT 90
+release ALL
+wait 30
+press Y
+wait 20
+shot flight_moon_flag
+cmd fstate
+hold CPAD_LEFT 90
+release ALL
+wait 30
+cmd fstate
+press B
+wait 30
+shot flight_moon_boarded
+cmd fstate
+hold X 70
+release X
+press A
+wait 120
+shot flight_moon_liftoff
+cmd fstate
+quit

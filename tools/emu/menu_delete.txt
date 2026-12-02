@@ -1,0 +1,20 @@
+# saves: delete slot 3 with confirm, then load slot 1 (needs seeded slot files)
+wait 20
+cmd scene saves
+wait 10
+press DDOWN
+wait 3
+press DDOWN
+wait 3
+press X
+wait 6
+press A
+wait 10
+shot menu_deleted
+press DUP
+press DUP
+wait 4
+press A
+wait 20
+log after-load
+quit

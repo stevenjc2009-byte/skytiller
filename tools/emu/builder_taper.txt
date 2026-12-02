@@ -1,0 +1,78 @@
+# builder_taper.txt - radial parts on tapered bodies: fins on the Acorn Pod near its narrow top,
+# a held ghost over a side attach point, landing legs on a tank, fairings (2 m shell + cap).
+# Touches: zoom + button (283,13); bp_clear resets the view (no FIT button any more).
+# Pixels from bp_where at these zooms. The ghost is held by a 1-frame drag from a view point onto
+# the part picker (x 60): the in-view touch sample leaves the ghost on, and touch-up outside the
+# view does not drop.
+wait 40
+cmd scene builder
+wait 30
+cmd bp_clear
+
+# ---- (a)+(b) fins on the pod ----
+cmd bp_pick pod1
+cmd bp_drop 0 0
+wait 4
+touch 283 13
+wait 4
+touch 283 13
+wait 4
+shot bld_taper_pod_bare
+cmd bp_pick fin
+# ghost over the pod's right side, near the top (local 1.0, 0.5 -> px 262, 88 at scale 35.3)
+drag 262 88 60 88 1
+wait 6
+shot bld_taper_ghost_fin
+cmd bp_stats
+# place it (symmetry on -> twin on the left)
+cmd bp_drop 1.0 0.5
+wait 6
+shot bld_taper_fins
+cmd bp_stats
+
+# ---- (c) landing legs on a tank ----
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+wait 4
+touch 283 13
+wait 4
+cmd bp_pick lander legs
+# ghost near the tank's lower right (local 1.4,-4.2 -> px 262, 161 at scale 25.2)
+drag 262 161 60 161 1
+wait 6
+shot bld_taper_ghost_legs
+cmd bp_drop 1.4 -4.2
+wait 6
+shot bld_taper_legs
+cmd bp_stats
+
+# ---- (d) fairing 2 m around the pod, then a taller payload under a fairing ----
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick fairing 2m
+cmd bp_drop 0 -0.9
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -3.1
+wait 4
+touch 283 13
+wait 4
+shot bld_taper_fairing_pod
+cmd bp_stats
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -1.9
+cmd bp_pick fairing 2m
+cmd bp_drop 0 -3.3
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -5.5
+wait 6
+shot bld_taper_fairing_tall
+cmd bp_stats
+wait 10
+quit

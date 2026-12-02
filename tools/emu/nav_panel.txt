@@ -1,0 +1,58 @@
+# NAVIGATE TO (map): two-stage craft in a low Earth orbit, open the map, tap the Moon in
+# the body list -> the panel shows the transfer numbers; FIT ORBIT shows the burn point and
+# the path after the burn on the top screen; B closes the panel. Then Mars from the list,
+# the Sun (refused), Earth (already there) and a tap on empty space (closes).
+cmd demo twostage
+wait 20
+cmd orbit Earth 80000
+wait 30
+press SELECT
+wait 30
+shot nav_map_before
+# body list (BODIES tab, focus Earth): EARTH 49-60, MOON 60-71, SUN 71-82
+# BODIES tab, then the second body row (the focus body: list rows 49-60, 60-71, ...)
+touch 278 41 3
+wait 4
+touch 230 65 3
+wait 90
+shot nav_moon_panel
+touch 270 201 3
+wait 20
+shot nav_moon_burnpoint
+cmd fstate
+press B
+wait 10
+shot nav_closed
+# Mars: NEXT BODY until Mars is focused (Earth home list: Earth Moon Sun Mercury Venus Mars ...)
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 10
+shot nav_mars_focus
+cmd nav Mars
+wait 120
+shot nav_mars_panel
+touch 270 201 3
+wait 20
+shot nav_mars_burnpoint
+# Sun: refused with a reason
+cmd nav Sun
+wait 30
+shot nav_sun_refused
+# already orbiting the target: no burn rows, no burn marker
+cmd nav Earth
+wait 30
+shot nav_already_there
+# tap empty space (header) closes it
+cmd nav Moon
+wait 30
+touch 160 16 3
+wait 10
+shot nav_tap_close
+quit

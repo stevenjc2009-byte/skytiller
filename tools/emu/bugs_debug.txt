@@ -1,0 +1,54 @@
+# DEBUG MENU CLEAN DEBRIS: settings DEBUG MENU on, 3 debris crafts, pause > DEBUG > CLEAN, then settings back OFF.
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+press B
+wait 10
+cmd demo lander_top
+wait 40
+cmd extra debris
+cmd extra debris
+cmd extra debris
+cmd extra
+wait 10
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 10
+shot bugs_debug_menu
+touch 240 128 3
+wait 10
+shot bugs_debug_cleaned
+touch 240 128 3
+wait 10
+shot bugs_debug_cleaned_again
+cmd fstate
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 8
+shot bugs_debug_settings_off
+quit

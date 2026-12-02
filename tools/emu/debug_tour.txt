@@ -1,0 +1,161 @@
+# DEBUG tour: teleport the lander to every body: LAND (settle, shot, fstate) then VIEW (shot).
+# Sun and Jupiter have no surface: LAND is refused (log 'tp refused'), the craft stays put.
+cmd demo lander_top
+wait 20
+cmd tp Sun land
+wait 150
+shot tour_sun_land
+cmd tpcheck
+cmd tp Sun orbit
+wait 60
+shot tour_sun_orbit
+cmd tpcheck
+cmd tp Sun view
+wait 20
+shot tour_sun_view
+cmd tpcheck
+cmd tp Mercury land
+wait 150
+shot tour_mercury_land
+cmd tpcheck
+cmd tp Mercury orbit
+wait 60
+shot tour_mercury_orbit
+cmd tpcheck
+cmd tp Mercury view
+wait 20
+shot tour_mercury_view
+cmd tpcheck
+cmd tp Venus land
+wait 150
+shot tour_venus_land
+cmd tpcheck
+cmd tp Venus orbit
+wait 60
+shot tour_venus_orbit
+cmd tpcheck
+cmd tp Venus view
+wait 20
+shot tour_venus_view
+cmd tpcheck
+cmd tp Earth land
+wait 150
+shot tour_earth_land
+cmd tpcheck
+cmd tp Earth orbit
+wait 60
+shot tour_earth_orbit
+cmd tpcheck
+cmd tp Earth view
+wait 20
+shot tour_earth_view
+cmd tpcheck
+cmd tp Moon land
+wait 150
+shot tour_moon_land
+cmd tpcheck
+cmd tp Moon orbit
+wait 60
+shot tour_moon_orbit
+cmd tpcheck
+cmd tp Moon view
+wait 20
+shot tour_moon_view
+cmd tpcheck
+cmd tp Mars land
+wait 150
+shot tour_mars_land
+cmd tpcheck
+cmd tp Mars orbit
+wait 60
+shot tour_mars_orbit
+cmd tpcheck
+cmd tp Mars view
+wait 20
+shot tour_mars_view
+cmd tpcheck
+cmd tp Phobos land
+wait 150
+shot tour_phobos_land
+cmd tpcheck
+cmd tp Phobos orbit
+wait 60
+shot tour_phobos_orbit
+cmd tpcheck
+cmd tp Phobos view
+wait 20
+shot tour_phobos_view
+cmd tpcheck
+cmd tp Deimos land
+wait 150
+shot tour_deimos_land
+cmd tpcheck
+cmd tp Deimos orbit
+wait 60
+shot tour_deimos_orbit
+cmd tpcheck
+cmd tp Deimos view
+wait 20
+shot tour_deimos_view
+cmd tpcheck
+cmd tp Jupiter land
+wait 150
+shot tour_jupiter_land
+cmd tpcheck
+cmd tp Jupiter orbit
+wait 60
+shot tour_jupiter_orbit
+cmd tpcheck
+cmd tp Jupiter view
+wait 20
+shot tour_jupiter_view
+cmd tpcheck
+cmd tp Io land
+wait 150
+shot tour_io_land
+cmd tpcheck
+cmd tp Io orbit
+wait 60
+shot tour_io_orbit
+cmd tpcheck
+cmd tp Io view
+wait 20
+shot tour_io_view
+cmd tpcheck
+cmd tp Europa land
+wait 150
+shot tour_europa_land
+cmd tpcheck
+cmd tp Europa orbit
+wait 60
+shot tour_europa_orbit
+cmd tpcheck
+cmd tp Europa view
+wait 20
+shot tour_europa_view
+cmd tpcheck
+cmd tp Ganymede land
+wait 150
+shot tour_ganymede_land
+cmd tpcheck
+cmd tp Ganymede orbit
+wait 60
+shot tour_ganymede_orbit
+cmd tpcheck
+cmd tp Ganymede view
+wait 20
+shot tour_ganymede_view
+cmd tpcheck
+cmd tp Callisto land
+wait 150
+shot tour_callisto_land
+cmd tpcheck
+cmd tp Callisto orbit
+wait 60
+shot tour_callisto_orbit
+cmd tpcheck
+cmd tp Callisto view
+wait 20
+shot tour_callisto_view
+cmd tpcheck
+quit

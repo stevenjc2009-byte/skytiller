@@ -1,0 +1,31 @@
+# two crewed pods: EVA + POD buttons, POD cycles the pod, EVA leaves from the chosen one
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -1.9
+cmd bp_pick pod1
+cmd bp_drop 0 -4.0
+cmd bp_pick kestrel
+cmd bp_drop 0 -5.6
+press B
+wait 6
+cmd bp_stats
+shot pods_build
+touch 295 226
+wait 40
+cmd tp Moon land
+wait 150
+shot pods_control
+touch 156 212 2
+wait 10
+shot pods_p2
+cmd zoom 10
+touch 118 212 2
+wait 90
+shot pods_eva_p2
+quit

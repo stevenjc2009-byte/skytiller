@@ -1,0 +1,38 @@
+# Flight: two-stage craft placed in an 80 km Earth orbit. Orbit HUD, rails warp
+# with the D-pad, open the map with SELECT, close it, pause menu.
+cmd demo twostage
+wait 20
+cmd orbit Earth 80000
+wait 60
+shot flight_orbit
+cmd fstate
+press DRIGHT
+press DRIGHT
+press DRIGHT
+press DRIGHT
+press DRIGHT
+wait 60
+shot flight_orbit_warp
+cmd fstate
+press SELECT
+wait 30
+shot flight_orbit_map
+cmd fstate
+hold CPAD_LEFT 30
+release ALL
+press SELECT
+wait 30
+press DLEFT
+press DLEFT
+press DLEFT
+press DLEFT
+press DLEFT
+wait 20
+shot flight_orbit_back
+press START
+wait 10
+shot flight_pause
+press START
+wait 10
+cmd fstate
+quit

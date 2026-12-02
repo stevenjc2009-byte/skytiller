@@ -1,0 +1,23 @@
+--atlas -f rgba8888 -z auto
+fx/flame_core.png
+fx/flame_outer.png
+fx/flame_vac.png
+fx/smoke.png
+fx/spark.png
+fx/explosion_0.png
+fx/explosion_1.png
+fx/explosion_2.png
+fx/explosion_3.png
+fx/explosion_4.png
+fx/explosion_5.png
+fx/plasma_glow.png
+fx/plasma_streak.png
+fx/soft_circle.png
+fx/star.png
+fx/canopy_semi.png
+fx/canopy_full.png
+fx/canopy_lines.png
+fx/sun_glow.png
+fx/gas_jet.png
+fx/drogue_full.png
+fx/drogue_semi.png

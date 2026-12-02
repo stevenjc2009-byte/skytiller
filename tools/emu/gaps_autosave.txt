@@ -1,0 +1,37 @@
+# gaps_autosave.txt - the builder autosave (autotest builds restore it only when a script
+# asks: "cmd bp_autosave 1"). A design left in the builder is written to
+# crafts/autosave.txt on leaving and comes back into an empty builder on re-entry.
+# Ends with the 5-part design in the builder, so the quit writes it again:
+# gaps_autosave_restart.txt then checks it survived a restart.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_autosave 1
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -7.6
+cmd bp_pick kestrel
+cmd bp_drop 0 -9.8
+wait 4
+log autosave-built
+cmd bp_stats
+# leave: builder_leave queues the autosave on the save worker
+cmd scene menu
+wait 20
+# empty the design in memory (the builder is not open, so nothing is autosaved):
+# it can now only come back from the file
+cmd bp_clear
+log autosave-reenter
+cmd scene builder
+wait 20
+log autosave-restored
+cmd bp_stats
+shot gas_restored
+quit

@@ -1,0 +1,187 @@
+# planets_tex.txt - FEAT-6: every body's own texture (tools/art/planet_bodies.py + planet_earth.py):
+# the far view, from orbit, and the map disc, for all 13 bodies.
+cmd demo lander_top
+wait 20
+cmd tp Sun view
+wait 40
+shot view_sun
+cmd tp Sun orbit
+wait 60
+shot orbit_sun
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_sun
+press SELECT
+wait 10
+cmd tp Mercury view
+wait 40
+shot view_mercury
+cmd tp Mercury orbit
+wait 60
+shot orbit_mercury
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_mercury
+press SELECT
+wait 10
+cmd tp Venus view
+wait 40
+shot view_venus
+cmd tp Venus orbit
+wait 60
+shot orbit_venus
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_venus
+press SELECT
+wait 10
+cmd tp Earth view
+wait 40
+shot view_earth
+cmd tp Earth orbit
+wait 60
+shot orbit_earth
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_earth
+press SELECT
+wait 10
+cmd tp Moon view
+wait 40
+shot view_moon
+cmd tp Moon orbit
+wait 60
+shot orbit_moon
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_moon
+press SELECT
+wait 10
+cmd tp Mars view
+wait 40
+shot view_mars
+cmd tp Mars orbit
+wait 60
+shot orbit_mars
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_mars
+press SELECT
+wait 10
+cmd tp Phobos view
+wait 40
+shot view_phobos
+cmd tp Phobos orbit
+wait 60
+shot orbit_phobos
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_phobos
+press SELECT
+wait 10
+cmd tp Deimos view
+wait 40
+shot view_deimos
+cmd tp Deimos orbit
+wait 60
+shot orbit_deimos
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_deimos
+press SELECT
+wait 10
+cmd tp Jupiter view
+wait 40
+shot view_jupiter
+cmd tp Jupiter orbit
+wait 60
+shot orbit_jupiter
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_jupiter
+press SELECT
+wait 10
+cmd tp Io view
+wait 40
+shot view_io
+cmd tp Io orbit
+wait 60
+shot orbit_io
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_io
+press SELECT
+wait 10
+cmd tp Europa view
+wait 40
+shot view_europa
+cmd tp Europa orbit
+wait 60
+shot orbit_europa
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_europa
+press SELECT
+wait 10
+cmd tp Ganymede view
+wait 40
+shot view_ganymede
+cmd tp Ganymede orbit
+wait 60
+shot orbit_ganymede
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_ganymede
+press SELECT
+wait 10
+cmd tp Callisto view
+wait 40
+shot view_callisto
+cmd tp Callisto orbit
+wait 60
+shot orbit_callisto
+press SELECT
+wait 20
+hold L 20
+release L
+wait 6
+shot map_callisto
+press SELECT
+wait 10
+quit

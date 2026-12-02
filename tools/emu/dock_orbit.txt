@@ -1,0 +1,32 @@
+# Docking (GAME-3): ship A (pod1 + 1 m port on the nose) in a sunlit Earth orbit; ship B
+# (pod3 + port, 1 crew) appears nose to nose 2.5 m away closing at 0.5 m/s -> the rendezvous
+# panel shows PORT GAP / CLOSING; the ports meet and the two become one craft (DOCKED).
+# SYSTEMS tab: CREW moves A's pilot into B's pod, UNDOCK splits them and they drift apart.
+cmd dockcraft
+wait 20
+cmd tp Earth orbit
+wait 30
+cmd zoom 14
+cmd dockspawn 2.5 0.5
+wait 30
+cmd dockstate
+shot dock_before
+wait 300
+cmd dockstate
+wait 60
+cmd dockstate
+shot dock_after
+touch 67 212 2
+wait 15
+shot dock_systems
+touch 177 160 2
+wait 15
+cmd dockstate
+shot dock_transfer
+touch 121 160 2
+wait 15
+cmd dockstate
+wait 75
+cmd dockstate
+shot dock_undock
+quit

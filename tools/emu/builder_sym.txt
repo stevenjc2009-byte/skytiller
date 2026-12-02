@@ -1,0 +1,41 @@
+# builder_sym.txt - symmetry off/on with real touches, fins dragged from the grid.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -4.7
+cmd bp_pick heron
+cmd bp_drop 0 -9.4
+wait 4
+cmd bp_where 1.25 -7.5
+cmd bp_where -1.25 -3
+# SYMMETRY off: menu button, SYMMETRY row, RESUME
+touch 307 13
+wait 6
+touch 160 164
+wait 4
+touch 160 39
+wait 4
+# AERO tab (row 2, first), then drag the Fin cell into the view next to the tank's right side
+touch 16 33
+wait 4
+drag 22 107 243 141 20
+wait 6
+shot bld_sym_off
+cmd bp_stats
+# SYMMETRY back on (menu), second fin dragged to the left side -> twin appears on the right
+touch 307 13
+wait 6
+touch 160 164
+wait 4
+touch 160 39
+wait 4
+drag 22 107 211 85 20
+wait 6
+shot bld_sym_on
+cmd bp_stats
+wait 10
+quit

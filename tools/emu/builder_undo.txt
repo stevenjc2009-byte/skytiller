@@ -1,0 +1,60 @@
+# builder_undo.txt - UNDO / REDO in the rocket builder: build pod / 2x4 / 2x8 / Heron + a fin pair,
+# delete the 2x8 by dragging it onto the picker (its fins go too, the Heron moves up to close the gap), UNDO (button) brings the
+# design back, REDO (button) deletes again, UNDO by D-pad left, REDO by D-pad right.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -8.7
+cmd bp_pick heron
+cmd bp_drop 0 -13.4
+cmd bp_pick fin
+cmd bp_drop 1.4 -9.5
+wait 6
+cmd bp_stats
+shot und_1_design
+# delete the 2x8 (px y 126) by dragging it to the picker
+log delete-2x8
+drag 227 126 60 161 20
+wait 8
+cmd bp_stats
+shot und_2_deleted
+# UNDO button
+touch 160 226
+wait 8
+cmd bp_stats
+shot und_3_undone
+# REDO button
+touch 205 226
+wait 8
+cmd bp_stats
+shot und_4_redone
+# UNDO by D-pad left, then REDO by D-pad right
+press LEFT 2
+wait 8
+cmd bp_stats
+shot und_5_undo_key
+press RIGHT 2
+wait 8
+cmd bp_stats
+shot und_6_redo_key
+# undo all the way: nothing to undo toast
+cmd bp_undo
+cmd bp_undo
+cmd bp_undo
+cmd bp_undo
+cmd bp_undo
+cmd bp_undo
+cmd bp_undo
+cmd bp_undo
+wait 6
+cmd bp_stats
+shot und_7_all_undone
+wait 10
+quit

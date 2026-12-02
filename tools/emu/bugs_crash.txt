@@ -1,0 +1,21 @@
+# crash menu: SWITCH TO NEAREST CRAFT shows with a survivor, skips the wait on a button, hides with none
+wait 90
+cmd demo lander_top
+wait 60
+cmd extra
+wait 10
+cmd wreck
+wait 20
+shot bugs_crash_waiting
+press X
+wait 30
+shot bugs_crash_menu
+cmd fstate
+press A
+wait 30
+shot bugs_crash_switched
+cmd fstate
+cmd wreck
+wait 130
+shot bugs_crash_nosurvivor
+quit

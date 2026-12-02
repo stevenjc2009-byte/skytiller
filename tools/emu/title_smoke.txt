@@ -1,0 +1,6 @@
+wait 60
+shot title
+press A
+wait 20
+shot after_a
+quit

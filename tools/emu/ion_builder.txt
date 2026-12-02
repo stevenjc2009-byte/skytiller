@@ -1,0 +1,31 @@
+# ion_builder.txt - FEAT-4: the Halo Ion engine and Gas Flask in the builder: palette, card, totals.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick probe
+cmd bp_drop 0 0
+cmd bp_pick gas flask
+cmd bp_drop 0 -0.7
+cmd bp_pick halo ion
+cmd bp_drop 0 -1.6
+cmd bp_pick sun array
+cmd bp_drop 1.6 0
+cmd bp_stats
+wait 10
+shot ion_bld_stack
+# select the engine: its card shows thrust, Isp, ION USE
+cmd bp_select 0 -1.6
+wait 6
+shot ion_bld_engine_card
+cmd bp_select 0 -0.7
+wait 6
+shot ion_bld_flask_card
+cmd bp_pick halo ion
+wait 6
+shot ion_bld_palette_engine
+cmd bp_pick gas flask
+wait 6
+shot ion_bld_palette_flask
+quit

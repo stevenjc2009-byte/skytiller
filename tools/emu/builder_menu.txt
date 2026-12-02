@@ -1,0 +1,96 @@
+# builder_menu.txt - the hamburger menu (top-right button / START) and each of its rows by real touch.
+# Menu button (307,13); rows at x 160: RESUME 39, SAVE 64, LOAD 89, CLEAR 114, AUTO STAGES 139,
+# SYMMETRY 164, FLIP PART 189, QUIT 214. Modal NO button (241,187).
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick fin
+cmd bp_drop 1.2 -2.7
+wait 6
+# open by tapping the menu button; nothing selected -> FLIP PART greyed
+touch 307 13
+wait 6
+shot bld_menu
+log flip-greyed-tap
+touch 160 189
+wait 4
+shot bld_menu_flip_greyed
+# SYMMETRY row: toggles, menu stays open showing OFF, then back ON
+touch 160 164
+wait 6
+shot bld_menu_sym_off
+touch 160 164
+wait 4
+# RESUME closes
+log resume
+touch 160 39
+wait 6
+shot bld_menu_resumed
+# START opens and START closes
+log start-open
+press START
+wait 6
+shot bld_menu_start
+press START
+wait 6
+# select the engine (stack part), FLIP PART from the menu
+cmd bp_select 0 -5.6
+touch 307 13
+wait 6
+shot bld_menu_flip_on
+log flip
+touch 160 189
+wait 6
+cmd bp_stats
+# AUTO STAGES
+touch 307 13
+wait 6
+log auto
+touch 160 139
+wait 6
+cmd bp_stats
+# SAVE -> the slot list, B back
+touch 307 13
+wait 6
+log save
+touch 160 64
+wait 6
+shot bld_menu_save
+press B
+wait 6
+# LOAD -> the slot list, B back
+touch 307 13
+wait 6
+log load
+touch 160 89
+wait 6
+shot bld_menu_load
+press B
+wait 6
+# CLEAR -> asks; NO keeps the design
+touch 307 13
+wait 6
+log clear
+touch 160 114
+wait 6
+shot bld_menu_clear_ask
+touch 241 187
+wait 6
+cmd bp_stats
+# QUIT -> the main menu
+touch 307 13
+wait 6
+log quit
+touch 160 214
+wait 30
+shot bld_menu_quit
+wait 6
+quit

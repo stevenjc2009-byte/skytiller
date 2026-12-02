@@ -1,0 +1,104 @@
+# builder_stages.txt - STAGES mode by real touch: open it, select a stage row, tap parts in / out
+# (twin goes along; a tank says it has no stage), + / - stages, hold-and-drag a row to reorder,
+# GO with an unstaged part (warns, still launches; empty stages compacted on launch).
+# Rows: x 60, row r (1..) at y 26*r - 13. Bar: + (69,226), - (114,226), STAGES (250,226), GO (295,226).
+# Parts (bp_where): Heron (0,-15.5) 227 178; tank 2x8 (0,-10.8) 227 136; right Kestrel 244 163.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick chute
+cmd bp_drop 0 1
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick splitter 2m
+cmd bp_drop 0 -6.65
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -10.8
+cmd bp_pick heron
+cmd bp_drop 0 -15.5
+cmd bp_pick side clamp
+cmd bp_drop 1.15 -10.8
+cmd bp_pick tank 1x4
+cmd bp_drop 1.9 -10.8
+cmd bp_pick cone 1m
+cmd bp_drop 1.9 -7.8
+cmd bp_pick kestrel
+cmd bp_drop 1.9 -13.8
+wait 6
+cmd bp_where 0 -15.5
+cmd bp_where 1.9 -13.8
+cmd bp_stats
+# STAGES button: the stage list replaces the tabs + grid
+log stages-open
+touch 250 226
+wait 6
+shot bld_stages
+# tap row 1: selected, its parts highlighted in the view
+touch 60 13
+wait 6
+shot bld_stage_selected
+# tap the Heron: out of stage 1 (unstaged marker), tap again: back in
+log heron-out
+touch 227 178
+wait 6
+shot bld_stage_part_out
+cmd bp_stats
+touch 227 178
+wait 6
+# tap the 2x8 tank: it has no stage (toast)
+log tank-no-stage
+touch 227 136
+wait 4
+shot bld_stage_no_stage
+# right Kestrel out with its twin, then back in
+log kestrel-out
+touch 244 163
+wait 6
+cmd bp_stats
+touch 244 163
+wait 6
+# + adds an empty stage after row 1, - deletes it again
+log plus
+touch 69 226
+wait 6
+shot bld_stage_added
+log minus
+touch 114 226
+wait 6
+cmd bp_stats
+# select row 4 (the chute) and delete it: the chute is left with no stage
+log chute-stage-delete
+touch 60 91
+wait 6
+touch 114 226
+wait 6
+shot bld_stage_deleted
+cmd bp_stats
+# hold row 2 (side clamps) for 0.4 s, then drag it down to row 3: reordered
+log reorder
+drag 60 39 60 65 300
+wait 6
+shot bld_stage_reorder
+cmd bp_stats
+# an empty stage after row 1 (compacted away on launch)
+touch 60 13
+wait 6
+touch 69 226
+wait 6
+cmd bp_stats
+# GO: "1 PART HAS NO STAGE", then it launches anyway
+log go
+touch 295 226
+wait 20
+shot bld_go_warn
+wait 90
+shot bld_go_launched
+cmd bp_stats
+wait 6
+quit

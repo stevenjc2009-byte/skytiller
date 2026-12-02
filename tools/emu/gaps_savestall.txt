@@ -1,0 +1,96 @@
+# gaps_savestall.txt - worst frame around each pressed save, one event per >2 s so
+# the 1-second "max" window in each line holds only that event. Needs (gaps-locked.py
+# 'stall' job seeds it): saves/slot0.sav a real flight, slot1/slot2 absent, crafts/slot2.txt absent.
+# Events: flight SAVE (new flight -> looks up slot 0, saves to slot 2), SAVE again (same
+# slot), builder SAVE to empty design slot 2, saves screen DELETE of slot 2.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+wait 6
+press X
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+press START
+wait 6
+press DDOWN
+wait 3
+log ev-flight-save
+press A
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+shot gss_flight_saved
+log ev-flight-save-again
+press A
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+press START
+wait 10
+cmd scene builder
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+touch 307 13
+wait 6
+touch 160 64
+wait 6
+log ev-builder-save
+touch 220 85
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+shot gss_builder_saved
+cmd scene saves
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+press DDOWN
+wait 3
+press X
+wait 6
+log ev-delete
+press A
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+wait 20
+shot gss_deleted
+log ev-end
+quit

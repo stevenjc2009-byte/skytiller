@@ -1,0 +1,35 @@
+// collide.h - terrain contact for crafts: every part corner (+ deployed leg feet) is a
+// penalty spring + damper + Coulomb friction point. Impacts over a part's crash
+// tolerance destroy the part (EV_EXPLODE). Host-compilable.
+#ifndef SKY_COLLIDE_H
+#define SKY_COLLIDE_H
+
+#include "world.h"
+
+typedef struct {
+    Vec2d force;     // world-frame total contact force (N)
+    double torque;   // N*m about the com (CCW +)
+    int contacts;    // points touching
+    Vec2d nsum;      // sum of contact normals
+    int wet;         // parts in the sea (buoyancy + water drag, collide_water.c)
+} ContactOut;
+
+// Contacts of craft ci in the state given RELATIVE to its SOI body (r, v), with
+// orientation rot/angv. checkImpacts: destroy parts hit faster than their tolerance.
+// gRef: ground radius under the com at r (= |r| - collide_altitude(soi, r)); the caller
+// passes it so the terrain is not sampled again here.
+void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double angv,
+                      int checkImpacts, double gRef, ContactOut *out);
+
+// The sea (Earth only): buoyancy, drag and splash impacts of every part below sea level,
+// ADDED to out (collide_contacts calls it last).
+void collide_water(World *w, int ci, Vec2d r, Vec2d v, double rot, double angv, int checkImpacts,
+                   ContactOut *out);
+
+// Static sink (m) of a craft resting on n hard contact points (for spawning at rest).
+double collide_rest_sink(int npoints);
+
+// Altitude of the craft's com above the terrain (or the sea over it) directly below it (m).
+double collide_altitude(int body, Vec2d r);
+
+#endif

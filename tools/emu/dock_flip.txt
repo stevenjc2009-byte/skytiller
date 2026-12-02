@@ -1,0 +1,22 @@
+# dock_flip.txt - docking ports drawn the right way up: one on a tank's nose (face up) and one
+# hung under the tank (face down, art turned over). 2026-12-02 fix for ports under a stack.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick tank_1x4
+cmd bp_drop 0 0
+cmd bp_pick dock_1
+cmd bp_drop 0 2.65
+cmd bp_pick dock_1
+cmd bp_drop 0 -2.65
+cmd bp_stats
+wait 10
+shot dock_flip_builder
+# zoom in on the stack so the two port faces are easy to compare
+hold R 40
+release ALL
+wait 4
+shot dock_flip_close
+quit

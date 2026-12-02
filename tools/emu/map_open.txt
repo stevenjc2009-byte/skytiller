@@ -1,0 +1,29 @@
+# Orbital map: open (active craft orbit), select the Moon-bound craft, fit its
+# orbit, look at the encounter, zoom out with L, focus the Moon, whole system.
+cmd mapdemo
+wait 30
+shot map_open
+cmd mapstats
+cmd mapsel 1
+touch 270 201 3
+wait 10
+shot map_transfer
+cmd mapstats
+touch 176 201 3
+wait 10
+shot map_encounter
+cmd mapstats
+hold R 20
+release R
+wait 5
+shot map_encounter_zoomed
+hold L 70
+release L
+wait 5
+shot map_zoomout
+# NEXT BODY (bottom button): focus is Moon (from FOCUS ENC) -> next = Sun
+touch 160 162 3
+wait 10
+shot map_sun_system
+cmd mapstats
+quit

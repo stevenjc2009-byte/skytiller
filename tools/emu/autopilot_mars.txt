@@ -1,0 +1,179 @@
+# AUTOPILOT to Mars through the real UI: Settings > DEBUG MENU ON, NAVTEST craft (RTG) in
+# an 80 km Earth orbit, pause > DEBUG > AUTOPILOT ON, map, NEXT BODY to Mars, tap it (NAVIGATE TO), tap
+# FLY HERE AUTOMATICALLY, then hands off: it waits for the window, burns, time-warps, fixes
+# the course, captures. apstate + a picture every 900 frames. Checked by tools/emu/ap_check.py
+# (DONE in Mars orbit). Turns the setting back OFF at the end.
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+press B
+wait 10
+cmd navcraft
+wait 20
+cmd orbit Earth 80000
+wait 30
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 10
+touch 194 128 3
+wait 10
+shot ap_mars_debug_on
+press START
+wait 20
+press SELECT
+wait 30
+# NEXT BODY x5 (Earth home list: Earth Moon Sun Mercury Venus Mars), then tap the Mars row
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 5
+touch 160 162 3
+wait 10
+shot ap_mars_focus
+# BODIES tab, then the Mars row. Earth home list = Earth Moon Sun Mercury Venus Mars Jupiter:
+# 7 bodies fill the 7 rows, so nothing scrolls and Mars is row 6 (rows 49-60, 60-71, ... 104-115)
+touch 278 41 3
+wait 4
+touch 230 110 3
+wait 150
+shot ap_mars_panel
+touch 238 59 3
+wait 30
+shot ap_mars_started
+cmd apstate
+press SELECT
+wait 30
+wait 870
+cmd apstate
+shot ap_mars_01
+wait 870
+cmd apstate
+shot ap_mars_02
+wait 870
+cmd apstate
+shot ap_mars_03
+wait 870
+cmd apstate
+shot ap_mars_04
+wait 870
+cmd apstate
+shot ap_mars_05
+wait 870
+cmd apstate
+shot ap_mars_06
+wait 870
+cmd apstate
+shot ap_mars_07
+wait 870
+cmd apstate
+shot ap_mars_08
+wait 870
+cmd apstate
+shot ap_mars_09
+wait 870
+cmd apstate
+shot ap_mars_10
+wait 870
+cmd apstate
+shot ap_mars_11
+wait 870
+cmd apstate
+shot ap_mars_12
+wait 870
+cmd apstate
+shot ap_mars_13
+wait 870
+cmd apstate
+shot ap_mars_14
+wait 870
+cmd apstate
+shot ap_mars_15
+wait 870
+cmd apstate
+shot ap_mars_16
+wait 870
+cmd apstate
+shot ap_mars_17
+wait 870
+cmd apstate
+shot ap_mars_18
+wait 870
+cmd apstate
+shot ap_mars_19
+wait 870
+cmd apstate
+shot ap_mars_20
+wait 870
+cmd apstate
+shot ap_mars_21
+wait 870
+cmd apstate
+shot ap_mars_22
+wait 870
+cmd apstate
+shot ap_mars_23
+wait 870
+cmd apstate
+shot ap_mars_24
+wait 870
+cmd apstate
+shot ap_mars_25
+wait 870
+cmd apstate
+shot ap_mars_26
+wait 870
+cmd apstate
+shot ap_mars_27
+wait 870
+cmd apstate
+shot ap_mars_28
+wait 870
+cmd apstate
+shot ap_mars_29
+wait 870
+cmd apstate
+shot ap_mars_30
+wait 870
+cmd apstate
+shot ap_mars_31
+wait 870
+cmd apstate
+shot ap_mars_32
+press SELECT
+wait 30
+shot ap_mars_arrival_map
+cmd apstate
+cmd fstate
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 8
+quit

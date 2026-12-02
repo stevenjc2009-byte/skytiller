@@ -1,0 +1,14 @@
+--atlas -f rgba8888 -z auto
+planets/earth.png
+planets/sun.png
+planets/mercury.png
+planets/venus.png
+planets/moon.png
+planets/mars.png
+planets/phobos.png
+planets/deimos.png
+planets/jupiter.png
+planets/io.png
+planets/europa.png
+planets/ganymede.png
+planets/callisto.png

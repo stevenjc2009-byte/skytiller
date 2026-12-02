@@ -1,0 +1,217 @@
+// flight_pause.c - pause overlay (START): RESUME / SAVE / QUICKSAVE / QUICKLOAD / GOALS /
+// REVERT TO LAUNCH / BACK TO BUILDER / MAIN MENU, by touch or D-pad + A. When the active craft is lost
+// the same menu style shows CRAFT DESTROYED with SWITCH TO NEAREST CRAFT (only while another
+// craft survives) / REVERT / BUILDER / MENU. Any button skips the wait before it appears.
+#include <3ds.h>
+#include <stdio.h>
+#include "flight.h"
+#include "debugmenu.h"
+#include "../gfx/draw.h"
+#include "../gfx/font.h"
+#include "../gfx/gfx.h"
+#include "../gfx/sprites.h"
+#include "../platform/input.h"
+#include "../platform/log.h"
+#include "../platform/save.h"
+#include "worldsave_fmt.h"
+#include "../ui/ui.h"
+
+#define BTN_X 60.0f
+#define BTN_W 200.0f
+#define BTN_H 36.0f
+#define DESTROYED_DELAY 1.5f   // s of watching the wreck before the panel appears (any button skips it)
+#define DESTROYED_GUARD 0.25f  // s after it appears that A is ignored: a mashed staging key must not pick REVERT
+
+enum { A_RESUME, A_SAVE, A_QSAVE, A_QLOAD, A_GOALS, A_REVERT, A_BUILDER, A_MENU, A_DEBUG, A_SWITCH };
+
+// SAVE chosen: 1 = "SAVING..." shows for a frame, then the save is queued; 2 = the save
+// worker is writing job s_saveJob ("SAVING..." stays up until the file is on the card).
+static int s_savePending, s_saveJob;
+
+typedef struct {
+    const char *label;
+    int icon, act;
+} PauseItem;
+
+static const PauseItem s_pause[] = {
+    { "RESUME", SPR_UI_PLAY, A_RESUME },
+    { "SAVE", SPR_UI_SAVE, A_SAVE },
+    { "QUICKSAVE", SPR_UI_SAVE, A_QSAVE },
+    { "QUICKLOAD", SPR_UI_LAUNCH, A_QLOAD },
+    { "GOALS", SPR_UI_MAP, A_GOALS },
+    { "REVERT TO LAUNCH", SPR_UI_LAUNCH, A_REVERT },
+    { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
+    { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
+};
+// Same list plus DEBUG (Settings > DEBUG MENU ON); rows are packed closer to fit the screen.
+static const PauseItem s_pauseDbg[] = {
+    { "RESUME", SPR_UI_PLAY, A_RESUME },
+    { "SAVE", SPR_UI_SAVE, A_SAVE },
+    { "QUICKSAVE", SPR_UI_SAVE, A_QSAVE },
+    { "QUICKLOAD", SPR_UI_LAUNCH, A_QLOAD },
+    { "GOALS", SPR_UI_MAP, A_GOALS },
+    { "REVERT TO LAUNCH", SPR_UI_LAUNCH, A_REVERT },
+    { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
+    { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
+    { "DEBUG", SPR_UI_MAP, A_DEBUG },
+};
+static const PauseItem s_dead[] = {
+    { "SWITCH TO NEAREST CRAFT", SPR_UI_ARROW_RIGHT, A_SWITCH },   // dropped when nothing survives
+    { "REVERT TO LAUNCH", SPR_UI_LAUNCH, A_REVERT },
+    { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
+    { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
+};
+
+int flight_destroyed_panel(void) {
+    return !g_fl.paused && g_fl.destroyedT >= DESTROYED_DELAY;
+}
+
+static const PauseItem *items(int *n, float *y0) {
+    if (g_fl.paused && g_game.settings.debugMenu) {
+        *n = (int)(sizeof s_pauseDbg / sizeof s_pauseDbg[0]);
+        *y0 = 6.0f;
+        return s_pauseDbg;
+    }
+    if (g_fl.paused) {
+        *n = (int)(sizeof s_pause / sizeof s_pause[0]);
+        *y0 = 6.0f;
+        return s_pause;
+    }
+    *n = (int)(sizeof s_dead / sizeof s_dead[0]);
+    *y0 = 62.0f;
+    if (world_nearest_craft(&g_game.world) >= 0) return s_dead;
+    *n -= 1;                  // nothing to switch to: hide the first row
+    *y0 = 78.0f;
+    return s_dead + 1;
+}
+
+// 8 rows (9 with DEBUG) fill the 240 px touch screen; the 3-row crash panel keeps big buttons.
+static float pitch(int n) { return n > 8 ? 26.0f : n > 5 ? 29.0f : 44.0f; }
+static float btn_h(int n) { return n > 8 ? 24.0f : n > 5 ? 27.0f : BTN_H; }
+
+static void switch_nearest(void) {
+    World *w = &g_game.world;
+    int idx = world_nearest_craft(w);
+    char buf[40], nm[24];
+    if (idx < 0) return;
+    world_set_active(w, idx);
+    wsfmt_display_name(nm, (int)sizeof nm, w->crafts[idx].name, "CRAFT");
+    snprintf(buf, sizeof buf, "SWITCHED TO %s", nm);
+    flight_msg_drop("CRASHED");   // another craft is flown now
+    flight_msg(buf, UI_GOOD);
+    log_printf("flight: crash menu -> craft %d", idx);
+}
+
+static void run(int act) {
+    g_fl.pauseNote[0] = 0;
+    // Leaving the crash panel: the wreck is not a flight to CONTINUE.
+    if (!g_fl.paused && (act == A_BUILDER || act == A_MENU)) g_game.flightActive = 0;
+    switch (act) {
+    case A_RESUME: g_fl.paused = 0; break;
+    case A_SAVE: s_savePending = 1; break;   // written next frame, after "SAVING..." shows
+    case A_QSAVE:   // queued at once; the flight goes on and shows QUICKSAVED
+        flight_act_quicksave();
+        g_fl.paused = 0;
+        g_fl.heldMask = input_held();
+        break;
+    case A_QLOAD: flight_act_quickload(); break;   // loads when the read is back (resets g_fl)
+    case A_GOALS: g_fl.goalsOpen = 1; break;
+    case A_REVERT: g_fl.paused = 0; flight_act_revert(); break;
+    case A_BUILDER: g_fl.paused = 0; flight_act_scene("builder"); break;
+    case A_MENU: g_fl.paused = 0; flight_act_scene("menu"); break;
+    case A_DEBUG: debugmenu_open(); break;
+    case A_SWITCH: switch_nearest(); break;
+    default: break;
+    }
+}
+
+void flight_pause_update(void) {
+    int n, i;
+    float y0;
+    const PauseItem *it = items(&n, &y0);
+    if (g_fl.paused && g_fl.goalsOpen) {
+        flight_goals_update();
+        return;
+    }
+    if (g_fl.paused && flight_quickload_busy()) return;   // QUICKLOAD is reading: no input
+    if (s_savePending == 1) {   // "SAVING..." has been on screen for a frame: queue the save
+        int before = save_last_job();
+        flight_act_save();
+        s_saveJob = save_last_job() != before ? save_last_job() : 0;
+        s_savePending = s_saveJob ? 2 : 0;
+        return;
+    }
+    if (s_savePending == 2) {   // the SD write runs on the save worker; the menu waits for it
+        int st = save_job_status(s_saveJob);
+        if (st == SAVE_JOB_PENDING) return;
+        if (st == SAVE_JOB_FAILED) flight_msg("SAVE FAILED", UI_BAD);
+        s_savePending = 0;
+        s_saveJob = 0;
+        return;
+    }
+    if (g_fl.paused && (input_pressed(KEY_START) || input_pressed(KEY_B))) {
+        g_fl.paused = 0;
+        g_fl.heldMask = input_held();   // the B that closed the menu must not cut the throttle
+        log_printf("flight: resumed");
+        return;
+    }
+    if (g_fl.pauseSel >= n) g_fl.pauseSel = n - 1;
+    // Crash panel: A was likely being mashed (staging) as it appeared; wait for a fresh press.
+    if (!g_fl.paused && g_fl.destroyedT < DESTROYED_DELAY + DESTROYED_GUARD) return;
+    if (input_repeat(KEY_DDOWN, 20, 6)) g_fl.pauseSel = (g_fl.pauseSel + 1) % n;
+    if (input_repeat(KEY_DUP, 20, 6)) g_fl.pauseSel = (g_fl.pauseSel + n - 1) % n;
+    if (input_pressed(KEY_A)) {
+        run(it[g_fl.pauseSel].act);
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        if (ui_tap(BTN_X, y0 + (float)i * pitch(n), BTN_W, btn_h(n))) {
+            g_fl.pauseSel = i;
+            run(it[i].act);
+            return;
+        }
+    }
+}
+
+// Crash panel step: the wait before the panel ends on any key press or screen tap.
+void flight_destroyed_update(void) {
+    if (g_fl.destroyedT < DESTROYED_DELAY) {
+        if (input_pressed(~(u32)KEY_TOUCH) || input_touch_up()) g_fl.destroyedT = DESTROYED_DELAY;
+        return;
+    }
+    flight_pause_update();
+}
+
+void flight_pause_draw_top(void) {
+    if (g_fl.paused && g_fl.goalsOpen) {
+        flight_goals_draw_top();
+        return;
+    }
+    draw_rect(0.0f, 0.0f, (float)TOP_W, (float)TOP_H, RGBA(0, 0, 0, 120));
+    if (g_fl.paused) {
+        font_draw(200.0f, 112.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG | FONT_SHADOW,
+                  s_savePending ? "SAVING..." : flight_quickload_busy() ? "LOADING..." : "PAUSED");
+        if (g_fl.pauseNote[0])
+            font_draw(200.0f, 140.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_SHADOW, g_fl.pauseNote);
+    } else {
+        ui_panel(110.0f, 92.0f, 180.0f, 56.0f);
+        font_draw(200.0f, 102.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "CRAFT DESTROYED");
+        font_draw(200.0f, 126.0f, 1.0f, UI_DIM, FONT_CENTER, "CHOOSE ON THE TOUCH SCREEN");
+    }
+}
+
+void flight_pause_draw_bottom(void) {
+    int n, i;
+    float y0;
+    const PauseItem *it = items(&n, &y0);
+    if (g_fl.paused && g_fl.goalsOpen) {
+        flight_goals_draw_bottom();
+        return;
+    }
+    draw_rect(0.0f, 0.0f, (float)BOT_W, 240.0f, RGB(14, 16, 20));
+    if (!g_fl.paused)
+        font_draw(160.0f, 40.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "CRAFT DESTROYED");
+    for (i = 0; i < n; i++)
+        ui_button(BTN_X, y0 + (float)i * pitch(n), BTN_W, btn_h(n), it[i].icon, it[i].label,
+                  UI_ROW | (i == g_fl.pauseSel ? UI_ON : 0));
+}

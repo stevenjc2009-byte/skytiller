@@ -1,0 +1,47 @@
+# part_limit.txt - a CRAFT_MAX_PARTS (120) rocket: on the pad (TWR 0.19, too heavy to lift), then
+# put in a 120 km Earth orbit at full throttle to stage the side boosters and lower stages in flight
+# (frame times in the log, frame_gate flags > 50 ms);
+# then the builder shows PARTS 120/120 and refuses one more part (PART LIMIT REACHED).
+wait 40
+cmd demo maxparts
+wait 40
+shot pl_pad
+cmd fstate
+cmd orbit Earth 120000
+wait 40
+hold Y 2
+hold X 4
+release ALL
+touch 120 24 2
+wait 300
+shot pl_liftoff
+cmd fstate
+hold L 30
+release L
+wait 30
+shot pl_liftoff_wide
+touch 120 24 2
+wait 60
+shot pl_sep1
+cmd fstate
+touch 120 24 2
+wait 60
+touch 120 24 2
+wait 60
+touch 120 24 2
+wait 90
+shot pl_sep4
+cmd fstate
+wait 300
+cmd fstate
+shot pl_climb
+cmd scene builder
+wait 40
+cmd bp_stats
+shot pl_builder
+cmd bp_pick battery 1m
+cmd bp_drop 0 30
+wait 4
+shot pl_limit_toast
+wait 20
+quit

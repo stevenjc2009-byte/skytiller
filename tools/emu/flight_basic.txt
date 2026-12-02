@@ -1,0 +1,48 @@
+# Flight: basic hop. Pad, warp refused on the pad, throttle up with X, stage (A) to
+# light the Heron, short burn, cut the engine (B), drop the tank (A), physics warp,
+# coast to the top, arm the chute (A), descend under the chute, land.
+cmd demo basic
+wait 40
+shot flight_pad
+cmd fstate
+press DRIGHT
+press DRIGHT
+press DRIGHT
+press DRIGHT
+wait 4
+shot flight_pad_warp_refused
+press DLEFT
+press DLEFT
+press DLEFT
+hold X 70
+release X
+press A
+wait 100
+shot flight_liftoff
+cmd fstate
+wait 150
+shot flight_climb
+cmd fstate
+hold B 70
+release B
+press A
+wait 30
+shot flight_separated
+cmd fstate
+press DRIGHT
+press DRIGHT
+press DRIGHT
+wait 200
+cmd fstate
+shot flight_coast
+press A
+wait 300
+cmd fstate
+shot flight_chute
+wait 1800
+cmd fstate
+shot flight_descent
+wait 1800
+cmd fstate
+shot flight_landed
+quit

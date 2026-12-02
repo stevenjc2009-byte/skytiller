@@ -1,0 +1,40 @@
+# Fuel line: asparagus rocket in the builder (probe, Tank 2x4 core + Heron, 2 boosters with lines), then flight.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick 0
+cmd bp_drop 0 0
+cmd bp_pick Tank 2x4
+cmd bp_drop 0 -1.0
+cmd bp_pick Heron
+cmd bp_drop 0 -3.0
+cmd bp_sym 1
+cmd bp_pick Side Clamp
+cmd bp_drop 0.5 -1.0
+cmd bp_pick Tank 1x4
+cmd bp_drop 1.4 -1.0
+cmd bp_pick Kestrel
+cmd bp_drop 1.4 -2.5
+cmd bp_pick Fuel Line
+cmd bp_drop 0.9 -1.2
+wait 8
+cmd bp_stats
+shot fuel_builder
+wait 10
+cmd demo asparagus
+wait 40
+shot fuel_pad
+cmd fstate
+hold Y 2
+hold X 4
+release ALL
+touch 120 24 2
+wait 300
+shot fuel_burn1
+cmd fstate
+wait 600
+shot fuel_burn2
+cmd fstate
+quit

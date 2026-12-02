@@ -1,0 +1,114 @@
+# anim_deploy.txt - deploy animations frame by frame (12-02 smoothness pass): the rnd_parts
+# Moon lander; legs, then wing/array, drill and lamps captured every 8 frames as they open.
+wait 40
+cmd scene builder
+wait 20
+# ---- F1: Moon lander (legs, RCS, flag, solar wing + array, drill, two lamps) ----
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick mono_1
+cmd bp_drop 0 -1.2
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -4.1
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -7.7
+cmd bp_pick wren
+cmd bp_drop 0 -9.3
+cmd bp_pick legs_small
+cmd bp_drop 0.75 -8.2
+cmd bp_pick rcs_quad
+cmd bp_drop 0.75 -1.2
+cmd bp_sym 0
+cmd bp_pick flag_mast
+cmd bp_drop 0.675 -3.0
+cmd bp_pick solar_array
+cmd bp_drop 0.8 -5.0
+cmd bp_pick solar_wing
+cmd bp_drop -0.75 -2.5
+cmd bp_pick drill_small
+cmd bp_drop -0.85 -4.3
+cmd bp_pick light_small
+cmd bp_drop -0.75 0.2
+cmd bp_pick light_flood
+cmd bp_drop 0.8 0.2
+cmd bp_pick ore_radial
+cmd bp_drop 0.8 -6.3
+press B
+wait 6
+cmd bp_stats
+shot rnd_f1_build
+touch 295 226
+wait 40
+cmd tp Moon orbit
+wait 20
+cmd alt 6 Moon
+wait 4
+touch 67 212 2
+wait 6
+cmd fui
+cmd zoom 30
+touch 121 160 2
+shot an_legs_00
+wait 8
+shot an_legs_08
+wait 8
+shot an_legs_16
+wait 8
+shot an_legs_24
+wait 8
+shot an_legs_32
+wait 8
+shot an_legs_40
+wait 8
+shot an_legs_48
+wait 8
+shot an_legs_56
+wait 12
+shot an_legs_68
+wait 140
+cmd fstate
+touch 233 160 2
+touch 289 160 2
+touch 177 160 2
+shot an_dep_00
+wait 8
+shot an_dep_08
+wait 8
+shot an_dep_16
+wait 8
+shot an_dep_24
+wait 8
+shot an_dep_32
+wait 8
+shot an_dep_40
+wait 8
+shot an_dep_48
+wait 8
+shot an_dep_56
+wait 8
+shot an_dep_64
+wait 8
+shot an_dep_72
+wait 8
+shot an_dep_80
+wait 8
+shot an_dep_88
+wait 30
+shot an_dep_done
+cmd tp Moon land
+wait 150
+cmd fui
+cmd zoom 30
+wait 4
+shot an_land_a
+wait 3
+shot an_land_b
+wait 3
+shot an_land_c
+wait 3
+shot an_land_d
+cmd fstate
+wait 10
+quit

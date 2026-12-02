@@ -1,0 +1,39 @@
+# fix_saves.txt - a damaged flight save (slot 1) is never saved over: the saves menu
+# shows it DAMAGED, a new flight saves to slot 2, DELETE frees slot 1.
+# Needs saves/slot0.sav = junk, slot1/slot2 absent (tools/emu/fix_check.py seeds it).
+wait 40
+cmd scene saves
+wait 10
+shot fxs_damaged
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+wait 6
+press X
+wait 40
+# pause -> SAVE (second item)
+press START
+wait 6
+press DDOWN
+wait 3
+press A
+wait 10
+shot fxs_saved
+log saved-marker
+cmd scene saves
+wait 10
+shot fxs_after_save
+# slot 1 is selected: DELETE (X) -> confirm (A)
+press X
+wait 6
+press A
+wait 10
+shot fxs_deleted
+quit

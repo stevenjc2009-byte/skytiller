@@ -1,0 +1,18 @@
+# flag limit: the 17th flag says FLAG LIMIT REACHED
+wait 90
+cmd demo lander_top
+wait 40
+cmd land moon
+wait 120
+cmd eva
+wait 120
+shot bugs_flag_eva
+cmd flags 16
+touch 150 212 3
+wait 12
+shot bugs_flag_limit
+cmd flags 3
+touch 150 212 3
+wait 12
+shot bugs_flag_ok
+quit

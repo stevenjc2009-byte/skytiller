@@ -1,0 +1,171 @@
+# fui_bottom.txt - bottom-screen flight HUD (hud_bottom.c): both tabs, every SAS mode by
+# touch, SAS off, Y+D-pad mode cycling, RCS on with circle-pad translate and L/R turn, then a
+# systems rocket (battery, fuel cell, mono, RCS, solar wings, lamp, drill, legs, ore bin)
+# built in the builder, its SYSTEMS toggles, and the astronaut (EVA) layout.
+# Taps: STAGE 120,24  SAS 228,24  RCS 288,24  modes y 67 x 65/111/157/203/249/294
+#       CONTROL tab 67,160  SYSTEMS tab 67,212  systems slots x 121/177/233/289 y 160/212
+#       EVA 134,212  MAP 239,160  PAUSE 291,160  WARP- 112,160  WARP+ 194,160
+cmd demo basic
+wait 40
+shot fui_plain_control
+cmd fui
+touch 67 212 2
+wait 6
+shot fui_plain_systems
+cmd fui
+touch 67 160 2
+wait 6
+touch 65 67 2
+wait 4
+cmd fui
+shot fui_sas_hold
+touch 111 67 2
+wait 4
+cmd fui
+shot fui_sas_prograde
+touch 157 67 2
+wait 4
+cmd fui
+shot fui_sas_retrograde
+touch 203 67 2
+wait 4
+cmd fui
+shot fui_sas_radial_in
+touch 249 67 2
+wait 4
+cmd fui
+shot fui_sas_radial_out
+touch 294 67 2
+wait 4
+cmd fui
+shot fui_sas_surface_up
+touch 228 24 2
+wait 4
+cmd fui
+shot fui_sas_off
+log key cycle: Y+DUP twice, Y+DDOWN once (from SURFACE UP expect HOLD, PROGRADE, HOLD)
+hold Y
+press DUP
+release Y
+wait 3
+cmd fui
+hold Y
+press DUP
+release Y
+wait 3
+cmd fui
+hold Y
+press DDOWN
+release Y
+wait 3
+cmd fui
+log RCS on, circle pad translate, L/R turn
+touch 288 24 2
+wait 4
+cmd fui
+hold CPAD_UP 20
+cmd fui
+shot fui_rcs_up
+release CPAD_UP
+hold CPAD_RIGHT 20
+cmd fui
+release CPAD_RIGHT
+hold L 10
+cmd fui
+release L
+wait 4
+cmd fui
+touch 288 24 2
+wait 4
+cmd fui
+log systems rocket
+cmd scene builder
+wait 30
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick battery_1
+cmd bp_drop 0 -0.9
+cmd bp_pick fuelcell
+cmd bp_drop 0 -1.5
+cmd bp_pick mono_1
+cmd bp_drop 0 -2.4
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -4.1
+cmd bp_pick ore_1
+cmd bp_drop 0 -6.1
+cmd bp_pick kestrel
+cmd bp_drop 0 -7.6
+cmd bp_pick rcs_quad
+cmd bp_drop 0.75 -2.4
+cmd bp_pick light_small
+cmd bp_drop 0.75 -1.5
+cmd bp_pick legs
+cmd bp_drop 0.8 -6.1
+cmd bp_sym 0
+cmd bp_pick solar_wing
+cmd bp_drop 0.75 -3.6
+cmd bp_pick drill_small
+cmd bp_drop -0.85 -4.1
+wait 10
+shot fui_sys_builder
+cmd bp_stats
+touch 295 226
+wait 20
+log replace the demo flight: YES
+press A
+wait 40
+shot fui_sys_control
+cmd fui
+touch 67 212 2
+wait 6
+shot fui_sys_systems
+cmd fui
+log toggles: slot 0..7
+touch 121 160 2
+wait 6
+cmd fui
+touch 177 160 2
+wait 6
+cmd fui
+touch 233 160 2
+wait 6
+cmd fui
+touch 289 160 2
+wait 6
+cmd fui
+touch 121 212 2
+wait 6
+cmd fui
+touch 177 212 2
+wait 6
+cmd fui
+touch 233 212 2
+wait 6
+cmd fui
+touch 289 212 2
+wait 30
+cmd fui
+shot fui_sys_toggled
+log RCS translate on the systems rocket
+touch 288 24 2
+wait 4
+hold CPAD_LEFT 30
+cmd fui
+shot fui_sys_rcs_left
+release CPAD_LEFT
+wait 4
+cmd fui
+log EVA from the CONTROL tab
+touch 67 160 2
+wait 6
+touch 134 212 2
+wait 20
+shot fui_eva_control
+cmd fui
+touch 67 212 2
+wait 6
+shot fui_eva_systems
+cmd fui
+quit

@@ -1,0 +1,46 @@
+# plane_night_wings.txt - FEAT-1: the demo plane in level flight on Earth's NIGHT side.
+# "orbit Earth" puts the craft at world angle 90 deg (the day/night line while Earth sits at
+# phase 0); a clockwise 100 km orbit then rail-warps ~a quarter turn onto the night side
+# (300 frames at 50x lands at night for any frame rate 20-60 fps), then the plane is dropped to
+# 1500 m at 160 m/s east, SAS off, jet staged at 25 %, elevator trimmed as in plane_wings.txt.
+wait 40
+cmd demo plane
+wait 40
+cmd orbit Earth 100000
+cmd vel -1542 0
+wait 4
+cmd warp 5
+wait 300
+cmd warp 0
+wait 4
+cmd fstate
+cmd zoom 0.05
+wait 6
+shot pl_night_orbit
+cmd alt 1500
+cmd vel 160 0
+cmd point pro
+press DUP
+wait 2
+press A
+wait 2
+cmd throttle 0.25
+wait 4
+hold CPAD_RIGHT 90
+release ALL
+cmd warp 3
+wait 300
+cmd fstate
+cmd warp 0
+cmd zoom 12
+wait 6
+shot pl_night_level
+cmd zoom 30
+wait 4
+shot pl_night_close
+cmd zoom 3
+wait 4
+shot pl_night_far
+cmd fstate
+log
+quit

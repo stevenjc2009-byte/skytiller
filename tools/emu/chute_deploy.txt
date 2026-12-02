@@ -1,0 +1,130 @@
+# Parachute animation (craftdraw_dev.c): lid pops, lines pay out, streamer flaps (semi),
+# full bloom with overshoot, sway after sideways shoves (canopy must trail opposite the
+# air-relative motion: "chute:" log lines carry dot = cos(canopy dir, air velocity), want
+# < 0, and screen directions), landing collapse to one side, then a rip at high speed
+# (torn-off canopy ghost). Also a far and a close zoom of the open canopy.
+cmd demo basic
+wait 20
+# Stage the engine (throttle 0) and drop the tank: a light capsule lands softly.
+press A
+wait 2
+press A
+wait 10
+cmd alt 2600 Earth
+cmd vel 0 -90
+wait 40
+# CHUTE button (bottom screen, SYSTEMS tab, first slot): arms, opens at once (thick air, slow, falling).
+touch 67 212 2
+touch 121 160 2
+wait 2
+cmd zoom 12
+wait 2
+shot chute_semi_00
+wait 4
+shot chute_semi_01
+wait 4
+shot chute_semi_02
+wait 4
+shot chute_semi_03
+wait 6
+shot chute_semi_04
+wait 8
+shot chute_semi_05
+wait 12
+shot chute_semi_06
+wait 20
+shot chute_semi_07
+wait 30
+shot chute_semi_08
+cmd fstate
+# Drop to just above the full-deploy height (1200 m) and watch the bloom.
+cmd alt 1240 Earth
+cmd vel 0 -60
+cmd zoom 5
+wait 30
+shot chute_full_00
+wait 6
+shot chute_full_01
+wait 6
+shot chute_full_02
+wait 6
+shot chute_full_03
+wait 6
+shot chute_full_04
+wait 9
+shot chute_full_05
+wait 12
+shot chute_full_06
+wait 20
+shot chute_full_07
+wait 40
+shot chute_full_08
+cmd zoom 1.5
+wait 4
+shot chute_zoom_far
+cmd zoom 24
+wait 4
+shot chute_zoom_close
+cmd zoom 4
+cmd fstate
+# Sideways shove: +tangential = screen LEFT here, so the canopy must swing to the RIGHT.
+cmd vel 35 -8
+wait 4
+shot chute_sway_00
+wait 10
+shot chute_sway_01
+wait 20
+shot chute_sway_02
+wait 30
+shot chute_sway_03
+wait 60
+shot chute_sway_04
+# Shove the other way: canopy must swing over to the LEFT.
+cmd vel -35 -8
+wait 20
+shot chute_sway_05
+wait 40
+shot chute_sway_06
+wait 60
+shot chute_sway_07
+cmd fstate
+# Landing: 12 m up at chute speed with a little drift; canopy deflates and falls over.
+cmd alt 12 Earth
+cmd vel 2 -6
+cmd zoom 6
+wait 150
+shot chute_land_00
+wait 30
+shot chute_land_01
+wait 40
+shot chute_land_02
+wait 60
+shot chute_land_03
+wait 90
+shot chute_land_04
+cmd fstate
+# Rip: fresh capsule low down, full chute, then far too fast.
+cmd demo basic
+wait 20
+cmd alt 900 Earth
+cmd vel 0 -40
+wait 40
+touch 67 212 2
+touch 121 160 2
+wait 150
+cmd zoom 4
+wait 2
+shot chute_rip_pre
+cmd vel 20 -480
+wait 2
+shot chute_rip_00
+wait 4
+shot chute_rip_01
+wait 6
+shot chute_rip_02
+wait 10
+shot chute_rip_03
+wait 20
+shot chute_rip_04
+cmd fstate
+quit

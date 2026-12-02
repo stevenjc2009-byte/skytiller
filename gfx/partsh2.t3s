@@ -1,0 +1,6 @@
+--atlas -f rgba8888 -z auto
+partsh/battery_3.png
+partsh/shroud_0.png
+partsh/legs_truss.png
+partsh/legs_shell.png
+partsh/legs_xl.png

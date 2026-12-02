@@ -1,0 +1,22 @@
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick 0
+cmd bp_drop 0 0
+wait 6
+shot cal_a
+hold R 10
+release ALL
+wait 4
+shot cal_b
+hold R 20
+release ALL
+wait 4
+shot cal_c
+hold CPAD_UP 10
+release ALL
+wait 4
+shot cal_d
+quit

@@ -1,0 +1,26 @@
+# Flight: core + two side boosters (sidesep -> Tank 1x4, cone, Kestrel). Full throttle
+# with Y+X, stage by the touch STAGE button, climb, drop the boosters, zoom out with L.
+cmd demo boosters
+wait 40
+shot flight_boosters_pad
+cmd fstate
+hold Y 2
+hold X 4
+release ALL
+touch 120 24 2
+wait 120
+shot flight_boosters_liftoff
+cmd fstate
+wait 900
+cmd fstate
+shot flight_boosters_climb
+touch 120 24 2
+wait 40
+shot flight_boosters_sep
+cmd fstate
+hold L 40
+release L
+wait 60
+shot flight_boosters_sep_wide
+cmd fstate
+quit

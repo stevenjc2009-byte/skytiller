@@ -1,0 +1,53 @@
+# fair_build.txt - SFS-style fairing (base + two shell halves) over a payload in the builder,
+# the shell resized from the SIZE panel, a resized tank and the tank FILL control.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick probe
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.3
+cmd bp_pick heron
+cmd bp_drop 0 -5.6
+cmd bp_pick fairing 2m
+cmd bp_drop 0 0.5
+cmd bp_pick tank 1x2
+cmd bp_drop 0 1.7
+cmd bp_pick fairing half
+cmd bp_drop -0.5 2.0
+press B
+wait 3
+cmd bp_select 5 5
+wait 6
+cmd bp_stats
+shot fair_shell
+# select the left half (outside the payload) -> SIZE panel: HEIGHT / WIDTH
+cmd bp_select -0.9 1.5
+wait 6
+shot fair_shell_sel
+cmd bp_size_step 0 1
+cmd bp_size_step 0 1
+cmd bp_size_step 1 1
+wait 6
+shot fair_shell_big
+# the core tank: longer and wider, then half full (LENGTH / WIDTH / FILL rows)
+cmd bp_select 0 -2.3
+wait 4
+cmd bp_size 3 6
+wait 6
+shot fair_tank_big
+cmd bp_fill 50
+wait 6
+cmd bp_stats
+shot fair_tank_fill
+cmd bp_size_step 1 -1
+cmd bp_size_step 1 -1
+cmd bp_size_step 0 -1
+cmd bp_size_step 2 -1
+wait 6
+cmd bp_stats
+shot fair_tank_thin
+wait 20
+quit

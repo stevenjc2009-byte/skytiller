@@ -1,0 +1,28 @@
+# CUT CHUTE: open the chute on the SYSTEMS tab (button then reads CUT), tap again to cut it.
+cmd demo basic
+wait 20
+press A
+wait 2
+press A
+wait 10
+cmd alt 2600 Earth
+cmd vel 0 -90
+wait 40
+touch 67 212 2
+touch 121 160 2
+wait 60
+cmd zoom 8
+wait 4
+shot cut_open
+cmd fstate
+touch 121 160 2
+wait 4
+shot cut_00
+wait 10
+shot cut_01
+wait 20
+shot cut_02
+wait 40
+shot cut_03
+cmd fstate
+quit

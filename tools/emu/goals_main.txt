@@ -1,0 +1,51 @@
+# GOALS + QUICKSAVE/QUICKLOAD: reach a stable 80 km Earth orbit (goal-complete message),
+# open the pause menu and the GOALS screen, quicksave, move to another orbit, quickload.
+cmd demo twostage
+wait 20
+cmd goals
+cmd orbit Earth 80000
+wait 12
+shot goals_msg
+wait 30
+cmd goals
+press START
+wait 10
+shot goals_pause
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 15
+shot goals_screen
+press B
+wait 10
+shot goals_back_in_pause
+press B
+wait 10
+cmd fstate
+press START
+wait 10
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+shot quick_saved
+cmd fstate
+cmd orbit Earth 150000
+wait 30
+cmd fstate
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 40
+shot quick_loaded
+cmd fstate
+log
+quit

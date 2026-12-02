@@ -1,0 +1,32 @@
+// terrain.h - deterministic, wrap-around surface height for each body.
+// Host-compilable.
+#ifndef SKY_TERRAIN_H
+#define SKY_TERRAIN_H
+
+// Height of the ground above body radius (m) at polar angle `ang` (rad, measured
+// CCW from the body's +x axis in the world frame; bodies do not rotate).
+// Continuous and periodic in ang. Must be cheap: called for every part corner
+// every physics step and ~100-300 times per frame for drawing.
+double terrain_height(int body, double ang);
+
+// Same as terrain_height but also returns d(height)/d(ang) via *slope (m/rad).
+double terrain_height_slope(int body, double ang, double *slope);
+
+// Ground colour shade 0..1 (0 = darker band, 1 = lighter) for visual variation
+// at this angle and depth below the surface (m). Pure function, cheap.
+float terrain_shade(int body, double ang, double depth);
+
+// ---- Oceans: only Earth has a sea (a flat sea level over the noise terrain) ----
+#define TERRAIN_NO_SEA (-1.0e30)
+// Sea level (m above the body radius), TERRAIN_NO_SEA on a body without oceans.
+double terrain_sea_level(int body);
+// 1 if the sea covers the ground at angle ang (ground below sea level).
+int terrain_sea_at(int body, double ang);
+// What a craft meets first coming down: max(ground, sea level), m above the radius.
+double terrain_surface(int body, double ang);
+
+// The launch pad angle on Earth (flat pad 2*TERRAIN_PAD_HALFWIDTH = 80 m wide is carved into the terrain).
+#define TERRAIN_PAD_ANGLE (3.14159265358979323846 * 0.5)
+#define TERRAIN_PAD_HALFWIDTH 40.0
+
+#endif

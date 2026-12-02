@@ -1,0 +1,28 @@
+# builder_sweep2.txt - root delete asks first; a mirrored part with no room for its twin says so.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick fin
+cmd bp_drop -1.2 -2.7
+cmd bp_sym 1
+cmd bp_pick fin
+cmd bp_drop 1.2 -2.7
+wait 4
+shot sw2_twin_toast
+cmd bp_stats
+cmd bp_select 0 0
+wait 4
+# delete the pod (the root) by carrying it onto the part picker
+cmd bp_carry 0 0 60 100
+wait 2
+cmd bp_carry_end
+wait 8
+shot sw2_root_delete_modal
+cmd bp_stats
+quit

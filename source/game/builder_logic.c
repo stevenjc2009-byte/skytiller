@@ -1,0 +1,211 @@
+// builder_logic.c - see builder_logic.h. Pure C (host + 3DS).
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include "builder_logic.h"
+#include "../sim/blueprint.h"
+#include "../sim/fairing.h"
+#include "../sim/resources.h"
+
+int bl_cat_parts(int cat, int *out, int max) {
+    int n = 0;
+    for (int i = 0; i < P_COUNT && n < max; i++)
+        if (part_buildable(i) && (int)g_parts[i].cat == cat) out[n++] = i;
+    return n;
+}
+
+void bl_tab_rect(int c, float *x, float *y, float *w, float *h) {
+    *x = (float)((c % BL_TAB_COLS) * BL_TAB_W);
+    *y = (float)(BL_TAB_Y + (c / BL_TAB_COLS) * BL_TAB_H);
+    *w = (float)BL_TAB_W;
+    *h = (float)BL_TAB_H;
+}
+
+int bl_tab_hit(float x, float y) {
+    if (x < 0.0f || x >= (float)(BL_TAB_COLS * BL_TAB_W)) return -1;
+    if (y < (float)BL_TAB_Y || y >= (float)(BL_TAB_Y + BL_TAB_ROWS * BL_TAB_H)) return -1;
+    int c = (int)((y - (float)BL_TAB_Y) / (float)BL_TAB_H) * BL_TAB_COLS + (int)(x / (float)BL_TAB_W);
+    return c < CAT_COUNT ? c : -1;
+}
+
+void bl_grid_cell(int i, float scroll, float *x, float *y, float *w, float *h) {
+    int col = i % BL_GRID_COLS, row = i / BL_GRID_COLS;
+    *x = (float)(BL_GRID_X + col * BL_CELL_W);
+    *y = (float)(BL_GRID_Y + row * BL_CELL_H) - scroll;
+    *w = (float)BL_CELL_W;
+    *h = (float)BL_CELL_H;
+}
+
+int bl_grid_hit(float x, float y, float scroll, int n) {
+    if (x < (float)BL_GRID_X || x >= (float)(BL_GRID_X + BL_GRID_W)) return -1;
+    if (y < (float)BL_GRID_Y || y >= (float)(BL_GRID_Y + BL_GRID_H)) return -1;
+    int col = (int)((x - (float)BL_GRID_X) / (float)BL_CELL_W);
+    int row = (int)((y - (float)BL_GRID_Y + scroll) / (float)BL_CELL_H);
+    if (col >= BL_GRID_COLS) col = BL_GRID_COLS - 1;
+    int i = row * BL_GRID_COLS + col;
+    return (i >= 0 && i < n) ? i : -1;
+}
+
+float bl_grid_max_scroll(int n) {
+    int rows = (n + BL_GRID_COLS - 1) / BL_GRID_COLS;
+    float m = (float)(rows * BL_CELL_H - BL_GRID_H);
+    return m > 0.0f ? m : 0.0f;
+}
+
+float bl_grid_clamp_scroll(float scroll, int n) {
+    float m = bl_grid_max_scroll(n);
+    if (scroll < 0.0f) return 0.0f;
+    return scroll > m ? m : scroll;
+}
+
+float bl_grid_snap_scroll(float scroll, int n) {
+    float r = floorf(scroll / (float)BL_CELL_H + 0.5f) * (float)BL_CELL_H;
+    return bl_grid_clamp_scroll(r, n);
+}
+
+int bl_snap_pos(const Craft *bp, int def, int parent, int attach, float off,
+                float *x, float *y, int *flip) {
+    if (parent < 0 || parent >= bp->nparts || def < 0 || def >= P_COUNT) return 0;
+    const Part *P = &bp->parts[parent];
+    const PartDef *nd = &g_parts[def];
+    *flip = 0;
+    if (nd->kind == PK_SHELL) return fairing_shell_slot(bp, parent, attach, x, y, flip);
+    switch (attach) {
+    case ATT_TOP:
+    case ATT_BOTTOM:
+        *x = P->x;
+        *y = P->y + (attach == ATT_TOP ? 0.5f : -0.5f) * (part_h(P) + nd->h);
+        return 1;
+    case ATT_SIDE_L:
+    case ATT_SIDE_R:
+        off = blueprint_leg_off(def, P, off);
+        *x = P->x + (attach == ATT_SIDE_R ? 1.0f : -1.0f) * (blueprint_side_hw_for(P, def, off) + nd->w * 0.5f);
+        *y = P->y + off;
+        *flip = (nd->nodes & NODE_RADIAL) && attach == ATT_SIDE_L;
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+void bl_fit(float minx, float miny, float maxx, float maxy, float viewW, float viewH,
+            float margin, float minScale, float maxScale, float *cx, float *cy, float *scale) {
+    float w = maxx - minx + 2.0f * margin, h = maxy - miny + 2.0f * margin;
+    float s = maxScale;
+    if (w > 0.0f && viewW / w < s) s = viewW / w;
+    if (h > 0.0f && viewH / h < s) s = viewH / h;
+    if (s < minScale) s = minScale;
+    *scale = s;
+    *cx = 0.5f * (minx + maxx);
+    *cy = 0.5f * (miny + maxy);
+}
+
+// Compare ignoring case, spaces and '_' (so "tank 2x4" == "Tank_2X4").
+static int loose_eq(const char *a, const char *b) {
+    for (;;) {
+        while (*a == ' ' || *a == '_') a++;
+        while (*b == ' ' || *b == '_') b++;
+        char ca = *a, cb = *b;
+        if (ca >= 'A' && ca <= 'Z') ca = (char)(ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z') cb = (char)(cb - 'A' + 'a');
+        if (ca != cb) return 0;
+        if (!ca) return 1;
+        a++;
+        b++;
+    }
+}
+
+int bl_find_part(const char *text) {
+    if (!text || !*text) return -1;
+    char *end;
+    long v = strtol(text, &end, 10);
+    if (*end == 0) return (v >= 0 && v < P_COUNT && part_buildable((int)v)) ? (int)v : -1;
+    for (int i = 0; i < P_COUNT; i++)
+        if (part_buildable(i) && (loose_eq(text, g_parts[i].name) || loose_eq(text, g_parts[i].sprite))) return i;
+    return -1;
+}
+
+void bl_res_stats(const Craft *bp, BlRes *r) {
+    ResBuildStats s;
+    memset(r, 0, sizeof *r);
+    res_build_stats(bp, &s);   // the sim's numbers, so the builder and flight agree
+    r->ecMax = s.ecMax;
+    r->ecSun = s.ecSun;
+    r->ecShade = s.ecShade;
+    r->ecCell = s.ecCell;
+    r->ecUse = s.ecUseMax;
+    r->monoMax = s.monoMax;
+    r->oreMax = s.oreMax;
+    r->gasMax = s.gasMax;
+    r->ecIon = s.ecIon;
+    for (int i = 0; i < bp->nparts; i++) {
+        const PartDef *d = &g_parts[bp->parts[i].def];
+        if (d->kind == PK_PROBE) r->nProbe++;
+        if (d->kind == PK_RCS) r->nRcs++;
+        if (d->kind == PK_SOLAR || d->kind == PK_GENERATOR || d->kind == PK_FUELCELL) r->nSource++;
+    }
+    r->noPower = r->nProbe > 0 && r->nSource == 0;
+}
+
+int bl_wrap(const char *text, int maxChars, const char **next) {
+    int len = (int)strlen(text);
+    if (len <= maxChars) {
+        *next = text + len;
+        return len;
+    }
+    int cut = maxChars;
+    while (cut > 0 && text[cut] != ' ') cut--;
+    if (cut == 0) cut = maxChars;   // one long word: hard cut
+    const char *rest = text + cut;
+    while (*rest == ' ') rest++;
+    *next = rest;
+    return cut;
+}
+
+void bl_compact_stages(Craft *bp) {
+    int map[CRAFT_MAX_PARTS + 2], used[CRAFT_MAX_PARTS + 2], n = 0;
+    memset(used, 0, sizeof used);
+    for (int i = 0; i < bp->nparts; i++) {
+        int s = bp->parts[i].stage;
+        if (s >= 0 && s < CRAFT_MAX_PARTS + 2) used[s] = 1;
+    }
+    for (int s = 0; s < CRAFT_MAX_PARTS + 2; s++) map[s] = used[s] ? n++ : -1;
+    for (int i = 0; i < bp->nparts; i++) {
+        int s = bp->parts[i].stage;
+        if (s >= 0 && s < CRAFT_MAX_PARTS + 2) bp->parts[i].stage = (int8_t)map[s];
+    }
+}
+
+int bl_stage_parts(const Craft *bp, int s, int *out, int max) {
+    int n = 0;
+    for (int i = 0; i < bp->nparts && n < max; i++)
+        if (bp->parts[i].stage == s) out[n++] = i;
+    return n;
+}
+
+int bl_in_delete_zone(float x, float y) {
+    return x >= 0.0f && x < (float)BL_LEFT_W && y >= 0.0f && y < (float)(BL_GRID_Y + BL_GRID_H);
+}
+
+void bl_view_fit(float minx, float miny, float maxx, float maxy, float *cx, float *cy, float *scale) {
+    bl_fit(minx, miny, maxx, maxy, (float)BL_VIEW_W, (float)BL_FIT_H, 3.0f, 1.0f, 18.0f, cx, cy, scale);
+}
+
+int bl_stage_row_hit(float y, float scroll, int n) {
+    if (y < 0.0f || y >= (float)BL_SLIST_H) return -1;
+    int r = (int)((y + scroll) / (float)BL_SROW_H);
+    return r >= 0 && r < n ? r : -1;
+}
+
+int bl_stage_drag_target(float y, float scroll, int n) {
+    if (n <= 0) return -1;
+    int r = (int)floorf((y + scroll) / (float)BL_SROW_H);
+    if (r < 0) r = 0;
+    if (r > n - 1) r = n - 1;
+    return r;
+}
+
+float bl_stage_max_scroll(int n) {
+    float m = (float)(n * BL_SROW_H - BL_SLIST_H);
+    return m > 0.0f ? m : 0.0f;
+}

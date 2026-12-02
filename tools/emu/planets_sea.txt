@@ -1,0 +1,95 @@
+# planets_sea.txt - FEAT-7 Earth's sea: a capsule floats (open sea, day and night, close and
+# far), a coast (shore water meets the beach: no gaps, no water over land), a splashdown, a
+# too-fast impact, and an astronaut swimming. `cmd sea MODE ALT` = flight_cmds.c.
+cmd demo basic
+wait 20
+# stage the engine (throttle 0), drop the tank: a lone capsule
+press A
+wait 2
+press A
+wait 10
+cmd sea day 0.5
+cmd zoom 16
+wait 150
+shot sea_day_close
+cmd fstate
+cmd zoom 4
+wait 6
+shot sea_day_mid
+cmd zoom 0.5
+wait 6
+shot sea_day_far
+cmd sea night 0.5
+cmd zoom 16
+wait 150
+shot sea_night_close
+cmd zoom 0.5
+wait 6
+shot sea_night_far
+cmd fstate
+cmd sea shoreday 0.5
+cmd zoom 16
+wait 150
+shot shore_day_close
+cmd zoom 4
+wait 6
+shot shore_day_mid
+cmd zoom 0.5
+wait 6
+shot shore_day_far
+cmd sea shorenight 0.5
+cmd zoom 4
+wait 150
+shot shore_night_mid
+cmd zoom 0.5
+wait 6
+shot shore_night_far
+cmd fstate
+# splashdown at 12 m/s (under 2.5 x the pod's 8 m/s tolerance): SPLASHED DOWN, no damage.
+# Settle the camera on the day site first (a teleport across the planet pans the camera).
+cmd sea day 0.5
+cmd zoom 8
+wait 150
+cmd sea day 20
+cmd vel 0 -12
+wait 50
+shot splash_00
+wait 15
+shot splash_01
+wait 15
+shot splash_02
+wait 150
+shot splash_landed
+cmd fstate
+# astronaut gets out on the water and swims
+touch 134 212 2
+wait 120
+cmd zoom 16
+wait 6
+shot swim_00
+cmd fstate
+hold CPAD_LEFT 60
+release ALL
+wait 30
+shot swim_01
+cmd fstate
+# a fresh capsule hits the sea at 40 m/s: breaks
+cmd demo basic
+wait 20
+press A
+wait 2
+press A
+wait 10
+cmd sea day 0.5
+cmd zoom 6
+wait 150
+cmd sea day 30
+cmd vel 0 -40
+wait 34
+shot splash_fast_00
+wait 10
+shot splash_fast_01
+wait 20
+shot splash_fast_02
+cmd fstate
+quit

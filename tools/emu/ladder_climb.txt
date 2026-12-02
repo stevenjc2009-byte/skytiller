@@ -1,0 +1,73 @@
+# ladder_climb.txt - astronaut climbs a ladder on a landed rocket (Moon).
+# Pass = after a short jetpack hop with CPAD_UP held the astronaut grabs the ladder; fstate terr
+# then rises while CPAD_UP is held with no jetpack, holds while idle, falls under CPAD_DOWN.
+# Craft: pod, two 1x2 tanks, kestrel; legs on the lower tank, long ladder on the upper tank's
+# right side, just above the legs (the builder rejects overlapping parts), so a hop is needed.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -1.9
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -4.3
+cmd bp_pick kestrel
+cmd bp_drop 0 -6.1
+cmd bp_pick legs_small
+cmd bp_drop -0.75 -5.4
+cmd bp_pick legs_small
+cmd bp_drop 0.75 -5.4
+cmd bp_pick ladder_long
+cmd bp_drop 0.72 -2.8
+press B
+wait 6
+cmd bp_stats
+shot ladder_build
+touch 295 226
+wait 40
+cmd tp Moon land
+wait 150
+cmd fstate
+touch 134 212 2
+wait 90
+cmd zoom 14
+wait 4
+shot ladder_eva
+cmd fstate
+log walk left under the ladder
+hold CPAD_LEFT 6
+release ALL
+wait 30
+cmd fstate
+shot ladder_under
+log hop: CPAD_UP held, jetpack A for 30 frames, then let A go
+hold CPAD_UP
+hold A 30
+release A
+wait 30
+cmd fstate
+shot ladder_grab
+log climb: CPAD_UP only
+wait 60
+cmd fstate
+shot ladder_climb_mid
+wait 60
+cmd fstate
+shot ladder_climb_top
+release ALL
+log idle on the ladder
+wait 60
+cmd fstate
+log climb down: CPAD_DOWN
+hold CPAD_DOWN 90
+cmd fstate
+shot ladder_climb_down
+hold CPAD_DOWN 120
+release ALL
+wait 30
+cmd fstate
+shot ladder_off
+quit

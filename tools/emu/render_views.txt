@@ -1,0 +1,36 @@
+# render_views.txt - rendertest scene: every scripted view, both screens shot.
+wait 40
+cmd fps 30
+cmd scene rendertest
+wait 20
+cmd rt 0
+wait 80
+shot render_pad
+cmd rt 1
+wait 80
+shot render_ascent
+cmd rt 2
+wait 80
+shot render_vacuum
+cmd rt 3
+wait 80
+shot render_reentry
+cmd rt 4
+wait 80
+shot render_moon
+cmd rt 5
+wait 80
+shot render_mars
+cmd rt 6
+wait 80
+shot render_venus
+cmd rt 7
+wait 80
+shot render_orbit
+cmd rt 8
+wait 80
+shot render_chutes
+cmd rt 9
+wait 80
+shot render_explosion
+wait 5

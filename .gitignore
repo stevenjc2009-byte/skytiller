@@ -1,0 +1,12 @@
+build/
+build-host/
+*.elf
+*.3dsx
+*.smdh
+*.cia
+*.bnr
+romfs/gfx/
+__pycache__/
+build-art/
+build-out/
+build-emu/

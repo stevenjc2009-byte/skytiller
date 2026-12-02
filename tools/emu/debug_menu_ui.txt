@@ -1,0 +1,86 @@
+# DEBUG MENU through the real UI: Settings > DEBUG MENU ON, flight pause menu shows DEBUG,
+# open it, pick the Moon, LAND; then Mars VIEW (picture), back, Mars ORBIT. Turns the setting
+# back OFF at the end (the sdmc settings file must not stay changed).
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+shot dbgui_settings_before
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot dbgui_settings_row
+press A
+wait 8
+shot dbgui_settings_on
+press B
+wait 10
+cmd demo lander_top
+wait 40
+press START
+wait 10
+shot dbgui_pause_menu
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot dbgui_pause_debug_selected
+press A
+wait 10
+shot dbgui_menu_open
+press DDOWN
+wait 6
+press DRIGHT
+wait 6
+shot dbgui_menu_moon_land
+press A
+wait 150
+shot dbgui_moon_landed
+cmd fstate
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 10
+press DDOWN
+wait 6
+press DRIGHT
+wait 6
+shot dbgui_menu_mars_view
+press A
+wait 20
+shot dbgui_mars_view
+cmd fstate
+press B
+wait 10
+shot dbgui_back_in_list
+touch 235 42 3
+wait 40
+shot dbgui_touch_orbit
+cmd fstate
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 8
+shot dbgui_settings_off
+quit

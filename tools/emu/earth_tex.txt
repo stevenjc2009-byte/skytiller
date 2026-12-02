@@ -1,0 +1,16 @@
+# Earth texture check (Earth B only, A removed 2026-12-01): far view and map from orbit.
+cmd demo lander_top
+wait 20
+cmd tp Earth view
+wait 30
+shot earth_view
+cmd tp Earth orbit
+wait 60
+shot earth_orbit
+press SELECT
+wait 20
+hold L 40
+release L
+wait 10
+shot earth_map
+quit

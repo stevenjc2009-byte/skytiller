@@ -1,0 +1,51 @@
+# title -> menu -> settings toggles -> back -> saves -> delete confirm -> back
+# (seed saves slot0.sav / slot2.sav must exist in sdmc skytiller/saves for the saves shots)
+wait 90
+shot menu_title
+press A
+wait 20
+shot menu_main
+press DDOWN
+press DDOWN
+wait 6
+shot menu_main_sel
+press A
+wait 20
+shot menu_settings
+press A
+wait 4
+press DDOWN
+wait 4
+press DRIGHT
+wait 4
+press DDOWN
+wait 4
+press A
+wait 4
+press DDOWN
+wait 4
+press A
+wait 8
+shot menu_settings_changed
+press B
+wait 20
+press DDOWN
+wait 4
+press A
+wait 20
+shot menu_saves
+press DDOWN
+wait 4
+press DDOWN
+wait 4
+press X
+wait 8
+shot menu_saves_confirm
+press B
+wait 6
+press B
+wait 20
+touch 160 195 4
+wait 20
+shot menu_touch_settings
+quit

@@ -1,0 +1,170 @@
+// blueprint_io.c - blueprint text save/load and spawning on the Earth launch pad.
+// File format (text):
+//   SKYTILLER_CRAFT 2
+//   name <name without spaces>
+//   parts <n>
+//   <sprite> <parent> <attach> <flip> <attOff> <stage> <sizeW> <sizeH> <emptyFrac>   (one line per part)
+// Version 1 (before 2026-12-02) has no size / fill columns, and its fairing parts carried their own
+// shell: loading one adds two shell halves fitted to the payload on each fairing (fairing_upgrade).
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "blueprint.h"
+#include "bodies.h"
+#include "terrain.h"
+#include "collide.h"
+#include "simint.h"
+#include "fairing.h"
+
+// Written to <path>.tmp first and renamed over the old file, so a crash or a full card
+// mid-write never leaves a cut-off design (the 3DS cannot rename over a file: remove first).
+int blueprint_save(const Craft *bp, const char *path) {
+    char tmp[128];
+    FILE *f;
+    int i, bad;
+    char name[sizeof bp->name];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    f = fopen(tmp, "w");
+    if (!f) return -1;
+    memcpy(name, bp->name, sizeof name);
+    name[sizeof name - 1] = 0;
+    for (i = 0; name[i]; i++)
+        if (name[i] == ' ' || name[i] == '\n' || name[i] == '\t') name[i] = '_';
+    fprintf(f, "SKYTILLER_CRAFT 2\nname %s\nparts %d\n", name[0] ? name : "ROCKET", bp->nparts);
+    for (i = 0; i < bp->nparts; i++) {
+        const Part *p = &bp->parts[i];
+        fprintf(f, "%s %d %d %d %.4f %d %.3f %.3f %.3f\n", g_parts[p->def].sprite, p->parent,
+                p->attach, p->flip, (double)p->attOff, p->stage, (double)p->sizeW, (double)p->sizeH,
+                (double)p->emptyFrac);
+    }
+    bad = ferror(f);
+    if (fclose(f) != 0 || bad) { remove(tmp); return -1; }
+    remove(path);
+    return rename(tmp, path) == 0 ? 0 : -1;
+}
+
+// A saved size: 0 (catalogue) or a sane number of metres.
+static int size_ok(float v) { return isfinite(v) && v >= 0.0f && v <= 20.0f; }
+
+static int def_by_sprite(const char *s) {
+    int i;
+    for (i = 0; i < P_COUNT; i++)
+        if (part_buildable(i) && strcmp(g_parts[i].sprite, s) == 0) return i;
+    return -1;
+}
+
+int blueprint_load(Craft *bp, const char *path) {
+    FILE *f = fopen(path, "r");
+    char tag[32], sprite[32], name[64];
+    int ver = 0, n = 0, i;
+    if (!f) {   // a save cut off between remove and rename left only the .tmp
+        char tmp[128];
+        snprintf(tmp, sizeof tmp, "%s.tmp", path);
+        f = fopen(tmp, "r");
+    }
+    if (!f) return -1;
+    blueprint_clear(bp);
+    if (fscanf(f, "%31s %d", tag, &ver) != 2 || strcmp(tag, "SKYTILLER_CRAFT") != 0 ||
+        ver < 1 || ver > 2 || fscanf(f, " name %63s", name) != 1 || fscanf(f, " parts %d", &n) != 1 ||
+        n < 0 || n > CRAFT_MAX_PARTS) {
+        fclose(f);
+        blueprint_clear(bp);
+        return -1;
+    }
+    strncpy(bp->name, name, sizeof bp->name - 1);
+    bp->name[sizeof bp->name - 1] = 0;
+    for (i = 0; i < n; i++) {
+        int parent, attach, flip, stage, def;
+        float off, sw = 0.0f, sh = 0.0f, ef = 0.0f;
+        Part *p = &bp->parts[i];
+        if (fscanf(f, "%31s %d %d %d %f %d", sprite, &parent, &attach, &flip, &off, &stage) != 6 ||
+            (ver >= 2 && (fscanf(f, "%f %f %f", &sw, &sh, &ef) != 3 || !size_ok(sw) || !size_ok(sh) ||
+                          !isfinite(ef) || ef < 0.0f || ef > 1.0f)) ||
+            (def = def_by_sprite(sprite)) < 0 || parent >= i || (i > 0 && parent < 0) ||
+            attach < ATT_ROOT || attach > ATT_SIDE_R || stage < -1 || stage >= CRAFT_MAX_PARTS ||
+            !isfinite(off) || fabsf(off) > 64.0f) {   // side offset: a few metres at most
+            fclose(f);
+            blueprint_clear(bp);
+            return -1;
+        }
+        memset(p, 0, sizeof *p);
+        p->def = (uint8_t)def;
+        p->parent = (int8_t)(i == 0 ? -1 : parent);   // the root has no parent
+        p->attach = (uint8_t)(i == 0 ? ATT_ROOT : attach);
+        p->flip = (uint8_t)(flip != 0);
+        p->attOff = off;
+        p->stage = (int8_t)stage;
+        if (sw > 0.0f || sh > 0.0f)
+            part_set_size(p, sw > 0.0f ? sw : g_parts[def].w, sh > 0.0f ? sh : g_parts[def].h);
+        part_set_fill(p, 1.0f - ef);
+        p->fuel = part_fill0(p);
+        p->temp = SIM_T_SPAWN;
+        p->exposed = 1.0f;
+    }
+    fclose(f);
+    bp->nparts = n;
+    blueprint_layout(bp);
+    if (ver < 2 && fairing_upgrade(bp, 1)) blueprint_layout(bp);
+    return 0;
+}
+
+void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid) {
+    int i, nlow = 0;
+    float minx, miny, maxx, maxy;
+    double ang = TERRAIN_PAD_ANGLE, ground, lift;
+    Vec2d up;
+    *out = *bp;
+    blueprint_layout(out);
+    out->alive = 1;
+    out->kind = CRAFT_ROCKET;
+    out->uid = uid;
+    out->crew = 0;
+    for (i = 0; i < out->nparts; i++) {
+        Part *p = &out->parts[i];
+        p->fuel = part_fill0(p);   // the builder's size and fill slider
+        p->temp = SIM_T_SPAWN;
+        p->state = 0;
+        p->anim = 0.0f;
+        p->exposed = 1.0f;
+        p->heatFlux = 0.0f;
+        if (g_parts[p->def].kind != PK_FAIRING) p->aux = 0.0f;
+        p->inv = 0;        // docking state (GAME-3) never comes from a design
+        p->dockWith = 0;
+        p->seated = 0;
+        out->crew += g_parts[p->def].crew;
+    }
+    out->throttle = 0.0f;
+    out->sas = 1;
+    out->rotInput = 0.0f;
+    out->nextStage = 0;
+    out->evaFuel = 0.0f;
+    out->evaWalkDir = 0;
+    out->maxG = 0.0f;
+    out->destroyedFlag = 0;
+    out->onRails = 0;
+    out->parked = 0;
+    out->needSplit = 0;
+    out->restFrames = 100000; // already at rest: no EV_LANDED on the pad
+    out->thrustNow = 0.0f;
+    out->soi = BODY_EARTH;
+    out->rot = 0.0;
+    out->angv = 0.0;
+    out->com = v2f(0.0f, 0.0f);
+    out->pos = v2d(0.0, 0.0);
+    craft_recompute(out);
+    craft_bounds(out, &minx, &miny, &maxx, &maxy);
+    for (i = 0; i < out->nparts; i++) {
+        float cx, cy, w, h;
+        part_rect(&out->parts[i], &cx, &cy, &w, &h);
+        if (cy - h * 0.5f < miny + 0.001f) nlow += 2;
+    }
+    if (nlow < 1) nlow = 1;
+    ground = g_bodies[BODY_EARTH].radius + terrain_height(BODY_EARTH, ang);
+    lift = (double)(out->com.y - miny) - collide_rest_sink(nlow);
+    up = v2d(cos(ang), sin(ang));
+    out->pos = v2d_add(body_pos(BODY_EARTH, t), v2d_scale(up, ground + lift));
+    out->vel = body_vel(BODY_EARTH, t);
+    out->rot = ang - SKY_PI * 0.5;
+    out->grounded = 1;
+    out->altitude = 0.0f;
+}

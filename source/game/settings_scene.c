@@ -1,0 +1,134 @@
+// settings_scene.c - "settings": show FPS, frame rate, invert rotation.
+// Every change is applied at once and saved with game_settings_save().
+#include <3ds.h>
+#include <stdio.h>
+
+#include "../gfx/draw.h"
+#include "../gfx/font.h"
+#include "../gfx/sprites.h"
+#include "../platform/input.h"
+#include "../ui/ui.h"
+#include "game.h"
+#include "menu_common.h"
+#include "scene.h"
+
+enum { S_FPS, S_RATE, S_INVERT, S_DEBUG, S_COUNT };
+
+#define ROW_X 14.0f
+#define ROW_W 292.0f
+#define ROW_H 30.0f
+#define ROW_Y0 40.0f
+#define ROW_GAP 5.0f
+#define BACK_Y 190.0f
+
+static const char *const k_name[S_COUNT] = { "SHOW FPS", "FRAME RATE", "INVERT ROTATION", "DEBUG MENU" };
+static const char *const k_help[S_COUNT] = {
+    "SHOWS FPS, CPU TIME AND DRAW COUNT ON SCREEN.",
+    "AUTO DROPS TO 30 FPS WHEN NEEDED. OLD 3DS: 30.",
+    "FLIP LEFT/RIGHT ON THE CIRCLE PAD WHILE FLYING.",
+    "ADDS DEBUG TO THE FLIGHT PAUSE MENU: TELEPORT.",
+};
+
+static int s_sel;
+static int s_saveFailed;   // last settings write failed (save_done, or it could not be queued)
+static float s_t;
+
+static float row_y(int i) { return ROW_Y0 + (float)i * (ROW_H + ROW_GAP); }
+
+static const char *value_text(int i)
+{
+    const Settings *s = &g_game.settings;
+    switch (i) {
+    case S_FPS: return s->showFps ? "ON" : "OFF";
+    case S_RATE: return s->fpsMode == 30 ? "30" : s->fpsMode == 60 ? "60" : "AUTO";
+    case S_INVERT: return s->invertRotate ? "ON" : "OFF";
+    default: return s->debugMenu ? "ON" : "OFF";
+    }
+}
+
+// The background write is over (save_pump, main thread): SAVE FAILED, or clear it.
+static void save_done(bool ok, int user)
+{
+    (void)user;
+    s_saveFailed = !ok;
+}
+
+static void change(int i, int dir)
+{
+    Settings *s = &g_game.settings;
+    switch (i) {
+    case S_FPS: s->showFps = !s->showFps; break;
+    case S_RATE: {
+        int idx = s->fpsMode == 30 ? 1 : s->fpsMode == 60 ? 2 : 0;
+        idx = (idx + dir + 3) % 3;
+        s->fpsMode = idx == 1 ? 30 : idx == 2 ? 60 : 0;
+        break;
+    }
+    case S_INVERT: s->invertRotate = !s->invertRotate; break;
+    default: s->debugMenu = !s->debugMenu; break;
+    }
+    menu_apply_settings();
+    if (game_settings_save(save_done) != 0) s_saveFailed = 1;
+}
+
+static void settings_enter(void *arg)
+{
+    (void)arg;
+    s_sel = 0;
+    s_saveFailed = 0;
+    s_t = 0.0f;
+}
+
+static void settings_update(float dt)
+{
+    s_t += dt;
+    ui_update();
+    if (input_repeat(KEY_DUP, 20, 8)) s_sel = (s_sel + S_COUNT - 1) % S_COUNT;
+    if (input_repeat(KEY_DDOWN, 20, 8)) s_sel = (s_sel + 1) % S_COUNT;
+    if (input_pressed(KEY_DLEFT)) change(s_sel, -1);
+    if (input_pressed(KEY_DRIGHT | KEY_A)) change(s_sel, 1);
+    for (int i = 0; i < S_COUNT; i++)
+        if (ui_tap(ROW_X, row_y(i), ROW_W, ROW_H)) { s_sel = i; change(i, 1); }
+    if (input_pressed(KEY_B) || ui_tap(ROW_X, BACK_Y, 120, 34))
+        scene_set_by_name("menu", NULL);
+}
+
+static void settings_draw_top(void)
+{
+    menu_top_stars(s_t);
+    font_draw(TOP_W / 2, 30, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG | FONT_SHADOW, "SETTINGS");
+    menu_rule(TOP_W / 2, 52, 100, RGB(170, 205, 255));
+    ui_panel(50, 80, 300, 64);
+    font_draw(200, 94, 1.0f, UI_ACCENT, FONT_CENTER, k_name[s_sel]);
+    font_draw(200, 114, 1.0f, UI_TEXT, FONT_CENTER, k_help[s_sel]);
+    if (s_saveFailed) font_draw(200, 128, 1.0f, UI_BAD, FONT_CENTER, "SAVE FAILED");
+    else font_draw(200, 128, 1.0f, UI_DIM, FONT_CENTER, "CHANGES ARE SAVED AT ONCE");
+    menu_fps_overlay(1);
+    menu_top_planet(30.0f);
+}
+
+static void settings_draw_bottom(void)
+{
+    menu_bottom_bg(s_t);
+    menu_bottom_heading("SETTINGS");
+    for (int i = 0; i < S_COUNT; i++) {
+        float y = row_y(i);
+        ui_button(ROW_X, y, ROW_W, ROW_H, -1, NULL, i == s_sel ? UI_ON : 0);
+        uint32_t col = i == s_sel ? UI_ACCENT : UI_TEXT;
+        font_draw(ROW_X + 12, y + ROW_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, k_name[i]);
+        draw_rect(ROW_X + ROW_W - 98, y + 7, 1, ROW_H - 14, RGBA(255, 255, 255, 40));
+        font_draw(ROW_X + ROW_W - 49, y + ROW_H * 0.5f, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
+    }
+    ui_button(ROW_X, BACK_Y, 120, 34, -1, NULL, 0);
+    draw_sprite(SHEET_UI, SPR_UI_BACK, ROW_X + 26, BACK_Y + 17, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, UI_TEXT, false);
+    font_draw(ROW_X + 50, BACK_Y + 17, 1.0f, UI_TEXT, FONT_VCENTER | FONT_BIG, "BACK");
+    font_draw(BOT_W - 8, 228, 1.0f, UI_DIM, FONT_RIGHT, "D-PAD CHANGE  B BACK");
+}
+
+const Scene scene_settings = {
+    .name = "settings",
+    .enter = settings_enter,
+    .update = settings_update,
+    .draw_top = settings_draw_top,
+    .draw_bottom = settings_draw_bottom,
+};

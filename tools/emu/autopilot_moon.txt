@@ -1,0 +1,146 @@
+# AUTOPILOT to the Moon through the real UI: Settings > DEBUG MENU ON, NAVTEST craft (RTG) in
+# an 80 km Earth orbit, pause > DEBUG > AUTOPILOT ON, map, tap the Moon (NAVIGATE TO), tap
+# FLY HERE AUTOMATICALLY, then hands off: it waits for the window, burns, time-warps, fixes
+# the course, captures. apstate + a picture every 600 frames. Checked by tools/emu/ap_check.py
+# (DONE in Moon orbit). Turns the setting back OFF at the end.
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+press B
+wait 10
+cmd navcraft
+wait 20
+cmd orbit Earth 80000
+wait 30
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 10
+touch 194 128 3
+wait 10
+shot ap_moon_debug_on
+press START
+wait 20
+press SELECT
+wait 30
+# body list (focus Earth): EARTH 94-106, MOON 106-118
+# BODIES tab, then the second body row (the focus body: list rows 49-60, 60-71, ...)
+touch 278 41 3
+wait 4
+touch 230 65 3
+wait 120
+shot ap_moon_panel
+touch 238 59 3
+wait 30
+shot ap_moon_started
+cmd apstate
+press SELECT
+wait 30
+wait 570
+cmd apstate
+shot ap_moon_01
+wait 570
+cmd apstate
+shot ap_moon_02
+wait 570
+cmd apstate
+shot ap_moon_03
+wait 570
+cmd apstate
+shot ap_moon_04
+wait 570
+cmd apstate
+shot ap_moon_05
+wait 570
+cmd apstate
+shot ap_moon_06
+wait 570
+cmd apstate
+shot ap_moon_07
+wait 570
+cmd apstate
+shot ap_moon_08
+wait 570
+cmd apstate
+shot ap_moon_09
+wait 570
+cmd apstate
+shot ap_moon_10
+wait 570
+cmd apstate
+shot ap_moon_11
+wait 570
+cmd apstate
+shot ap_moon_12
+wait 570
+cmd apstate
+shot ap_moon_13
+wait 570
+cmd apstate
+shot ap_moon_14
+wait 570
+cmd apstate
+shot ap_moon_15
+wait 570
+cmd apstate
+shot ap_moon_16
+wait 570
+cmd apstate
+shot ap_moon_17
+wait 570
+cmd apstate
+shot ap_moon_18
+wait 570
+cmd apstate
+shot ap_moon_19
+wait 570
+cmd apstate
+shot ap_moon_20
+wait 570
+cmd apstate
+shot ap_moon_21
+wait 570
+cmd apstate
+shot ap_moon_22
+wait 570
+cmd apstate
+shot ap_moon_23
+wait 570
+cmd apstate
+shot ap_moon_24
+wait 570
+cmd apstate
+shot ap_moon_25
+press SELECT
+wait 30
+shot ap_moon_arrival_map
+cmd apstate
+cmd fstate
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 8
+quit
