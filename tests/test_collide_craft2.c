@@ -199,3 +199,41 @@ TEST(cc_old_fairing_halves_leave_without_a_bump) {
     for (k = 0; k < 240; k++) { world_step(&w, DT); destroyed += tf_events(&w, EV_EXPLODE, 1) + tf_events(&w, EV_SHATTER, 1); }
     CHECK(destroyed == 0);
 }
+
+// Someone walking under a landed ship is not stopped by its open legs (they could never get back to the pod).
+// A rocket's part still hits them.
+static double leg_pass_speed(int astronaut) {
+    static World w;
+    Craft a, b;
+    int ia, ib, legs, k;
+    Vec2f hg, ft;
+    Vec2d at;
+    world_init(&w);
+    mk(&a, P_POD1);
+    legs = add(&a, P_LEGS, 0.8f, -0.4f, 0);
+    open_part(&a, legs);
+    a.crew = 1;
+    ia = place(&w, &a, 0.0, 0.0, 0.0, 0.0);
+    w.active = ia;
+    if (astronaut) ib = world_eva(&w);
+    else {
+        mk(&b, P_BATT_1);
+        ib = place(&w, &b, 30.0, 0.0, 0.0, 0.0);
+    }
+    CHECK(ib >= 0);
+    for (k = 0; k < 600; k++) collide_craft_step(&w, DT);   // the grace after stepping out is over
+    hg = part_leg_hinge(&w.crafts[ia].parts[legs]);
+    ft = part_leg_foot(&w.crafts[ia].parts[legs]);
+    at = v2d((double)((hg.x + ft.x) * 0.5f - w.crafts[ia].com.x) + 0.2, (double)((hg.y + ft.y) * 0.5f - w.crafts[ia].com.y));
+    w.crafts[ib].pos = v2d_add(w.crafts[ia].pos, at);
+    w.crafts[ib].vel = v2d_add(w.crafts[ia].vel, v2d(-1.0, 0.0));
+    collide_craft_step(&w, DT);
+    CHECK(alive_parts(&w.crafts[ia]) == 2 && w.crafts[ib].alive);
+    return w.crafts[ib].vel.x - w.crafts[ia].vel.x;
+}
+
+TEST(cc_astronaut_walks_past_open_legs) {
+    double person = leg_pass_speed(1), thing = leg_pass_speed(0);
+    CHECK_MSG(fabs(person + 1.0) < 1e-6, "walking speed %.4f, must still be -1", person);
+    CHECK_MSG(thing > -0.9, "a ship part came through the leg: %.4f", thing);
+}

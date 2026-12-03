@@ -149,6 +149,12 @@ static int sat(const CcBox *a, const CcBox *b, float tx, float ty, float cs, flo
     return 1;
 }
 
+// A person steps over landing legs: solid legs would fence them off from the pod on the ground.
+static int walks_past(const Craft *A, const Craft *B, int pa, int pb) {
+    return (A->kind == CRAFT_ASTRONAUT && g_parts[B->parts[pb].def].kind == PK_LEGS) ||
+           (B->kind == CRAFT_ASTRONAUT && g_parts[A->parts[pa].def].kind == PK_LEGS);
+}
+
 // Deepest box overlap of the two crafts when the step is f of the way through (0 start .. 1 end).
 static int pair_hit(const Craft *A, const Craft *B, const Boxes *ba, const Boxes *bb, double dt, double f, Hit *best) {
     double k = dt * (1.0 - f), ra = A->rot - A->angv * k, rb = B->rot - B->angv * k;
@@ -159,7 +165,7 @@ static int pair_hit(const Craft *A, const Craft *B, const Boxes *ba, const Boxes
     Hit h;
     for (i = 0; i < ba->n; i++)
         for (j = 0; j < bb->n; j++)
-            if (sat(&ba->b[i], &bb->b[j], (float)t.x, (float)t.y, cs, sn, &h) && (!found || h.depth > best->depth)) {
+            if (!walks_past(A, B, ba->b[i].part, bb->b[j].part) && sat(&ba->b[i], &bb->b[j], (float)t.x, (float)t.y, cs, sn, &h) && (!found || h.depth > best->depth)) {
                 *best = h;
                 best->ia = ba->b[i].part;
                 best->ib = bb->b[j].part;
