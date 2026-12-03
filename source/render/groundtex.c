@@ -30,8 +30,9 @@ static C2D_SpriteSheet sheet(void) {
 }
 
 // Texels (u0..u0+GT_COL, v0..v1) of the tile on a w x h px rectangle hanging down from its top
-// middle (x, y), turned by `rot`.
-static void strip(C2D_Image img, int u0, int v0, int v1, float x, float y, float w, float h, float rot, float a) {
+// middle (x, y), turned by `rot`, at depth z.
+static void strip(C2D_Image img, int u0, int v0, int v1, float x, float y, float w, float h, float rot, float a,
+                  float z) {
     Tex3DS_SubTexture cut = *img.subtex;
     float l = cut.left, r = cut.right, t = cut.top, b = cut.bottom, N = (float)GT_N;
     if (!draw_reserve(1)) return;
@@ -42,7 +43,7 @@ static void strip(C2D_Image img, int u0, int v0, int v1, float x, float y, float
     cut.top = t + (b - t) * (float)v0 / N;
     cut.bottom = t + (b - t) * (float)v1 / N;
     img.subtex = &cut;
-    C2D_DrawParams p = { .pos = { x, y, w, h }, .center = { w * 0.5f, 0.0f }, .depth = 0.5f, .angle = rot };
+    C2D_DrawParams p = { .pos = { x, y, w, h }, .center = { w * 0.5f, 0.0f }, .depth = z, .angle = rot };
     C2D_ImageTint tint;
     C2D_PlainImageTint(&tint, RGBA(255, 255, 255, (u32)(a * 255.0f)), 1.0f);
     C2D_DrawImage(img, &p, &tint);
@@ -53,6 +54,10 @@ static void level(const PdView *v, C2D_Image img, double R, Vec2d rel, double te
     int cols = gt_columns(R, texel), per = GT_N / GT_COL;
     double dA = SKY_TAU / (double)cols, scale = (double)v->cam->scale, px = texel * scale;
     long long k0 = (long long)floor(ang0 / dA), k1 = (long long)ceil((ang0 + step * (double)(n - 1)) / dA);
+    float z = draw_under_depth();
+    // A column wins only over what is above depth z: where two overlap the first one drawn stays.
+    C2D_Flush();
+    C3D_DepthTest(true, GPU_LESS, GPU_WRITE_ALL);
     if (k1 - k0 > 400) k1 = k0 + 400;   // never: 8 px columns give 60 on a screen
     for (long long k = k0; k < k1; k++) {
         double a0 = (double)k * dA, am = a0 + 0.5 * dA, ca = cos(am), sa = sin(am);
@@ -69,12 +74,12 @@ static void level(const PdView *v, C2D_Image img, double R, Vec2d rel, double te
             if (most < 4) most = 4;
             if (cnt > left) cnt = left;
             if (cnt > most) cnt = most;
-            float h = (float)((double)cnt * px), w = (float)(dA * (r - 0.5 * (double)cnt * texel) * scale);
+            float h = (float)((double)cnt * px), w = gt_strip_w(dA, r, scale);
             float x1 = d.x - ux * h, y1 = d.y - uy * h;
             float minx = fminf(d.x, x1) - w, maxx = fmaxf(d.x, x1) + w;
             float miny = fminf(d.y, y1) - w, maxy = fmaxf(d.y, y1) + w;
             if (maxx > 0.0f && minx < v->sw && maxy > 0.0f && miny < v->sh)
-                strip(img, u, vrow, vrow + cnt, d.x, d.y, w, h, rot, al);
+                strip(img, u, vrow, vrow + cnt, d.x, d.y, w, h + GT_OVER, rot, al, z);
             else if (miny > v->sh && uy < -0.3f) break;   // below the screen already
             d = v2f(x1, y1);
             r -= (double)cnt * texel;
@@ -82,6 +87,8 @@ static void level(const PdView *v, C2D_Image img, double R, Vec2d rel, double te
             vrow = (vrow + cnt) % GT_N;
         }
     }
+    C2D_Flush();
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);   // citro2d's own setting
 }
 
 int groundtex_image(int i, C2D_Image *img) {

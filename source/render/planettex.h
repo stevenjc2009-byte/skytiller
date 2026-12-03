@@ -3,7 +3,7 @@
 // flat map colour as the disc grows, and a soft rim shadow on the side away from the
 // Sun. The face itself is fully lit: no terminator line through the middle.
 // Textures: romfs:/gfx/planets.t3x (gfx/planets.t3s, made by tools/art/planet_earth.py and
-// tools/art/planet_bodies.py: 13 x 64 x 64 RGBA8),
+// tools/art/planet_bodies.py: 15 x 64 x 64 RGBA8),
 // loaded here, sampled nearest-neighbour (chunky pixels).
 #ifndef SKY_PLANETTEX_H
 #define SKY_PLANETTEX_H
@@ -13,6 +13,8 @@
 // Width of the rim shadow band as a fraction of the disc radius, and its darkest alpha.
 #define PT_RIM_W 0.22f
 #define PT_RIM_MAX 0.62f
+// How much larger the texture is drawn underneath itself to fill the disc up to its round edge.
+#define PT_FILL 1.03f
 // Darkness (alpha 0..PT_RIM_MAX of a black overlay) at the rim point whose outward unit
 // normal is (nx, ny), with (sx, sy) the unit direction toward the Sun (same frame).
 // 0 on the Sun side; rises smoothly to PT_RIM_MAX on the side facing away from the Sun.
@@ -23,6 +25,8 @@ float pt_rim_dark(float nx, float ny, float sx, float sy);
 #define PT_TEX_FADE0 300.0f
 #define PT_TEX_FADE1 460.0f
 float pt_tex_alpha(float rpx);
+// Atlas index of the body's texture, -1 = none (not a body).
+int pt_tex_index(int body);
 
 // ---- drawing (planettex.c, 3DS only) ----
 

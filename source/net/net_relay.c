@@ -30,7 +30,8 @@ NetRelay *relay_new(const char *joinCode, uint32_t seed, RelaySend send, RelayLo
     if (!r) return NULL;
     r->scratch = netlink_new();
     for (i = 1; i <= NET_PLAYERS; i++) r->slot[i].link = netlink_new();
-    if (!r->scratch || !r->slot[1].link || !r->slot[NET_PLAYERS].link) { relay_free(r); return NULL; }
+    for (i = 1; i <= NET_PLAYERS && r->slot[i].link; i++) {}
+    if (!r->scratch || i <= NET_PLAYERS) { relay_free(r); return NULL; }
     if (joinCode) {
         strncpy(r->code, joinCode, NET_CODE_LEN - 1);
         r->code[NET_CODE_LEN - 1] = 0;
@@ -133,22 +134,18 @@ void relay_step(NetRelay *r, uint32_t nowMs) {
     int i;
     r->now = nowMs;
     rl_clock_advance(r, nowMs);
+    rl_race_step(r, nowMs);
     for (i = 1; i <= NET_PLAYERS; i++) {
         RlSlot *s = &r->slot[i];
         if (!s->connected) continue;
-        if (nowMs - s->lastRx >= (s->established && s->scene != NET_SCENE_FLY ? RL_IDLE_MS : NET_TIMEOUT_MS)) { rl_disconnect(r, i, "timeout", nowMs); continue; }
+        if (nowMs - s->lastRx >= (s->established && s->scene < NET_SCENE_FLY ? RL_IDLE_MS : NET_TIMEOUT_MS)) { rl_disconnect(r, i, "timeout", nowMs); continue; }
         if (s->established) {
             if (s->burstOn) rl_pump_burst(r, s);
             else rl_pump_late(r, i, nowMs);
             if (!s->connected) continue;
             if (nowMs - s->clockAt >= RL_CLOCK_MS) {
-                uint8_t b[16];
-                NetW w;
-                nw_init(&w, b, sizeof b);
-                nw_u32(&w, nowMs);
-                nw_f64(&w, r->time);
-                nw_u8(&w, relay_warp_now(r));
-                netlink_put(s->link, NM_CLOCK, b, w.n, 0);
+                uint8_t b[16 + NET_PLAYERS];
+                netlink_put(s->link, NM_CLOCK, b, (size_t)rl_clock_bytes(r, nowMs, b, sizeof b), 0);
                 s->clockAt = nowMs;
             }
         }

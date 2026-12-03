@@ -17,6 +17,8 @@ static double surface_air_temp(int body) {
     case BODY_EARTH: return 290.0;
     case BODY_MARS: return 210.0;
     case BODY_JUPITER: return 165.0;   // cloud-top level
+    case BODY_SATURN: return 134.0;    // cloud-top level
+    case BODY_TITAN: return 94.0;
     default: return 0.0;
     }
 }

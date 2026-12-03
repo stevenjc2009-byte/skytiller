@@ -28,13 +28,13 @@ double terrain_surface(int body, double ang);
 // The launch pad angle on Earth (flat pad 2*TERRAIN_PAD_HALFWIDTH = 80 m wide is carved into the terrain).
 #define TERRAIN_PAD_ANGLE (3.14159265358979323846 * 0.5)
 #define TERRAIN_PAD_HALFWIDTH 40.0
-// Second pad (multiplayer only): 600 m of arc along +angle from the first. The flat zones (pad + 200 m
-// blend each side) are 480 m wide together, so they never overlap.
+// More pads (multiplayer only): each 600 m of arc along +angle from the one before. The flat zones (pad +
+// 200 m blend each side) are 480 m wide together, so they never overlap. All four stand on dry land.
 #define TERRAIN_PAD2_ARC 600.0
-#define TERRAIN_MAX_PADS 2
-// Pads in use (1 or 2, default 1). Setting it rebuilds the terrain cache; with 1 the ground is exactly
-// what it was before the second pad existed. pad 0 / 1 index; pad 1's angle is defined even when only
-// one pad is on (but its ground is not flattened then).
+#define TERRAIN_MAX_PADS 4
+// Pads in use (1..4, default 1). Setting it rebuilds the terrain cache; with 1 the ground is exactly
+// what it was before the second pad existed. pad 0..3 index; the angle of pads 1..3 is defined even when
+// they are off (but their ground is not flattened then).
 void terrain_set_pads(int n);
 int terrain_pads(void);
 double terrain_pad_angle(int pad);

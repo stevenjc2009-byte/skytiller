@@ -180,9 +180,12 @@ TEST(flighthud_event_text) {
     ev.craft = ci;
     ev.type = EV_SEPARATE;
     ev.part = P_DECOUPLER_2;
-    CHECK(flight_event_text(&w, &ev, 1, b, sizeof b) && strcmp(b, "STAGE 2 SEPARATED") == 0);
+    CHECK(flight_event_text(&w, &ev, 1, b, sizeof b) == 0);   // ASK-2: no notice after staging
+    CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) == 0);
+    ev.part = P_SIDESEP;
+    CHECK(flight_event_text(&w, &ev, 1, b, sizeof b) == 0);
     ev.part = P_FAIRING_2;
-    CHECK(flight_event_text(&w, &ev, 1, b, sizeof b) && strcmp(b, "FAIRING JETTISONED") == 0);
+    CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "FAIRING JETTISONED") == 0);
     ev.type = EV_LANDED;
     w.crafts[ci].soi = BODY_MOON;
     CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "LANDED ON MOON") == 0);
@@ -271,4 +274,33 @@ TEST(flighthud_speed_number_and_choice) {
     v = ffmt_hud_speed(1650.0, 60000.0, 0.0, 0, &surf);
     CHECK(surf == 0 && v == 1650.0);
     CHECK(ffmt_hud_speed(5.0, 10.0, 0.0, 0, NULL) == 5.0);   // NULL flag is allowed
+}
+
+// M9: every goal message fits one line of the top screen (the gap between the panels), measured
+// with the font's own cell width.
+#include "game/hud_layout.h"
+#include "gfx/font.h"
+#include "sim/goals.h"
+TEST(flighthud_goal_messages_one_line) {
+    static World gw;
+    char b[64];
+    int tested = 0;
+    bodies_init();
+    for (int body = 0; body < BODY_COUNT; body++) {
+        unsigned mask = goals_possible(body);
+        for (int k = 0; k < GOAL_KINDS; k++) {
+            WorldEvent ev;
+            if (!((mask >> k) & 1u)) continue;
+            memset(&ev, 0, sizeof ev);
+            ev.type = EV_GOAL;
+            ev.part = body;
+            ev.size = (float)k;
+            CHECK(flight_event_text(&gw, &ev, -1, b, sizeof b) == 1);
+            CHECK_MSG((int)strlen(b) * FONT_SMALL_W <= HUD_MSG_W, "'%s' is %d px, line is %d", b,
+                      (int)strlen(b) * FONT_SMALL_W, HUD_MSG_W);
+            CHECK(strstr(b, "GOAL") != NULL);
+            tested++;
+        }
+    }
+    CHECK(tested > 30);
 }

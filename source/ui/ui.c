@@ -2,6 +2,7 @@
 #include "ui.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
+#include "../platform/audio.h"
 #include "../platform/input.h"
 
 static int s_down_x = -1000, s_down_y = -1000;
@@ -17,8 +18,10 @@ void ui_update(void) {
 void ui_drop_touch(void) { s_down_x = s_down_y = -1000; }
 
 bool ui_tap(float x, float y, float w, float h) {
-    return input_touch_up() && inside(s_down_x, s_down_y, x, y, w, h) &&
-           inside(input_touch_x(), input_touch_y(), x, y, w, h);
+    bool hit = input_touch_up() && inside(s_down_x, s_down_y, x, y, w, h) &&
+               inside(input_touch_x(), input_touch_y(), x, y, w, h);
+    if (hit) audio_play(SND_TAP, 1.0f);
+    return hit;
 }
 
 static bool ui_touch_started_in(float x, float y, float w, float h) {

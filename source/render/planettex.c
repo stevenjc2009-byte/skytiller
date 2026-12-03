@@ -32,19 +32,34 @@ static C2D_SpriteSheet sheet(void) {
     return s_sheet;
 }
 
-// Atlas index of the body's texture, -1 = none (flat colour only). gfx/planets.t3s order:
-// earth (pixel art, picked 2026-12-01, tools/art/planet_earth.py), then the other
-// twelve bodies (tools/art/planet_bodies.py ORDER).
-static int tex_index(int body) {
-    static const signed char k_idx[BODY_COUNT] = {
-        [BODY_EARTH] = 0, [BODY_SUN] = 1, [BODY_MERCURY] = 2, [BODY_VENUS] = 3, [BODY_MOON] = 4,
-        [BODY_MARS] = 5, [BODY_PHOBOS] = 6, [BODY_DEIMOS] = 7, [BODY_JUPITER] = 8, [BODY_IO] = 9,
-        [BODY_EUROPA] = 10, [BODY_GANYMEDE] = 11, [BODY_CALLISTO] = 12,
-    };
-    return (body >= 0 && body < BODY_COUNT) ? k_idx[body] : -1;
+// Clips the texture and rim to the round disc: sets a lower depth inside a circle, and what is
+// then drawn at that depth fails the depth test outside it (0.5 there, or an earlier disc's).
+// Returns the depth to draw at (0.5: no room, not clipped).
+#define CLIP_MAXSEG 128
+static float clip_disc(float cx, float cy, float r) {
+    int n = (int)(r * 0.8f), i;
+    if (n < 24) n = 24;
+    if (n > CLIP_MAXSEG) n = CLIP_MAXSEG;
+    if (!draw_reserve(n)) return 0.5f;
+    float z = draw_under_depth(), px = cx + r, py = cy;
+    C2D_Flush();
+    C3D_DepthTest(true, GPU_ALWAYS, GPU_WRITE_DEPTH);
+    for (i = 1; i <= n; i++) {
+        float a = 6.2831853f * (float)i / (float)n, x = cx + r * cosf(a), y = cy + r * sinf(a);
+        C2D_DrawTriangle(cx, cy, COL_BLACK, px, py, COL_BLACK, x, y, COL_BLACK, z);
+        px = x;
+        py = y;
+    }
+    C2D_Flush();
+    C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);   // citro2d's own setting
+    return z;
 }
 
-static void draw_tex(int idx, float cx, float cy, float r, float rot, float alpha) {
+// The picture's edge is steps: a little larger one goes behind it (clipped), so the notches between
+// its steps and the round edge hold the picture's own colours. The picture is drawn first and sets
+// PT_FRONT where it is solid (alpha test), so a see-through picture never shows the one behind it.
+#define PT_FRONT 0.001f   // half of one draw_under_depth step
+static void draw_tex(int idx, float cx, float cy, float r, float rot, float alpha, float z) {
     C2D_SpriteSheet s = sheet();
     if (!s || idx < 0 || (size_t)idx >= C2D_SpriteSheetCount(s) || !draw_reserve(1)) return;
     C2D_Image img = C2D_SpriteSheetGetImage(s, (size_t)idx);
@@ -52,18 +67,30 @@ static void draw_tex(int idx, float cx, float cy, float r, float rot, float alph
     C2D_DrawParams p = {
         .pos = { cx, cy, d, d },
         .center = { r, r },
-        .depth = 0.5f,
+        .depth = z,
         .angle = rot,
     };
+    bool clip = z < 0.5f && draw_reserve(1);
+    C2D_DrawParams big = { .pos = { cx, cy, d * PT_FILL, d * PT_FILL }, .center = { r * PT_FILL, r * PT_FILL }, .depth = z, .angle = rot };
     C2D_ImageTint t;
     uint32_t a = (uint32_t)(alpha * 255.0f + 0.5f);
     C2D_PlainImageTint(&t, RGBA(255, 255, 255, a > 255u ? 255u : a), 1.0f);
+    if (clip) {
+        C2D_Flush();
+        C3D_AlphaTest(true, GPU_GREATER, 0);
+        p.depth = z + PT_FRONT;
+    }
     C2D_DrawImage(img, &p, &t);
+    if (!clip) return;
+    C2D_DrawImage(img, &big, &t);
+    C2D_Flush();
+    C3D_AlphaTest(false, GPU_ALWAYS, 0);   // citro2d's own setting
 }
 
-static void tri(float ax, float ay, uint32_t ca, float bx, float by, uint32_t cb, float qx, float qy, uint32_t cq) {
+static void tri(float ax, float ay, uint32_t ca, float bx, float by, uint32_t cb, float qx, float qy, uint32_t cq,
+                float z) {
     if (!draw_reserve(1)) return;
-    C2D_DrawTriangle(ax, ay, ca, bx, by, cb, qx, qy, cq, 0.5f);
+    C2D_DrawTriangle(ax, ay, ca, bx, by, cb, qx, qy, cq, z);
 }
 
 // Soft rim shadow: a band from r * (1 - PT_RIM_W) to the edge, clear at its inner edge and
@@ -71,7 +98,7 @@ static void tri(float ax, float ay, uint32_t ca, float bx, float by, uint32_t cb
 // The outer ring is circumscribed (r / cos(pi / n)) so no lit sliver shows between the
 // chords and the round disc edge.
 #define RIM_MAXSEG 128
-static void draw_rim(float cx, float cy, float r, float sx, float sy, float alpha) {
+static void draw_rim(float cx, float cy, float r, float sx, float sy, float alpha, float z) {
     int n = (int)(r * 0.6f), i;
     if (n < 16) n = 16;
     if (n > RIM_MAXSEG) n = RIM_MAXSEG;
@@ -98,10 +125,10 @@ static void draw_rim(float cx, float cy, float r, float sx, float sy, float alph
                 float ax0 = cx + pc * r0, ay0 = cy + ps * r0, bx0i = cx + c * r0, by0i = cy + s * r0;
                 float ax1 = cx + pc * r1, ay1 = cy + ps * r1, bx1m = cx + c * r1, by1m = cy + s * r1;
                 float ax2 = cx + pc * r2, ay2 = cy + ps * r2, bx2 = cx + c * r2, by2 = cy + s * r2;
-                tri(ax0, ay0, k0, bx0i, by0i, k0, bx1m, by1m, m);
-                tri(ax0, ay0, k0, bx1m, by1m, m, ax1, ay1, pm);
-                tri(ax1, ay1, pm, bx1m, by1m, m, bx2, by2, o);
-                tri(ax1, ay1, pm, bx2, by2, o, ax2, ay2, po);
+                tri(ax0, ay0, k0, bx0i, by0i, k0, bx1m, by1m, m, z);
+                tri(ax0, ay0, k0, bx1m, by1m, m, ax1, ay1, pm, z);
+                tri(ax1, ay1, pm, bx1m, by1m, m, bx2, by2, o, z);
+                tri(ax1, ay1, pm, bx2, by2, o, ax2, ay2, po, z);
             }
         }
         pc = c; ps = s; pd = dk;
@@ -110,14 +137,18 @@ static void draw_rim(float cx, float cy, float r, float sx, float sy, float alph
 
 void planettex_draw(int body, float cx, float cy, float r, float sx, float sy, float rot, float alpha) {
     if (body < 0 || body >= BODY_COUNT || alpha <= 0.0f || r < 1.0f) return;
-    int idx = tex_index(body);
-    float ta = pt_tex_alpha(r) * alpha;
-    if (idx >= 0 && ta > 0.004f) draw_tex(idx, cx, cy, r, rot, ta);
-    if (body != BODY_SUN && r >= 2.5f) draw_rim(cx, cy, r, sx, sy, alpha);
+    int idx = pt_tex_index(body);
+    float ta = pt_tex_alpha(r) * alpha, z = 0.5f;
+    if (idx >= 0 && ta > 0.004f) {
+        z = clip_disc(cx, cy, r);
+        draw_tex(idx, cx, cy, r, rot, ta, z);
+        if (z < 0.5f) z += PT_FRONT;   // the rim goes over the picture
+    }
+    if (body != BODY_SUN && r >= 2.5f) draw_rim(cx, cy, r, sx, sy, alpha, z);
 }
 
 void planettex_over(int body, float cx, float cy, float r, float rot, float alpha) {
-    int idx = body >= 0 && body < BODY_COUNT ? tex_index(body) : -1;
+    int idx = pt_tex_index(body);
     float ta = pt_tex_alpha(r) * alpha;
-    if (idx >= 0 && ta > 0.004f) draw_tex(idx, cx, cy, r, rot, ta);
+    if (idx >= 0 && ta > 0.004f) draw_tex(idx, cx, cy, r, rot, ta, clip_disc(cx, cy, r));
 }

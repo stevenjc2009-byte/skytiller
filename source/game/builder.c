@@ -172,7 +172,7 @@ void bld_carry_move(int tx, int ty) {
     } else if (g_bld.overDel || tx < BL_VIEW_X || ty >= BL_VIEW_Y + BL_VIEW_H) {
         g_bld.ghostOn = 0;
     } else {
-        bld_ghost_at(lx, ly);
+        bld_carry_ghost(lx, ly);
     }
 }
 
@@ -195,6 +195,7 @@ static void update_touch(float dt) {
         g_bld.rowDrag = 0;
         g_bld.rowHoldT = 0.0f;
         g_bld.partTouch = -1;
+        g_bld.tagTouch = 0;
         if ((g_bld.sizeTouch = bld_size_hit(tx, ty)) != 0) return;   // the size panel's buttons
         int cell = g_bld.stageMode ? -1 : bl_grid_hit((float)tx, (float)ty, g_bld.scroll, n);
         if (in_stage_list(tx, ty)) {
@@ -210,7 +211,9 @@ static void update_touch(float dt) {
             g_bld.viewTouch = 1;
             float px, py;
             touch_to_local(tx, ty, &px, &py);
-            g_bld.partTouch = bld_pick(px, py);
+            g_bld.partTouch = bld_tag_hit(tx, ty);
+            g_bld.tagTouch = g_bld.partTouch >= 0;
+            if (!g_bld.tagTouch) g_bld.partTouch = bld_pick(px, py);
         }
     }
     if (!input_touch_held() && !input_touch_up()) return;
@@ -254,7 +257,8 @@ static void update_touch(float dt) {
         if (g_bld.partTouch >= 0) {   // dragging a placed part: take it off the design
             int part = g_bld.partTouch;
             g_bld.partTouch = -1;
-            bld_carry_start(part);
+            if (g_bld.tagTouch) bld_carry_piece(part);
+            else bld_carry_start(part);
             return;
         }
         // drag on empty space: pan the placement view (never places anything)
@@ -263,6 +267,10 @@ static void update_touch(float dt) {
     }
     if (input_touch_up() && !g_bld.moved) {
         float px, py;
+        if (g_bld.tagTouch) {
+            bld_tag_tapped();
+            return;
+        }
         touch_to_local(g_bld.downX, g_bld.downY, &px, &py);
         int part = bld_pick(px, py);
         if (part >= 0) g_bld.hover = -1;

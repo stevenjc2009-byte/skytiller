@@ -34,16 +34,20 @@ static int goal_events(const World *w, int body, int kind) {
 }
 
 TEST(goals_possible_per_body) {
-    int b, d, n;
+    int b, d, n, nsurf = 0;
     World w;
-    CHECK(goals_possible(BODY_SUN) == 1u << GOAL_ORBIT);
-    CHECK(goals_possible(BODY_JUPITER) == 1u << GOAL_ORBIT);
-    CHECK(goals_possible(BODY_EARTH) == 7u && goals_possible(BODY_MOON) == 7u);
+    unsigned all = (1u << GOAL_ORBIT) | (1u << GOAL_TRANSMIT) | (1u << GOAL_DOCK);
+    CHECK(goals_possible(BODY_SUN) == (all | 1u << GOAL_RETURN));
+    CHECK(goals_possible(BODY_JUPITER) == (all | 1u << GOAL_RETURN));
+    CHECK(goals_possible(BODY_EARTH) == (all | 1u << GOAL_LAND | 1u << GOAL_FLAG | 1u << GOAL_SPLASH | 1u << GOAL_ALT));
+    CHECK(goals_possible(BODY_MOON) == (all | 1u << GOAL_LAND | 1u << GOAL_FLAG | 1u << GOAL_RETURN));
+    CHECK(GOAL_KINDS <= 8);   // one byte per body in World.goals and in the save
     CHECK(goals_possible(-1) == 0 && goals_possible(BODY_COUNT) == 0);
     for (b = 0; b < BODY_COUNT; b++) CHECK(goals_possible(b) & 1u);   // every body has an orbit goal
     world_init(&w);
     goals_count(&w, &d, &n);
-    CHECK(d == 0 && n == 13 + 11 + 11);
+    for (b = 0; b < BODY_COUNT; b++) nsurf += g_bodies[b].hasSurface != 0;
+    CHECK(d == 0 && n == 3 * BODY_COUNT + 2 * nsurf + (BODY_COUNT - 1) + 2);
     CHECK(goals_mark(&w, BODY_SUN, GOAL_LAND, 0) == 0);   // not possible there: nothing ticked
     CHECK(w.goals[BODY_SUN] == 0 && w.nevents == 0);
 }

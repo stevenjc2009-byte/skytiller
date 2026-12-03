@@ -1,6 +1,7 @@
 // goals_view.c - the goals screen, opened from the flight pause menu (GOALS): one row per
-// body, three columns (ORBIT / LAND / FLAG) ticked from World.goals (sim/goals.h).
-// Top screen: the table. Bottom screen: totals per kind and BACK.
+// body, one column per goal kind, ticked from World.goals (sim/goals.h). A place where a goal
+// makes no sense stays empty.
+// Top screen: the table. Bottom screen: what each goal asks, totals per kind and BACK.
 #include <stdio.h>
 #include "flight.h"
 #include "../gfx/draw.h"
@@ -12,9 +13,10 @@
 #include "../ui/ui.h"
 
 #define ROW_Y0 50.0f
-#define ROW_H 14.0f
-#define NAME_X 48.0f
-static const float s_colX[GOAL_KINDS] = { 214.0f, 272.0f, 330.0f };
+#define ROW_H 12.0f
+_Static_assert(50 + 12 * BODY_COUNT <= 240, "the goals table does not fit the screen");
+#define NAME_X 14.0f
+#define COL_X(k) (94.0f + (float)(k) * 40.0f)
 
 void flight_goals_update(void) {
     if (input_pressed(KEY_B) || input_pressed(KEY_START) || ui_tap(60.0f, 190.0f, 200.0f, 36.0f))
@@ -42,25 +44,29 @@ void flight_goals_draw_top(void) {
     font_draw(200.0f, 8.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG | FONT_SHADOW, "GOALS");
     font_drawf(200.0f, 28.0f, 1.0f, done == total ? UI_GOOD : UI_ACCENT, FONT_CENTER, "%d OF %d DONE", done, total);
     for (k = 0; k < GOAL_KINDS; k++)
-        font_draw(s_colX[k], 40.0f, 1.0f, UI_DIM, FONT_CENTER, goals_kind_name((GoalKind)k));
+        font_draw(COL_X(k), 40.0f, 1.0f, UI_DIM, FONT_CENTER, goals_kind_name((GoalKind)k));
     for (b = 0; b < BODY_COUNT; b++) {
         float y = ROW_Y0 + (float)b * ROW_H;
         unsigned poss = goals_possible(b);
         int all = 1;
         for (k = 0; k < GOAL_KINDS; k++)
             if ((poss & (1u << k)) && !goals_done(w, b, (GoalKind)k)) all = 0;
-        if (b & 1) draw_rect(30.0f, y, 340.0f, ROW_H, RGBA(255, 255, 255, 14));
+        if (b & 1) draw_rect(8.0f, y, 384.0f, ROW_H, RGBA(255, 255, 255, 14));
         upper(name, (int)sizeof name, g_bodies[b].name);
-        font_draw(NAME_X, y + 3.0f, 1.0f, all ? UI_GOOD : UI_TEXT, FONT_LEFT, name);
+        font_draw(NAME_X, y + (ROW_H - 8.0f) * 0.5f, 1.0f, all ? UI_GOOD : UI_TEXT, FONT_LEFT, name);
         for (k = 0; k < GOAL_KINDS; k++) {
-            if (!(poss & (1u << k))) font_draw(s_colX[k], y + 3.0f, 1.0f, RGB(70, 74, 80), FONT_CENTER, "NONE");
-            else if (goals_done(w, b, (GoalKind)k)) tick(s_colX[k], y + ROW_H * 0.5f, UI_GOOD);
-            else draw_rect(s_colX[k] - 4.0f, y + ROW_H * 0.5f, 8.0f, 2.0f, UI_DIM);
+            if (!(poss & (1u << k))) continue;
+            if (goals_done(w, b, (GoalKind)k)) tick(COL_X(k), y + ROW_H * 0.5f, UI_GOOD);
+            else draw_rect(COL_X(k) - 4.0f, y + ROW_H * 0.5f, 8.0f, 2.0f, UI_DIM);
         }
     }
 }
 
 void flight_goals_draw_bottom(void) {
+    static const char *const what[GOAL_KINDS] = {
+        "STAY UP IN AN ORBIT", "TOUCH DOWN", "PLANT A FLAG", "NO CREW: IN ORBIT, ANTENNA OPEN",
+        "BACK TO EARTH FROM THERE", "COME DOWN IN THE SEA", "JOIN TWO SHIPS THERE", "FIRST TIME ABOVE THE AIR",
+    };
     const World *w = &g_game.world;
     int k, b, done, total;
     draw_rect(0.0f, 0.0f, (float)BOT_W, 240.0f, RGB(14, 16, 20));
@@ -68,13 +74,14 @@ void flight_goals_draw_bottom(void) {
     font_draw(160.0f, 14.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, "GOALS");
     ui_bar(40.0f, 40.0f, 240.0f, 8.0f, total ? (float)done / (float)total : 0.0f, UI_GOOD);
     font_drawf(160.0f, 54.0f, 1.0f, UI_DIM, FONT_CENTER, "%d OF %d", done, total);
-    ui_panel(30.0f, 76.0f, 260.0f, 98.0f);
+    ui_panel(8.0f, 70.0f, 304.0f, 114.0f);
     for (k = 0; k < GOAL_KINDS; k++) {
         int d = 0, t = 0;
         for (b = 0; b < BODY_COUNT; b++)
             if (goals_possible(b) & (1u << k)) { t++; d += goals_done(w, b, (GoalKind)k); }
-        font_drawf(48.0f, 88.0f + (float)k * 26.0f, 1.0f, UI_TEXT, FONT_LEFT | FONT_BIG, "%s", goals_kind_name((GoalKind)k));
-        font_drawf(272.0f, 88.0f + (float)k * 26.0f, 1.0f, d == t ? UI_GOOD : UI_ACCENT, FONT_RIGHT | FONT_BIG, "%d/%d", d, t);
+        font_draw(16.0f, 76.0f + (float)k * 13.0f, 1.0f, UI_TEXT, FONT_LEFT, goals_kind_name((GoalKind)k));
+        font_draw(62.0f, 76.0f + (float)k * 13.0f, 1.0f, UI_DIM, FONT_LEFT, what[k]);
+        font_drawf(304.0f, 76.0f + (float)k * 13.0f, 1.0f, d == t ? UI_GOOD : UI_ACCENT, FONT_RIGHT, "%d/%d", d, t);
     }
     ui_button(60.0f, 190.0f, 200.0f, 36.0f, -1, "BACK", 0);
 }

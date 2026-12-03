@@ -5,7 +5,7 @@
 #include "part_profile_b.inc"
 
 
-static const PartProfile k_all[148] = {
+static const PartProfile k_all[150] = {
     { "pod1", 45, k_0 },
     { "pod3", 64, k_1 },
     { "probe", 19, k_2 },
@@ -154,10 +154,12 @@ static const PartProfile k_all[148] = {
     { "legs_truss", 134, k_145 },
     { "legs_shell", 128, k_146 },
     { "legs_xl", 192, k_147 },
+    { "wheel", 24, k_148 },
+    { "wheel_tyre", 24, k_149 },
 };
 
 const PartProfile *part_profile_find(const char *sprite) {
-    for (int i = 0; i < 148; i++)
+    for (int i = 0; i < 150; i++)
         if (strcmp(k_all[i].sprite, sprite) == 0) return &k_all[i];
     return NULL;
 }

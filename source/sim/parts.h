@@ -28,7 +28,8 @@ typedef enum {
     PK_GASTANK,     // ion gas tank: gasMax kg of ion-engine gas (burnt by PartDef.ion engines only)
     PK_WING,        // wing / control surface (FEAT-1): lift from the angle of attack, aero_wing.c
     PK_DOCK,        // docking port (GAME-3, dock.c): joins two crafts face to face
-    PK_ANTENNA      // folding antenna (2026-12-02): opens / folds (PS_DEPLOYED), looks only
+    PK_ANTENNA,     // folding antenna (2026-12-02): opens / folds (PS_DEPLOYED), looks only
+    PK_WHEEL        // landing gear wheel (PLANE-1): rolls; PS_DEPLOYED = brakes on, wheel.c
 } PartKind;
 
 // Category order is the builder's tab order. CAT_NONE: never shown in the builder.
@@ -100,6 +101,8 @@ typedef enum {
     P_ANT_WHIP, P_ANT_DISH, P_ANT_TOWER,
     // one-piece landing legs (2026-12-02)
     P_LEGS_TRUSS, P_LEGS_SHELL, P_LEGS_XL,
+    // landing gear wheel (PLANE-1, 2026-12-03)
+    P_WHEEL,
     P_COUNT
 } PartId;
 

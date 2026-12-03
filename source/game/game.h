@@ -11,7 +11,10 @@ typedef struct {
     int showFps;        // debug overlay (timing_draw_overlay) on the top screen
     int fpsMode;        // 0 adaptive 60/30, 30 = locked 30, 60 = locked 60
     int invertRotate;   // 1 = circle pad left turns the craft right
+    int soundVol;       // 0 (off) .. 10
+    int musicVol;       // 0 (off) .. 10
     int debugMenu;      // 1 = flight pause menu offers DEBUG (teleport to every body); default 0
+    int noShake;        // 1 = no camera shake at liftoff / in a crash; default 0 (shake on)
 } Settings;
 
 typedef struct {

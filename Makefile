@@ -125,7 +125,7 @@ $(SMDH): $(SMDH_ICON) Makefile
 	@mkdir -p $(BUILD)
 	@smdhtool --create "$(APP_TITLE)" "$(APP_DESCRIPTION)" "$(APP_AUTHOR)" $(SMDH_ICON) $@
 
-$(OUT3DSX): $(ELF) $(SMDH) $(T3XFILES)
+$(OUT3DSX): $(ELF) $(SMDH) $(T3XFILES) $(wildcard $(ROMFS)/snd/*.wav)
 	@mkdir -p $(OUTDIR) $(ROMFS)
 	@3dsxtool $(ELF) $@ --smdh=$(SMDH) --romfs=$(ROMFS)
 	@echo built ... $@

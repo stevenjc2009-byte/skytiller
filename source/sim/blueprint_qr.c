@@ -3,10 +3,14 @@
 #include <string.h>
 #include "blueprint_qr.h"
 #include "blueprint.h"
+#include "blueprint_join.h"
 #include "parts.h"
 #include "simint.h"
 
-#define FORMAT 2        // 1 = up to 64 parts, no sizes (still read); 2 = 7-bit indices + sizes
+#define POS_SCALE 1024.0f
+#define POS_BITS 20
+#define FORMAT 3        // 1 = up to 64 parts, no sizes (still read); 2 = 7-bit indices + sizes;
+                        // 3 = several pieces (written only then): root flag + place of each root
 #define PACK_MAX 1400   // bytes; 128 worst-case parts need ~1350
 #define OFF_SCALE 8192.0f   // offsets to 0.00012 m, as fine as the slot files keep them
 #define OFF_BITS 21
@@ -60,7 +64,7 @@ static int name_char_ok(int c) { return c > 0x20 && c < 0x7F; }
 static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
     Bits b = { out, 0, PACK_MAX * 8 };
     char nm[sizeof bp->name];
-    int n = bp->nparts, len;
+    int n = bp->nparts, len, fmt = bpj_pieces(bp, NULL) > 1 ? FORMAT : 2;
     if (n < 1 || n > CRAFT_MAX_PARTS) return -1;
     memset(out, 0, PACK_MAX);
     const char *src = name ? name : bp->name;
@@ -68,8 +72,8 @@ static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
     for (len = 0; len < (int)sizeof nm - 1 && src[len]; len++) nm[len] = src[len];
     for (len = 0; nm[len]; len++)
         if (!name_char_ok((unsigned char)nm[len])) nm[len] = '_';
-    put(&b, FORMAT, 4);
-    put(&b, (uint32_t)(n - 1), idx_bits(FORMAT));
+    put(&b, (uint32_t)fmt, 4);
+    put(&b, (uint32_t)(n - 1), idx_bits(fmt));
     put(&b, (uint32_t)len, 4);
     for (int i = 0; i < len; i++) put(&b, (uint32_t)nm[i], 7);
     for (int i = 0; i < n; i++) {
@@ -79,10 +83,18 @@ static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
             !isfinite(p->attOff) || fabsf(q) > 64.0f * OFF_SCALE)
             return -1;
         put(&b, p->def, 8);
-        if (i > 0) {
-            if (p->parent < 0 || p->parent >= i || p->attach > ATT_SIDE_R) return -1;
+        if (fmt >= 3) {
+            if (i > 0) put(&b, p->parent < 0, 1);
+            if (p->parent < 0) {
+                if (fabsf(p->x) > 200.0f || fabsf(p->y) > 200.0f) return -1;
+                put(&b, (uint32_t)lroundf(p->x * POS_SCALE) & ((1u << POS_BITS) - 1u), POS_BITS);
+                put(&b, (uint32_t)lroundf(p->y * POS_SCALE) & ((1u << POS_BITS) - 1u), POS_BITS);
+            }
+        }
+        if (p->parent >= 0) {
+            if ( p->parent >= i || p->attach > ATT_SIDE_R) return -1;
             put(&b, p->parent == i - 1, 1);
-            if (p->parent != i - 1) put(&b, (uint32_t)p->parent, idx_bits(FORMAT));
+            if (p->parent != i - 1) put(&b, (uint32_t)p->parent, idx_bits(fmt));
             put(&b, p->attach, 3);
         }
         put(&b, p->flip != 0, 1);
@@ -144,12 +156,20 @@ static int unbase45(const char *t, int len, uint8_t *out, int cap) {
     return n;
 }
 
+static float unpos(uint32_t v) {
+    return (float)((int32_t)(v << (32 - POS_BITS)) >> (32 - POS_BITS)) / POS_SCALE;
+}
+
 static int unpack_parts(Bits *b, Craft *bp, int n, int fmt) {
     for (int i = 0; i < n; i++) {
         Part *p = &bp->parts[i];
         uint32_t def, v, parent = 0, attach = ATT_ROOT, flip, same, stage, nz, off = 0;
+        uint32_t root = i == 0, rx = 0, ry = 0;
         if (!get(b, 8, &def) || def >= P_COUNT || !part_buildable((int)def)) return -1;
-        if (i > 0) {
+        if (fmt >= 3 && ((i > 0 && !get(b, 1, &root)) ||
+                         (root && (!get(b, POS_BITS, &rx) || !get(b, POS_BITS, &ry)))))
+            return -1;
+        if (!root) {
             if (!get(b, 1, &v)) return -1;
             if (v) parent = (uint32_t)(i - 1);
             else if (!get(b, idx_bits(fmt), &parent) || (int)parent >= i) return -1;
@@ -172,8 +192,11 @@ static int unpack_parts(Bits *b, Craft *bp, int n, int fmt) {
         }
         memset(p, 0, sizeof *p);
         p->def = (uint8_t)def;
-        p->parent = (int8_t)(i == 0 ? -1 : (int)parent);
+        p->parent = (int8_t)(root ? -1 : (int)parent);
         p->attach = (uint8_t)attach;
+        p->x = unpos(rx);   // only a root keeps these: the layout places the rest
+        p->y = unpos(ry);
+        if (root && (fabsf(p->x) > 200.0f || fabsf(p->y) > 200.0f)) return -1;   // as the save refuses
         p->flip = (uint8_t)flip;
         p->attOff = (float)q / OFF_SCALE;
         p->stage = (int8_t)((int)stage - 1);

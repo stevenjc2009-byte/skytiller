@@ -9,7 +9,8 @@ float sk_cover(int body) {
     case BODY_EARTH: return 0.55f;
     case BODY_VENUS: return 0.95f;
     case BODY_MARS: return 0.22f;
-    case BODY_JUPITER: return 0.9f;
+    case BODY_JUPITER: case BODY_SATURN: return 0.9f;
+    case BODY_TITAN: return 0.85f;
     default: return 0.0f;
     }
 }
@@ -19,7 +20,8 @@ static void deck(int body, float *lo, float *hi) {
     *lo = 900.0f; *hi = 8000.0f;
     if (body == BODY_VENUS) { *lo = 2500.0f; *hi = 14000.0f; }
     if (body == BODY_MARS) { *lo = 2500.0f; *hi = 7000.0f; }
-    if (body == BODY_JUPITER) { *lo = 4000.0f; *hi = 60000.0f; }
+    if (body == BODY_JUPITER || body == BODY_SATURN) { *lo = 4000.0f; *hi = 60000.0f; }
+    if (body == BODY_TITAN) { *lo = 5000.0f; *hi = 20000.0f; }   // the ground stays in view below
 }
 
 float sk_fade(int body, double alt) {
@@ -48,7 +50,7 @@ int sk_cloud(int body, long long k, int layer, SkCloud *out) {
     out->alt = layer == 0 ? lo + (hi - lo) * 0.45f * u : lo + (hi - lo) * (0.5f + 0.5f * u);
     out->off = SK_SLOT * (0.1f + 0.8f * (float)hash_unit(hash32(h ^ 2u)));
     w = (layer == 0 ? 34.0f : 48.0f) * (0.6f + 0.8f * (float)hash_unit(hash32(h ^ 3u)));
-    if (body == BODY_JUPITER || body == BODY_VENUS) w *= 1.6f;
+    if (body == BODY_JUPITER || body == BODY_VENUS || body == BODY_SATURN || body == BODY_TITAN) w *= 1.6f;
     ht = layer == 0 ? 0.34f : 0.12f;
     out->n = 4 + (int)(hash32(h ^ 4u) % (uint32_t)(SK_PUFFS - 3));
     for (int i = 0; i < out->n; i++) {

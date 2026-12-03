@@ -4,6 +4,8 @@
 //   name <name without spaces>
 //   parts <n>
 //   <sprite> <parent> <attach> <flip> <attOff> <stage> <sizeW> <sizeH> <emptyFrac>   (one line per part)
+// Version 3 is written only for a design in several pieces (a gap was left in the builder): two more
+// columns, <x> <y>, say where each piece's root is. A whole design is still written as version 2.
 // Version 1 (before 2026-12-02) has no size / fill columns, and its fairing parts carried their own
 // shell: loading one adds two shell halves fitted to the payload on each fairing (fairing_upgrade).
 #include <math.h>
@@ -15,14 +17,28 @@
 #include "collide.h"
 #include "simint.h"
 #include "fairing.h"
+#include "blueprint_join.h"
+#include "wheel.h"
+
+int blueprint_text_ver(const Craft *bp) { return bpj_pieces(bp, NULL) > 1 ? 3 : 2; }
+
+int blueprint_part_line(char *buf, size_t cap, const Part *p, int ver) {
+    int n = snprintf(buf, cap, "%s %d %d %d %.4f %d %.3f %.3f %.3f", g_parts[p->def].sprite, p->parent,
+                     p->attach, p->flip, (double)p->attOff, p->stage, (double)p->sizeW,
+                     (double)p->sizeH, (double)p->emptyFrac);
+    if (ver >= 3 && n >= 0 && (size_t)n < cap)
+        n += snprintf(buf + n, cap - (size_t)n, " %.4f %.4f", (double)p->x, (double)p->y);
+    if (n >= 0 && (size_t)n < cap) n += snprintf(buf + n, cap - (size_t)n, "\n");
+    return n;
+}
 
 // Written to <path>.tmp first and renamed over the old file, so a crash or a full card
 // mid-write never leaves a cut-off design (the 3DS cannot rename over a file: remove first).
 int blueprint_save(const Craft *bp, const char *path) {
     char tmp[128];
     FILE *f;
-    int i, bad;
-    char name[sizeof bp->name];
+    int i, bad, ver = blueprint_text_ver(bp);
+    char name[sizeof bp->name], line[160];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     f = fopen(tmp, "w");
     if (!f) return -1;
@@ -30,12 +46,10 @@ int blueprint_save(const Craft *bp, const char *path) {
     name[sizeof name - 1] = 0;
     for (i = 0; name[i]; i++)
         if (name[i] == ' ' || name[i] == '\n' || name[i] == '\t') name[i] = '_';
-    fprintf(f, "SKYTILLER_CRAFT 2\nname %s\nparts %d\n", name[0] ? name : "ROCKET", bp->nparts);
+    fprintf(f, "SKYTILLER_CRAFT %d\nname %s\nparts %d\n", ver, name[0] ? name : "ROCKET", bp->nparts);
     for (i = 0; i < bp->nparts; i++) {
-        const Part *p = &bp->parts[i];
-        fprintf(f, "%s %d %d %d %.4f %d %.3f %.3f %.3f\n", g_parts[p->def].sprite, p->parent,
-                p->attach, p->flip, (double)p->attOff, p->stage, (double)p->sizeW, (double)p->sizeH,
-                (double)p->emptyFrac);
+        blueprint_part_line(line, sizeof line, &bp->parts[i], ver);
+        fputs(line, f);
     }
     bad = ferror(f);
     if (fclose(f) != 0 || bad) { remove(tmp); return -1; }
@@ -65,7 +79,7 @@ int blueprint_load(Craft *bp, const char *path) {
     if (!f) return -1;
     blueprint_clear(bp);
     if (fscanf(f, "%31s %d", tag, &ver) != 2 || strcmp(tag, "SKYTILLER_CRAFT") != 0 ||
-        ver < 1 || ver > 2 || fscanf(f, " name %63s", name) != 1 || fscanf(f, " parts %d", &n) != 1 ||
+        ver < 1 || ver > 3 || fscanf(f, " name %63s", name) != 1 || fscanf(f, " parts %d", &n) != 1 ||
         n < 0 || n > CRAFT_MAX_PARTS) {
         fclose(f);
         blueprint_clear(bp);
@@ -75,12 +89,14 @@ int blueprint_load(Craft *bp, const char *path) {
     bp->name[sizeof bp->name - 1] = 0;
     for (i = 0; i < n; i++) {
         int parent, attach, flip, stage, def;
-        float off, sw = 0.0f, sh = 0.0f, ef = 0.0f;
+        float off, sw = 0.0f, sh = 0.0f, ef = 0.0f, rx = 0.0f, ry = 0.0f;
         Part *p = &bp->parts[i];
         if (fscanf(f, "%31s %d %d %d %f %d", sprite, &parent, &attach, &flip, &off, &stage) != 6 ||
             (ver >= 2 && (fscanf(f, "%f %f %f", &sw, &sh, &ef) != 3 || !size_ok(sw) || !size_ok(sh) ||
                           !isfinite(ef) || ef < 0.0f || ef > 1.0f)) ||
-            (def = def_by_sprite(sprite)) < 0 || parent >= i || (i > 0 && parent < 0) ||
+            (ver >= 3 && (fscanf(f, "%f %f", &rx, &ry) != 2 || !isfinite(rx) || !isfinite(ry) ||
+                          fabsf(rx) > 200.0f || fabsf(ry) > 200.0f)) ||
+            (def = def_by_sprite(sprite)) < 0 || parent >= i || (i > 0 && parent < 0 && ver < 3) ||
             attach < ATT_ROOT || attach > ATT_SIDE_R || stage < -1 || stage >= CRAFT_MAX_PARTS ||
             !isfinite(off) || fabsf(off) > 64.0f) {   // side offset: a few metres at most
             fclose(f);
@@ -89,8 +105,10 @@ int blueprint_load(Craft *bp, const char *path) {
         }
         memset(p, 0, sizeof *p);
         p->def = (uint8_t)def;
-        p->parent = (int8_t)(i == 0 ? -1 : parent);   // the root has no parent
-        p->attach = (uint8_t)(i == 0 ? ATT_ROOT : attach);
+        p->parent = (int8_t)(i == 0 || parent < 0 ? -1 : parent);   // a root has no parent
+        p->attach = (uint8_t)(p->parent < 0 ? ATT_ROOT : attach);
+        p->x = rx;   // only a root keeps these: the layout places the rest
+        p->y = ry;
         p->flip = (uint8_t)(flip != 0);
         p->attOff = off;
         p->stage = (int8_t)stage;
@@ -111,7 +129,7 @@ int blueprint_load(Craft *bp, const char *path) {
 void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid, int pad) {
     int i, nlow = 0;
     float minx, miny, maxx, maxy;
-    double ang = terrain_pad_angle(pad), ground, lift;
+    double ang = terrain_pad_angle(pad), ground, lift, turn;
     Vec2d up;
     *out = *bp;
     blueprint_layout(out);
@@ -159,12 +177,14 @@ void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid, int pad) {
         if (cy - h * 0.5f < miny + 0.001f) nlow += 2;
     }
     if (nlow < 1) nlow = 1;
+    turn = wheel_spawn_turn(out);
+    if (turn != 0.0) miny = out->com.y - (turn > 0.0 ? out->com.x - minx : maxx - out->com.x);   // a plane on its wheels
     ground = g_bodies[BODY_EARTH].radius + terrain_height(BODY_EARTH, ang);
-    lift = (double)(out->com.y - miny) - collide_rest_sink(nlow);
+    lift = (double)(out->com.y - miny) - (turn != 0.0 ? 0.0 : collide_rest_sink(nlow));
     up = v2d(cos(ang), sin(ang));
     out->pos = v2d_add(body_pos(BODY_EARTH, t), v2d_scale(up, ground + lift));
     out->vel = body_vel(BODY_EARTH, t);
-    out->rot = ang - SKY_PI * 0.5;
+    out->rot = ang - SKY_PI * 0.5 + turn;
     out->grounded = 1;
     out->altitude = 0.0f;
 }

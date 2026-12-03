@@ -9,7 +9,7 @@
 #include "net/net_link.h"
 #include "net/net_buf.h"
 
-#define KIT_CLIENTS 4
+#define KIT_CLIENTS 6
 #define KIT_QUEUE 512
 #define KIT_LOG 256
 #define KIT_KEEP 96

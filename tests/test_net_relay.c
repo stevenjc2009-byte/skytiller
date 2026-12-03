@@ -99,7 +99,7 @@ TEST(relay_craft_rules) {
     rt_send_craft(b, 1000001, 2, 100);                       // Bob may not write Ann's craft
     kit_run(k, 200);
     CHECK(b->cnt[NM_CRAFT] == 1 && a->cnt[NM_CRAFT] == 0);
-    rt_send_craft(b, 3000001, 1, 100);                       // not in anybody's range
+    rt_send_craft(b, 5000001, 1, 100);                       // not in anybody's range
     rt_send_craft(b, 1000050, 1, 100);                       // in Ann's range, Bob is not Ann
     rt_send_craft(a, 2000001, 1, 100);
     kit_run(k, 200);
@@ -169,7 +169,8 @@ TEST(relay_ownership_handover) {
     rt_send_u32_u8(b, NM_OWN, 1000001, 1);                   // not even to the real owner
     kit_run(k, 100);
     CHECK(a->cnt[NM_OWN] == 0);
-    rt_send_u32_u8(a, NM_OWN, 1000001, 3);                   // no such player
+    rt_send_u32_u8(a, NM_OWN, 1000001, 3);                   // nobody sits there
+    rt_send_u32_u8(a, NM_OWN, 1000001, 5);                   // no such seat
     rt_send_u32_u8(a, NM_OWN, 1000001, 1);                   // to herself
     rt_send_u32_u8(a, NM_OWN, 1000777, 2);                   // not a craft
     kit_run(k, 100);
@@ -268,7 +269,7 @@ TEST(relay_flags_and_forwards) {
         kit_run(k, 30);
     }
     kit_run(k, 300);
-    CHECK(b->cnt[NM_FLAG] == RL_FLAGS_EACH);              // 16 per seat
+    CHECK(b->cnt[NM_FLAG] == RL_FLAGS_EACH);              // each seat's share
     rt_leave(k, b);
     c = rt_join(k, 300, "Cy", 33);                           // takes Bob's seat; gets all stored flags
     CHECK(c->cnt[NM_FLAG] == RL_FLAGS_EACH);
@@ -288,7 +289,7 @@ TEST(relay_ignores_traffic_from_strangers) {
     {
         uint8_t fake[24];
         memset(fake, 0, sizeof fake);
-        fake[0] = 0x54; fake[1] = 0x53; fake[2] = NET_PROTO_VER;
+        fake[0] = 0x54; fake[1] = 0x53; fake[2] = NET_WIRE_VER;
         fake[4] = (uint8_t)tok; fake[5] = (uint8_t)(tok >> 8); fake[6] = (uint8_t)(tok >> 16); fake[7] = (uint8_t)(tok >> 24);
         fake[8] = 77; fake[10] = 1;
         relay_take(k->relay, 999, fake, 16, k->now);

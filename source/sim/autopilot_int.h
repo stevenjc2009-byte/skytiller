@@ -49,12 +49,23 @@ void ap_node(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl
 // Docking run (autopilot_dock.c, dockap_close.c, dockap_plan.c).
 void ap_dock(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
 void ap_dock_close(Autopilot *ap, const World *w, const Craft *c, const Craft *b, double dt, ApControl *k);
+// The near part without thrusters (dockap_norcs.c). 0 = still too far off or too fast for it.
+int ap_dock_norcs(Autopilot *ap, const World *w, const Craft *c, const Craft *b, double dt, ApControl *k);
+// Where to fly to reach W from pa without hitting B (hull circle Rc): W, or a point round B.
+Vec2d dockap_goal_point(const Craft *b, Vec2d pa, Vec2d W, double Rc, int *detour);
 // Plan the transfer: one slice a frame. Returns 1 when finished (ds->bestCost < 1e29 = found one).
 int dockap_plan_step(Autopilot *ap, const World *w, const Craft *c, const Craft *b);
 // Lambert burn from the craft's state at time now+lead to the standoff point at ds->tArr. 0 = none.
 int dockap_solve_leg(const Autopilot *ap, const World *w, const Craft *c, const Craft *b, double lead, double T, Vec2d *dv1, Vec2d *dv2);
 // "420 M" / "12.5 KM" for status lines.
 void dockap_fmt_dist(char *out, int len, double m);
+// Landing run (autopilot_land.c, autopilot_down.c).
+void ap_land(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
+void ap_land_down(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
+// Flattest dry place from `back` m behind ang to `ahead` m past it (angle).
+double ap_land_pick(int body, double ang, double ahead, double back, double step);
+// 1 = a heat shield is fitted and something is still below it.
+int ap_land_shield_covered(const Craft *c);
 // Set phase / abort / status helpers (autopilot.c).
 void ap_set_phase(Autopilot *ap, const World *w, ApPhase ph);
 void ap_abort(Autopilot *ap, const char *why);

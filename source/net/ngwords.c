@@ -17,14 +17,24 @@ const char *ng_refuse_words(int refuse) {
     }
 }
 
+const char *ng_version_words(int theirs, int local) {
+    if (theirs > NET_PROTO_VER) return "YOUR GAME IS OLD - UPDATE IT";
+    if (theirs < NET_PROTO_VER) return local ? "THE OTHER GAME IS OLD - UPDATE IT" : "THE SERVER IS OLD - IT NEEDS AN UPDATE";
+    return ng_refuse_words(NET_REFUSE_VERSION);
+}
+
+static const char *refused(const NgFacts *f, int local) {
+    return f->refuse == NET_REFUSE_VERSION ? ng_version_words(f->refuseVer, local) : ng_refuse_words(f->refuse);
+}
+
 const char *ng_scene_words(int scene) {
-    return scene == NET_SCENE_BUILD ? "BUILDING" : scene == NET_SCENE_FLY ? "FLYING" : "IN LOBBY";
+    return scene == NET_SCENE_BUILD ? "BUILDING" : scene == NET_SCENE_FLY ? "FLYING" : scene == NET_SCENE_RIDE ? "RIDING" : "IN LOBBY";
 }
 
 static int has(const char *s, const char *what) { return s && strstr(s, what) != NULL; }
 
 static const char *server_words(const NgFacts *f) {
-    if (f->sync == NS_REFUSED) return ng_refuse_words(f->refuse);
+    if (f->sync == NS_REFUSED) return refused(f, 0);
     if (f->sock == NETSOC_FAILED || f->sock == NETSOC_LOST || f->sock == NETSOC_CLOSED) {
         if (has(f->sockErr, "LOOKUP")) return "CANNOT FIND THE SERVER ADDRESS";
         if (has(f->sockErr, "BAD SERVER") || has(f->sockErr, "NO SERVER")) return "THE SERVER ADDRESS IS WRONG";
@@ -38,7 +48,7 @@ static const char *server_words(const NgFacts *f) {
 }
 
 static const char *local_words(const NgFacts *f) {
-    if (f->sync == NS_REFUSED) return ng_refuse_words(f->refuse);
+    if (f->sync == NS_REFUSED) return refused(f, 1);
     if (f->uds == NETUDS_ENDED) return f->mode == NGW_GUEST ? "HOST LEFT" : "LOCAL WIRELESS ENDED";
     if (f->uds == NETUDS_OFF || f->uds == NETUDS_IDLE) return "NO LOCAL WIRELESS";
     if (f->uds == NETUDS_CREATING || f->uds == NETUDS_JOINING) return "";

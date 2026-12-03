@@ -1,0 +1,92 @@
+# the tutorial: every arrow on the real buttons
+wait 60
+press A
+wait 25
+touch 86 204 2
+wait 40
+shot goal_tu_1_throttle
+hold X 70
+release X
+wait 5
+shot goal_tu_2_launch
+press A
+wait 60
+shot goal_tu_3_climb
+cmd alt 6000
+cmd vel 0 250
+wait 20
+shot goal_tu_4_turn
+hold CPAD_RIGHT 70
+release CPAD_RIGHT
+wait 10
+shot goal_tu_4_turn2
+cmd alt 20000
+cmd vel -700 700
+wait 20
+shot goal_tu_5_turn
+cmd alt 33000
+cmd vel -1500 600
+wait 20
+shot goal_tu_6_cut
+hold Y 5
+press B 4
+release Y
+wait 20
+shot goal_tu_7_prograde
+touch 111 66 2
+wait 20
+shot goal_tu_8_warp
+touch 67 212 2
+wait 10
+shot goal_tu_8_systems
+touch 67 160 2
+wait 5
+cmd alt 49900
+cmd vel -1500 30
+wait 20
+shot goal_tu_9_burn
+hold X 70
+release X
+wait 5
+shot goal_tu_10_burning
+cmd throttle 0
+cmd orbit Earth 50000
+wait 60
+shot goal_tu_11_orbit
+wait 460
+shot goal_tu_12_retro
+touch 157 66 2
+wait 20
+shot goal_tu_13_throttle
+cmd throttle 0.5
+wait 10
+shot goal_tu_14_down
+cmd throttle 0
+cmd alt 45000
+cmd vel -1500 -20
+wait 10
+shot goal_tu_15_drop
+press A
+wait 60
+press A
+wait 60
+shot goal_tu_16_shield
+touch 157 66 2
+wait 20
+shot goal_tu_17_warp
+cmd alt 4000
+cmd vel -100 -100
+wait 20
+shot goal_tu_18_chute
+press START
+wait 10
+shot goal_tu_pause
+press START
+wait 10
+press A
+wait 60
+shot goal_tu_19_wait
+touch 270 110 2
+wait 20
+shot goal_tu_20_skipped
+quit

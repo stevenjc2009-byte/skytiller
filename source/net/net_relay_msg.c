@@ -1,7 +1,7 @@
 // net_relay_msg.c - what the relay does with each message from an established player.
 // Crafts are opaque bytes here (uid is the first u32). A craft may be written only by its owner, or
 // (unknown uid) by the player whose uid range it is in; POSE / EVENT / GONE / OWN only by the owner.
-// Everything else that is for the other player is passed on as it came.
+// A hit or a docking step goes to the one player it is for.
 #include <stdlib.h>
 #include <string.h>
 #include "net/net_relay_int.h"
@@ -41,18 +41,22 @@ static void forward(NetRelay *r, int from, uint8_t type, const uint8_t *d, size_
         if (p != from) rl_put(r, p, type, d, n, reliable);
 }
 
-// Alone, a player also holds the crafts of the one who left: only the shared slots limit.
-static int own_max(const NetRelay *r, int from) {
-    int p;
-    for (p = 1; p <= NET_PLAYERS; p++) if (p != from && r->slot[p].connected) return RL_OWN_MAX;
-    return RL_CRAFTS;
+// The 24 slots are shared out: 12 each for one or two players, 8 for three, 6 for four (a hand over may go
+// past that, up to RL_OWN_MAX).
+static int own_max(const NetRelay *r) {
+    int p, n = 0;
+    for (p = 1; p <= NET_PLAYERS; p++) n += r->slot[p].connected;
+    return n <= 2 ? RL_OWN_MAX : RL_CRAFTS / n;
 }
 
-// Alone he may hold 24, but only 12 of his own making: the other must always find room.
-static int own_made(const NetRelay *r, int from) {
+// His crafts that count: those he only looks after for a player who is away do not.
+static int own_count(const NetRelay *r, int from) {
     int i, n = 0;
-    for (i = 0; i < RL_CRAFTS; i++)
-        n += r->craft[i].data && r->craft[i].owner == from && r->craft[i].uid / NET_UID_STRIDE == (uint32_t)from;
+    for (i = 0; i < RL_CRAFTS; i++) {
+        const RlCraft *c = &r->craft[i];
+        uint32_t m = c->uid / NET_UID_STRIDE;
+        if (c->data && c->owner == from) n += m < 1 || m > NET_PLAYERS || (int)m == from || r->slot[m].connected;
+    }
     return n;
 }
 
@@ -71,7 +75,7 @@ static void on_craft(NetRelay *r, int from, const uint8_t *d, size_t n) {
         if (uid / NET_UID_STRIDE != (uint32_t)from) return;
         for (i = 0; i < RL_DEAD_N; i++)              // sent before he knew that it was docked on and is gone
             if (r->dead[i] == uid) return;
-        if (rl_owned(r, from) >= own_max(r, from) || own_made(r, from) >= RL_OWN_MAX) return;
+        if (own_count(r, from) >= own_max(r)) return;
         for (i = 0; i < RL_CRAFTS && r->craft[i].data; i++) {}
         if (i == RL_CRAFTS) return;
         c = &r->craft[i];
@@ -135,7 +139,7 @@ static void on_warp(NetRelay *r, int from, const uint8_t *d, size_t n) {
     can = nr_u8(&rd);
     stop = nr_f64(&rd);
     scene = nr_u8(&rd);
-    if (rd.err || nr_left(&rd) || scene > NET_SCENE_FLY) return;
+    if (rd.err || nr_left(&rd) || scene > NET_SCENE_RIDE) return;
     s->want = want;
     s->can = can;
     s->stopAt = stop;
@@ -219,10 +223,20 @@ void rl_dispatch(NetRelay *r, int from, uint8_t type, const uint8_t *d, size_t n
     case NM_EVENT:
         if (n >= 5 && (c = rl_find_craft(r, rd32(d + 1))) != NULL && c->owner == from) forward(r, from, type, d, n, 0);
         break;
-    case NM_HIT: if (rl_hit_ok(r, from, d, n)) forward(r, from, type, d, n, 1); break;
-    case NM_DOCK_REQ: case NM_DOCK_OK: case NM_UNDOCK:
-        if (rl_dock_ok(r, from, type, d, n)) forward(r, from, type, d, n, 1);
+    // For one player only: the owner of the craft that was hit / B / A / the craft to undock from.
+    case NM_HIT: if (rl_hit_ok(r, from, d, n)) rl_put(r, rl_owner_of(r, rd32(d + 4)), type, d, n, 1); break;
+    case NM_DOCK_REQ: if (rl_dock_ok(r, from, type, d, n)) rl_put(r, rl_owner_of(r, rd32(d + 6)), type, d, n, 1); break;
+    case NM_DOCK_OK: if (rl_dock_ok(r, from, type, d, n)) rl_put(r, rl_owner_of(r, rd32(d)), type, d, n, 1); break;
+    case NM_UNDOCK:
+        if (rl_dock_ok(r, from, type, d, n)) {
+            uint8_t b[7];
+            memcpy(b, d, 6);
+            b[6] = (uint8_t)from;
+            rl_put(r, rl_owner_of(r, rd32(d)), type, b, 7, 1);
+        }
         break;
+    case NM_SAY: rl_on_say(r, from, d, n, now); break;
+    case NM_RACE: rl_on_race(r, from, d, n, now); break;
     case NM_FLAG: on_flag(r, from, d, n); break;
     case NM_BYE: rl_disconnect(r, from, "bye", now); break;
     default: break;                                  // HELLO again, relay-only types: ignored

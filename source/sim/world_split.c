@@ -3,6 +3,7 @@
 #include <string.h>
 #include "staging.h"
 #include "dock.h"
+#include "dock_ships.h"
 #include "debris.h"
 #include "collide_craft.h"
 #include "simint.h"
@@ -95,6 +96,7 @@ int world_split(World *w, int ci, int *partCraft) {
             piece.throttle = 0.0f;
             piece.sas = 0;
         }
+        dock_ships_adopt(&piece);   // the other ship's half takes its own name and records back
         if (piece.kind == CRAFT_DEBRIS) strcpy(piece.name, "DEBRIS");
         craft_recompute(&piece);
         piece.vel = craft_point_vel(&src, piece.com);
@@ -116,6 +118,7 @@ int world_split(World *w, int ci, int *partCraft) {
         else if (partCraft) partCraft[i] = ci;
     }
     craft_recompute(c);
+    dock_ships_adopt(c);
     {
         Vec2f com = c->com;
         c->vel = craft_point_vel(&src, com);

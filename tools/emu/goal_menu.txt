@@ -1,0 +1,45 @@
+# main menu with TUTORIAL and FLIGHT LOG, the empty flight log, the ask before the tutorial
+# replaces an unsaved flight
+wait 60
+press A
+wait 25
+shot goal_menu
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot goal_menu_sel
+press A
+wait 20
+shot goal_log_empty
+press B
+wait 15
+cmd demo twostage
+wait 60
+cmd alt 20000
+cmd vel 300 400
+wait 120
+cmd orbit Earth 80000
+wait 60
+cmd scene menu
+wait 20
+touch 219 204 2
+wait 20
+shot goal_log_filled
+press B
+wait 15
+touch 86 204 2
+wait 15
+shot goal_menu_ask
+press B
+wait 10
+shot goal_menu_asked_no
+touch 86 204 2
+wait 10
+press A
+wait 40
+shot goal_tutor_from_menu
+quit

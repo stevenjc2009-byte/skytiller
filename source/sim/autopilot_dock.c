@@ -10,7 +10,6 @@
 
 #define CLOSE_NEAR 3000.0     // m and
 #define CLOSE_SPEED 15.0      // m/s: already this close and slow, skip the transfer
-#define MAX_RUN 72000.0       // s: give up after 20 h of game time
 #define MCC_LEAD 120.0        // s between deciding a correction and its burn
 #define MCC_MIN 0.3           // m/s: smaller corrections are skipped
 
@@ -174,7 +173,7 @@ void ap_dock(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl
     }
     ds->massLast = (double)c->mass;
     if (b->soi != c->soi) { ap_abort(ap, "DIFFERENT PLANET"); return; }
-    if (w->time - ds->tStart > MAX_RUN) { ap_abort(ap, "TAKING TOO LONG"); return; }
+    if (w->time - ds->tStart > DOCK_MAX_RUN) { ap_abort(ap, "TAKING TOO LONG"); return; }
     k->rcs = res_powered(c) ? 3 : 2;   // far out the engine pushes: RCS off keeps the burn counting true
     switch ((DockSub)ds->sub) {
     case DK_PLAN: plan(ap, w, c, b, k); break;

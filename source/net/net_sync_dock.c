@@ -97,12 +97,15 @@ void ns_dock_gained(NetSync *s, uint32_t uid) {
     dock_merge(w, ia, s->dock.pa, ib, s->dock.pb);
 }
 
-// All parts of c were brought by one other connected player? Returns that player, 0 = no.
+// No part of c is mine and a connected player brought some? Returns that player (the first), 0 = no.
 static int all_of(const NetSync *s, const Craft *c) {
-    int i, p = c->nparts > 0 ? c->parts[0].owner : 0;
-    if (p < 1 || p > NET_PLAYERS || p == s->player || !s->who[p].connected) return 0;
-    for (i = 1; i < c->nparts; i++) if (c->parts[i].owner != p) return 0;
-    return p;
+    int i, p, to = 0;
+    for (i = 0; i < c->nparts; i++) {
+        p = c->parts[i].owner;
+        if (p < 1 || p > NET_PLAYERS || p == s->player) return 0;
+        if (!to && s->who[p].connected) to = p;
+    }
+    return to;
 }
 
 // A craft of mine to fly after the one I flew was handed back.
@@ -112,10 +115,27 @@ static void fly_next(NetSync *s) {
     if (w->active >= 0 && w->crafts[w->active].alive) return;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *c = &w->crafts[i];
+        if (c->alive && c->remote)                  // I ride in a ship another player flies now
+            for (k = 0; k < c->nparts; k++) if (c->parts[k].owner == s->player) return;
+    }
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        const Craft *c = &w->crafts[i];
         if (!ns_mine(w, i) || c->kind != CRAFT_ROCKET) continue;
         for (k = 0; k < c->nparts; k++)
             if (c->parts[k].owner == s->player) { netsync_fly(s, i); return; }
     }
+}
+
+// The ship I am handing over: mine again (or still) without the relay's OWN = it did not happen.
+static void hand_step(NetSync *s) {
+    int slot;
+    NsTrack *t;
+    if (!s->handUid) return;
+    slot = world_find_uid(s->w, (int)s->handUid);
+    t = ns_track(s, s->handUid, 0);
+    if (slot >= 0 && ns_mine(s->w, slot) && t && t->giveTo) return;
+    s->giveFail = slot >= 0 && ns_mine(s->w, slot);
+    s->handUid = 0;
 }
 
 void ns_dock_tx(NetSync *s) {
@@ -123,6 +143,7 @@ void ns_dock_tx(NetSync *s) {
     int i, p;
     for (i = 0; i < NS_TRACKS; i++)                // not confirmed: the relay refused it
         if (s->tr[i].used && s->tr[i].giveTo && s->now - s->tr[i].giveMs > NS_GIVE_MS) s->tr[i].giveTo = 0;
+    hand_step(s);
     if (s->dock.on && s->now - s->dock.ms > 2 * NS_GIVE_MS) s->dock.on = 0;
     if (w->net.dockA && w->net.dockB) {
         uint32_t a = (uint32_t)w->net.dockA, b = (uint32_t)w->net.dockB;
@@ -145,8 +166,11 @@ void ns_dock_tx(NetSync *s) {
 }
 
 // The port to let go of for player p: the one asked for, else the first joint between p's parts and others.
+// -1: there is none, or p brought nothing to this ship.
 static int undock_port(const Craft *c, int port, int p) {
     int i;
+    for (i = 0; i < c->nparts && c->parts[i].owner != p; i++) {}
+    if (i == c->nparts) return -1;
     if (port >= 0 && port < c->nparts && dock_is_docked(c, port)) return port;
     for (i = 0; i < c->nparts; i++)
         if (c->parts[i].dockWith && c->parts[i].owner == p && c->parts[c->parts[i].dockWith - 1].owner != p) return i;
@@ -157,12 +181,13 @@ void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
     NetR r;
     uint32_t a, b;
     uint16_t pa, pb;
-    int slot, port, other = 3 - s->player;
+    int slot, port, other;
     nr_init(&r, d, n);
     a = nr_u32(&r);
     pa = nr_u16(&r);
     if (type == NM_UNDOCK) {
-        if (r.err) { s->bad++; return; }
+        other = nr_u8(&r);                         // who asks, as the relay knows him
+        if (r.err || other < 1 || other > NET_PLAYERS) { s->bad++; return; }
         slot = world_find_uid(s->w, (int)a);
         if (slot < 0 || !ns_mine(s->w, slot) || s->w->crafts[slot].needSplit) return;
         port = undock_port(&s->w->crafts[slot], pa, other);
@@ -173,7 +198,9 @@ void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
     b = nr_u32(&r);
     pb = nr_u16(&r);
     if (r.err) { s->bad++; return; }
-    if (type == NM_DOCK_REQ) { if (s->player > other) give_b(s, a, pa, b, pb); }
+    slot = world_find_uid(s->w, (int)(type == NM_DOCK_REQ ? a : b));      // the other one's craft
+    other = slot >= 0 ? s->w->crafts[slot].remote : 0;
+    if (type == NM_DOCK_REQ) { if (other && s->player > other) give_b(s, a, pa, b, pb); }
     else if (s->player < other) {
         s->dock.on = 1;
         s->dock.a = a;
@@ -182,6 +209,36 @@ void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
         s->dock.pb = pb;
         s->dock.ms = s->now;
     }
+}
+
+int netsync_passenger(const NetSync *s) {
+    const World *w = s->w;
+    const Craft *c;
+    int i, p, best = 0;
+    if (!w || s->state != NS_ON || w->active < 0 || !ns_mine(w, w->active)) return 0;
+    c = &w->crafts[w->active];
+    for (i = 0; i < c->nparts; i++) {
+        p = c->parts[i].owner;
+        if (p >= 1 && p <= NET_PLAYERS && p != s->player && s->who[p].connected &&
+            s->who[p].scene == NET_SCENE_RIDE && (!best || p < best)) best = p;
+    }
+    return best;
+}
+
+int netsync_hand_over(NetSync *s) {
+    int p = netsync_passenger(s);
+    if (!p) return NS_HAND_NOBODY;
+    if (s->warpNow || s->want || s->lockThrottle) return NS_HAND_WARP;
+    if (s->syncing || s->handUid || s->w->crafts[s->w->active].needSplit) return NS_HAND_WAIT;
+    if (ns_give(s, (uint32_t)s->w->crafts[s->w->active].uid, p) != 0) return NS_HAND_WAIT;
+    s->handUid = (uint32_t)s->w->crafts[s->w->active].uid;
+    return NS_HAND_OK;
+}
+
+int netsync_hand_failed(NetSync *s) {
+    int f = s->giveFail;
+    s->giveFail = 0;
+    return f;
 }
 
 int netsync_riding(const NetSync *s) {

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "mapview_int.h"
+#include "mapview_label.h"
 #include "nethud_map.h"
 #include "../gfx/draw.h"
 #include "../render/craftdraw.h"
@@ -21,16 +22,14 @@ int mv_on_screen(Vec2f p, float m) { return p.x > -m && p.x < MV_W + m && p.y > 
 
 // Kept on screen and never drawn over an earlier label (call order = priority), so crowded
 // views stay readable.
-static struct { float x0, y0, x1, y1; } s_lab[LAB_MAX];
-static int s_nlab;
+static MvBox s_lab[LAB_MAX], s_ico[WORLD_MAX_CRAFTS];
+static int s_nlab, s_nico;
 
-void mv_label_reset(void) { s_nlab = 0; }
+void mv_label_reset(void) { s_nlab = s_nico = 0; }
 
 void mv_label_block(float x0, float y0, float x1, float y1) {
-    if (s_nlab >= LAB_MAX) return;
-    s_lab[s_nlab].x0 = x0; s_lab[s_nlab].y0 = y0;
-    s_lab[s_nlab].x1 = x1; s_lab[s_nlab].y1 = y1;
-    s_nlab++;
+    MvBox b = { x0, y0, x1, y1 };
+    if (s_nlab < LAB_MAX) s_lab[s_nlab++] = b;
 }
 
 // As the rest of the UI shows names. Units stay lowercase SI ("km", "Gm"), like the HUD.
@@ -45,7 +44,6 @@ const char *mv_upper(const char *name) {
 
 int mv_label(float x, float y, uint32_t col, int flags, const char *s) {
     float w, half, x0;
-    int i;
     w = font_width(s, 1.0f, flags);
     half = (flags & FONT_CENTER) ? w * 0.5f : (flags & FONT_RIGHT) ? w : 0.0f;
     if (x + w - half > MV_W - 2.0f) x = MV_W - 2.0f - w + half;
@@ -53,13 +51,32 @@ int mv_label(float x, float y, uint32_t col, int flags, const char *s) {
     if (y > MV_LAB_Y) y = MV_LAB_Y;      // whole 8 px line stays above the buttons
     if (y < 2.0f) y = 2.0f;
     x0 = x - half;
-    for (i = 0; i < s_nlab; i++)
-        if (x0 < s_lab[i].x1 + 2.0f && x0 + w > s_lab[i].x0 - 2.0f && y < s_lab[i].y1 + 1.0f && y + 8.0f > s_lab[i].y0 - 1.0f)
-            return 0;
+    if (!mvl_free(s_lab, s_nlab, x0, y, x0 + w, y + MVL_H)) return 0;
     mv_label_block(x0, y, x0 + w, y + 8.0f);
     draw_rect(x0 - 1.0f, y - 1.0f, w + 3.0f, 9.0f, RGBA(5, 8, 14, 130));   // dim backing: readable over lines
     font_draw(x, y, 1.0f, col, flags | FONT_SHADOW, s);
     return 1;
+}
+
+int mv_label_ship(Vec2f p, float up, uint32_t col, const char *s) {
+    float w = font_width(s, 1.0f, 0);
+    Vec2f q, e;
+    if (!mvl_place(s_lab, s_nlab, s_ico, s_nico, p, up, w, MV_W, MV_LAB_Y, &q)) return 0;
+    if (mvl_leader(q, w, p, up, &e)) draw_line(p.x, p.y, e.x, e.y, 1.0f, (col & 0x00FFFFFFu) | (150u << 24));
+    return mv_label(q.x, q.y, col, 0, s);
+}
+
+// Ship names keep off every ship's icon.
+static void note_icons(const MvFrame *f) {
+    int i;
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        const Craft *c = &f->w->crafts[i];
+        float h = i == g_map.sel ? 8.0f : 5.0f;
+        Vec2f p;
+        if (!mv_craft_ok(f->w, i) || c->kind == CRAFT_DEBRIS) continue;
+        p = camera_to_screen(&f->cam, c->pos);
+        if (mv_on_screen(p, 0.0f)) s_ico[s_nico++] = (MvBox){ p.x - h, p.y - h, p.x + h, p.y + h };
+    }
 }
 
 // Keeps later labels off a craft icon (and the selected one's ring).
@@ -243,8 +260,7 @@ static void draw_names(const MvFrame *f) {
         p = camera_to_screen(&f->cam, w->crafts[ci].pos);
         up = is_real(f, &w->crafts[ci]) ? w->crafts[ci].halfExtent * f->sc + 14.0f : 17.0f;
         if (!mv_on_screen(p, 0.0f)) continue;
-        mv_label(p.x, p.y - up < 2.0f && up < 60.0f ? p.y + up - 7.0f : p.y - up,   // no room above: below
-                 ci == w->active ? RGB(235, 245, 255) : RGB(255, 205, 130), FONT_CENTER, mv_upper(w->crafts[ci].name));
+        mv_label_ship(p, up, ci == w->active ? RGB(235, 245, 255) : RGB(255, 205, 130), mv_upper(w->crafts[ci].name));
     }
     if (mv_craft_ok(w, g_map.sel) && mv_orbit_of(w, g_map.sel, &o)) enc = mv_encounter(w, g_map.sel, &o);
     for (i = -1; i < BODY_COUNT; i++) {
@@ -279,6 +295,7 @@ void mapview_draw_bottom(const World *w) {
     mv_label_reset();
     mv_label_block(0.0f, 0.0f, 120.0f, 16.0f);   // the scale bar
     mv_panel_block(w);
+    mv_plan_block(&f);
     mv_list_block();
     mv_draw_view_sky(&f);
     mv_draw_bodies(&f);
@@ -290,6 +307,7 @@ void mapview_draw_bottom(const World *w) {
     draw_orbits(&f);
     mv_node_draw(&f);             // maneuver node: orbit after it, SOI changes
     draw_icons(&f, 1);
+    note_icons(&f);
     draw_names(&f);
     nethud_map_names(&f);
     // after the names (they may sit on an icon when zoomed right out), before BURN
@@ -297,7 +315,9 @@ void mapview_draw_bottom(const World *w) {
     if (w->active != g_map.sel) reserve_icon(&f, w->active, 5.0f);
     mv_nav_draw_map(&f);          // NAVIGATE TO: target ring, burn point, path after the burn
     draw_scale_bar(&f);
+    mv_plan_draw(&f);
     mv_gizmo_draw(&f);
+    mv_plan_draw_chips(w);
     mv_panel_draw(w);
     mv_popup_draw(&f);
     mv_list_draw(w);

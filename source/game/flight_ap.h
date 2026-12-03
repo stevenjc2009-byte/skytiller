@@ -4,18 +4,22 @@
 #ifndef SKY_FLIGHT_AP_H
 #define SKY_FLIGHT_AP_H
 
+#include "../sim/maneuver.h"
 #include "../sim/world.h"
 
 // Start flying the active craft to `body` (toast + log). 0 = refused (toast says why).
 int flight_ap_start(World *w, int body);
 // Stop at once; toast "AUTOPILOT OFF" when `toast` and it was running.
 void flight_ap_stop(int toast);
-// Start flying the map's maneuver node: burn dv (SOI frame) centred on tNode. 0 = refused.
-int flight_ap_start_node(World *w, double tNode, Vec2d dv);
+// Start flying the map's maneuver nodes in order (toast + log). 0 = refused.
+int flight_ap_start_nodes(World *w, const MnvBurn *list, int n);
 // Start the DOCK run: the active craft docks with craft index `bIdx`. 0 = refused (toast says why).
 int flight_ap_start_dock(World *w, int bIdx);
+// Start the landing: the active craft comes down on the body it is at. 0 = refused (toast says why).
+int flight_ap_start_land(World *w);
 int flight_ap_running(void);
 int flight_ap_dock(void);            // 1 = running, docking
+int flight_ap_land(void);            // 1 = running, landing
 const char *flight_ap_status(void);  // the status line of the run (also a few s after)
 int flight_ap_node(void);            // 1 = running, flying the maneuver node
 int flight_ap_target(void);          // body it is flying to (-1 = none)

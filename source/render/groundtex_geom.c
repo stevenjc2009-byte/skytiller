@@ -19,7 +19,7 @@ int gt_columns(double radius, double texel) {
 int gt_kind(int body) {
     switch (body) {
     case BODY_EARTH: return 0;
-    case BODY_VENUS: case BODY_MARS: case BODY_JUPITER: return 2;
+    case BODY_VENUS: case BODY_MARS: case BODY_JUPITER: case BODY_SATURN: case BODY_TITAN: return 2;
     case BODY_EUROPA: case BODY_GANYMEDE: return 3;
     case BODY_IO: case BODY_SUN: return 4;
     default: return 1;   // Mercury, Moon, Phobos, Deimos, Callisto
@@ -27,6 +27,8 @@ int gt_kind(int body) {
 }
 
 float gt_alpha(float rpx) { return (float)smoothstepd((double)PT_TEX_FADE0, (double)PT_TEX_FADE1, (double)rpx); }
+
+float gt_strip_w(double dA, double r, double scale) { return (float)(dA * r * scale) + GT_OVER; }
 
 double gt_low(const float *g, int n, double f0, double f1) {
     double lo = 1e30;

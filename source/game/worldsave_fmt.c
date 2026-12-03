@@ -109,6 +109,11 @@ static int fin2d(Vec2d v) { return isfinite(v.x) && isfinite(v.y); }
 
 // Every number a flight runs on must be finite: one NaN spreads through the whole sim.
 // Open orbits keep ra / period at INFINITY by design (never NaN).
+static int rec_finite(const FlightRec *r) {
+    return isfinite(r->ang) && isfinite(r->t0) && isfinite(r->topAlt) && isfinite(r->topSpeed) &&
+           isfinite(r->longest) && isfinite(r->farLand);
+}
+
 static int craft_finite(const Craft *c) {
     for (int i = 0; i < c->nparts; i++) {
         const Part *p = &c->parts[i];
@@ -127,6 +132,9 @@ static int craft_finite(const Craft *c) {
         !isfinite(c->altitude)) return 0;
     if (!isfinite(c->rcsX) || !isfinite(c->rcsY) || !isfinite(c->ecIn) || !isfinite(c->ecOut))
         return 0;
+    if (!rec_finite(&c->rec)) return 0;   // v7
+    for (int i = 0; i < CRAFT_SHIPS; i++)
+        if (!rec_finite(&c->ships[i].rec)) return 0;
     // Off rails the orbit is only a display copy, refreshed every step; on rails it IS the state.
     const Orbit *o = &c->orbit;
     if (c->onRails && (!isfinite(o->gm) || !isfinite(o->a) || !isfinite(o->e) ||
@@ -144,6 +152,7 @@ static int craft_ok(const Craft *c) {
         if (c->parts[i].def >= P_COUNT) return 0;
         if (c->parts[i].parent < -1 || c->parts[i].parent >= c->nparts) return 0;
         if (c->parts[i].dockWith > c->nparts || c->parts[i].inv > 1) return 0;   // v5 docking link
+        if (c->parts[i].ship > CRAFT_SHIPS) return 0;   // v7
     }
     return 1;
 }

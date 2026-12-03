@@ -1,6 +1,6 @@
 // flight_ap.c - the debug "FLY HERE AUTOMATICALLY" autopilot in the flight scene: the glue
 // between sim/autopilot.h (which decides the controls) and the flight scene (keys, HUD).
-// Started from the map's NAVIGATE TO panel when DEBUG MENU > AUTOPILOT is ON.
+// Started from the map (NAVIGATE TO: FLY HERE, LAND HERE; AUTO BURN; DOCK) when DEBUG MENU > AUTOPILOT is ON.
 #include <3ds.h>
 #include <math.h>
 #include <stdio.h>
@@ -22,12 +22,12 @@
 
 static Autopilot s_ap;
 static ApControl s_k;
-static int s_target = -1, s_lastPhase = -1, s_node, s_dock;
+static int s_target = -1, s_lastPhase = -1, s_node, s_dock, s_land;
 static double s_endT = -1e9;  // wall time the run ended (status stays a few s)
 static char s_status[48];
 
 static const char *const k_phase[] = { "IDLE", "ASCENT", "PLAN", "WAIT", "BURN", "COAST",
-                                       "MCC_SOLVE", "MCC_BURN", "CAPTURE", "DONE", "ABORT", "NODE", "DOCK" };
+                                       "MCC_SOLVE", "MCC_BURN", "CAPTURE", "DONE", "ABORT", "NODE", "DOCK", "LAND" };
 
 static void upper(char *d, int n, const char *s) {
     int i;
@@ -36,9 +36,10 @@ static void upper(char *d, int n, const char *s) {
 }
 
 int flight_ap_running(void) { return ap_running(&s_ap); }
-int flight_ap_target(void) { return ap_running(&s_ap) && !s_node ? s_target : -1; }
+int flight_ap_target(void) { return ap_running(&s_ap) && !s_node && !s_land ? s_target : -1; }
 int flight_ap_node(void) { return ap_running(&s_ap) && s_node; }
 int flight_ap_dock(void) { return ap_running(&s_ap) && s_dock; }
+int flight_ap_land(void) { return ap_running(&s_ap) && s_land; }
 const char *flight_ap_status(void) { return s_status; }
 
 int flight_ap_start(World *w, int body) {
@@ -53,7 +54,7 @@ int flight_ap_start(World *w, int body) {
         return 0;
     }
     s_target = body;
-    s_node = s_dock = 0;
+    s_node = s_dock = s_land = 0;
     upper(nm, (int)sizeof nm, g_bodies[body].name);
     snprintf(s_status, sizeof s_status, "STARTING");
     snprintf(buf, sizeof buf, "AUTOPILOT: FLYING TO %s", nm);
@@ -62,11 +63,11 @@ int flight_ap_start(World *w, int body) {
     return 1;
 }
 
-int flight_ap_start_node(World *w, double tNode, Vec2d dv) {
+int flight_ap_start_nodes(World *w, const MnvBurn *list, int n) {
     char buf[48];
     s_lastPhase = -1;
     s_endT = -1e9;
-    if (!ap_start_node(&s_ap, w, tNode, dv)) {
+    if (!ap_start_nodes(&s_ap, w, list, n)) {
         snprintf(buf, sizeof buf, "AUTOPILOT: %s", s_ap.why);
         flight_msg(buf, UI_BAD);
         log_printf("ap: node refused why='%s'", s_ap.why);
@@ -75,10 +76,10 @@ int flight_ap_start_node(World *w, double tNode, Vec2d dv) {
     }
     s_target = -1;
     s_node = 1;
-    s_dock = 0;
+    s_dock = s_land = 0;
     snprintf(s_status, sizeof s_status, "STARTING");
-    flight_msg("AUTOPILOT: FLYING THE NODE", UI_GOOD);
-    log_printf("ap: start node t_in=%.0f dv=%.1f t=%.1f", tNode - w->time, v2d_len(dv), w->time);
+    flight_msg(s_ap.nNodes > 1 ? "AUTOPILOT: FLYING THE NODES" : "AUTOPILOT: FLYING THE NODE", UI_GOOD);
+    log_printf("ap: start node t_in=%.0f dv=%.1f t=%.1f n=%d", s_ap.tm - w->time, s_ap.dvPlanned, w->time, s_ap.nNodes);
     return 1;
 }
 
@@ -94,11 +95,33 @@ int flight_ap_start_dock(World *w, int bIdx) {
         return 0;
     }
     s_target = -1;
-    s_node = 0;
+    s_node = s_land = 0;
     s_dock = 1;
     snprintf(s_status, sizeof s_status, "STARTING");
     flight_msg("AUTOPILOT: DOCKING", UI_GOOD);
     log_printf("ap: start dock b=%d t=%.1f", bIdx, w->time);
+    return 1;
+}
+
+int flight_ap_start_land(World *w) {
+    char nm[16], buf[48];
+    s_lastPhase = -1;
+    s_endT = -1e9;
+    if (!ap_start_land(&s_ap, w)) {
+        snprintf(buf, sizeof buf, "AUTOPILOT: %s", s_ap.why);
+        flight_msg(buf, UI_BAD);
+        log_printf("ap: land refused why='%s'", s_ap.why);
+        s_ap.phase = AP_IDLE;
+        return 0;
+    }
+    s_target = s_ap.target;
+    s_node = s_dock = 0;
+    s_land = 1;
+    upper(nm, (int)sizeof nm, g_bodies[s_target].name);
+    snprintf(s_status, sizeof s_status, "STARTING");
+    snprintf(buf, sizeof buf, "AUTOPILOT: LANDING ON %s", nm);
+    flight_msg(buf, UI_GOOD);
+    log_printf("ap: start land %s t=%.1f", g_bodies[s_target].name, w->time);
     return 1;
 }
 
@@ -163,7 +186,7 @@ void flight_ap_draw_status(float y) {
         while (*s == ' ') s++;
     }
     upper(nm, (int)sizeof nm, g_bodies[s_target >= 0 ? s_target : 0].name);
-    snprintf(head, sizeof head, "AUTOPILOT > %s", s_dock ? "DOCK" : s_node ? "NODE" : nm);
+    snprintf(head, sizeof head, "AUTOPILOT > %s", s_land ? "LAND" : s_dock ? "DOCK" : s_node ? "NODE" : nm);
     h = 16.0f + 10.0f * (float)n;
     ui_panel((float)HUD_AP_X, y, (float)HUD_AP_W, h);
     font_draw(9.0f, y + 4.0f, 1.0f, running ? UI_ACCENT : UI_DIM, FONT_LEFT, head);
@@ -185,6 +208,6 @@ void flight_ap_log_state(const World *w) {
         }
     }
     log_printf("apstate: phase=%s status='%s' target=%s soi=%s pe=%.0f ap=%.0f warp=%d thr=%.2f t=%.0f",
-               k_phase[s_ap.phase], s_status, s_dock ? "dock" : s_node ? "node" : s_target >= 0 ? g_bodies[s_target].name : "-",
+               k_phase[s_ap.phase], s_status, s_land ? "land" : s_dock ? "dock" : s_node ? "node" : s_target >= 0 ? g_bodies[s_target].name : "-",
                c ? g_bodies[c->soi].name : "-", pe, apo, w->warpIndex, c ? (double)c->throttle : 0.0, w->time);
 }

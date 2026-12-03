@@ -49,19 +49,28 @@ void bld_draw_ghost(const Camera *cam) {
     int def = g_bld.picked;
     if (def < 0 || !g_bld.ghostOn) return;
     const PartDef *d = &g_parts[def];
-    uint32_t col = g_bld.gValid ? UI_GOOD : UI_BAD;
+    int free = g_bld.carrying ? g_bld.gFree : 0, okay = g_bld.gValid || free;   // free: put down loose
+    uint32_t col = g_bld.gValid ? UI_GOOD : free ? UI_ACCENT : UI_BAD;
     for (int m = 0; m < 2; m++) {
         float x = m ? -g_bld.gSx : g_bld.gSx;
         int flip = m ? !g_bld.gFlip : g_bld.gFlip;
-        if (m && (!g_bld.sym || !g_bld.gValid || fabsf(g_bld.gSx) < 0.01f)) break;
+        if (m && (!g_bld.sym || !(g_bld.gValid || free > 1) || fabsf(g_bld.gSx) < 0.01f)) break;
         if (m && !(d->nodes & NODE_RADIAL)) flip = g_bld.gFlip;
-        float gw = d->w, gh = d->h;
+        const Craft *held = bld_held();
+        float gw = held ? part_w(&held->parts[0]) : d->w, gh = held ? part_h(&held->parts[0]) : d->h;
+        for (int k = 1; held && k < held->nparts; k++) {   // what comes along, where it will be
+            const Part *q = &held->parts[k];
+            float dx = q->x - held->parts[0].x;
+            craftdraw_part(cam, q->def, v2d((double)(x + (m ? -dx : dx)),
+                           (double)(g_bld.gSy + q->y - held->parts[0].y)), 0.0,
+                           m ? !q->flip : q->flip, okay, 110);
+        }
         if (d->kind == PK_SHELL && g_bld.gValid) {   // a fairing half: the size it will get (box only)
             const Craft *bp = &g_game.blueprint;
             gw = part_w(&bp->parts[g_bld.gParent]) * 0.5f;
             gh = (g_bld.gSy - (bp->parts[g_bld.gParent].y + part_h(&bp->parts[g_bld.gParent]) * 0.5f)) * 2.0f;
         } else {
-            craftdraw_part(cam, def, v2d((double)x, (double)g_bld.gSy), 0.0, flip, g_bld.gValid, 170);
+            craftdraw_part(cam, def, v2d((double)x, (double)g_bld.gSy), 0.0, flip, okay, 170);
         }
         Vec2f p = camera_to_screen(cam, v2d((double)(x - gw * 0.5f), (double)(g_bld.gSy + gh * 0.5f)));
         float w = gw * cam->scale, h = gh * cam->scale;
@@ -90,6 +99,7 @@ void bld_draw_top(void) {
         craftdraw_craft(cam, bp, 0.0, CD_LOCAL | (g_bld.sel >= 0 ? CD_STAGEHUE : 0));
         craftdraw_set_highlight(-1, -1);
         sel_outline(cam);
+        bld_draw_marks(cam);
     } else {
         font_draw(AREA_CX, 90.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_SHADOW, "START WITH A");
         font_draw(AREA_CX, 100.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_SHADOW, "COMMAND POD");
@@ -99,6 +109,7 @@ void bld_draw_top(void) {
     bld_draw_stats();
     draw_panel(AREA_CX - 56.0f, 226.0f, 112.0f, 12.0f, RGBA(10, 12, 16, 215), RGBA(255, 255, 255, 40));
     font_draw(AREA_CX, 232.0f, 1.0f, RGBA(220, 225, 232, 230), FONT_CENTER | FONT_VCENTER, "L/R ZOOM  PAD PAN");
+    if (bp->nparts) bld_draw_marks_key(3.0f, 226.0f, 229.0f);
     if (g_bld.msgT > 0.0f && g_bld.msg[0]) {   // just above the hint
         float w = font_width(g_bld.msg, 1.0f, 0) + 12.0f;
         if (w > 216.0f) w = 216.0f;

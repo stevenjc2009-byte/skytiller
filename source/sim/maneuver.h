@@ -32,6 +32,11 @@ typedef struct {
     Orbit outer;
 } MnvPredict;
 
+// One planned burn of a list (the map's nodes, in order): made in the SOI of `body`. no = the
+// number the map shows for it (0 = none).
+#define MNV_PLAN_MAX 4
+typedef struct { int body; double t, pro, rad; int no; } MnvBurn;
+
 // Unit prograde and radial-out directions on o at time t.
 void mnv_dirs(const Orbit *o, double t, Vec2d *pro, Vec2d *rad);
 // Burn delta-v vector (SOI frame) for prograde / radial-out components at time t on o.

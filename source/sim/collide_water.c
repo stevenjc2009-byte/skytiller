@@ -2,7 +2,8 @@
 // Every part is a round-ish body of volume 0.785 * w * h * min(w, h) (astronaut 0.24), cut into 3 x 3 cells;
 // each cell below sea level is pushed up by the water it displaces (applied at the cell,
 // so a craft rights itself) and dragged by the water it moves through. Hitting the sea
-// faster than WATER_TOL_MUL x the part's crash tolerance still breaks it.
+// faster than WATER_TOL_MUL x the part's crash tolerance still breaks it, the hardest hit parts first and as
+// many as a crash on the ground would break (collide_crash_left).
 #include <math.h>
 #include "collide.h"
 #include "bodies.h"
@@ -21,12 +22,15 @@
 typedef struct {
     Vec2d fd;        // drag force sum (limited at the end)
     double td;       // drag torque sum
+    float hit[CRAFT_MAX_PARTS];   // (hit / tolerance)^2 of the parts hit too hard, else 0
+    int nhard;
+    double vmax2;    // hardest of them, (m/s)^2
 } WaterDrag;
 
 // One part: buoyancy straight into out, drag into wd. Returns 1 if the part touches water.
-static int water_part(World *w, int ci, Part *p, Vec2d r, Vec2d v, double cs, double sn, double angv,
+static int water_part(Craft *c, int pi, Vec2d r, Vec2d v, double cs, double sn, double angv,
                       double Rs, double grav, int checkImpacts, WaterDrag *wd, ContactOut *out) {
-    Craft *c = &w->crafts[ci];
+    Part *p = &c->parts[pi];
     float cx, cy, pw, ph;
     double mn, vcell, acell, lx, ly, ext, worst = 0.0, depth0;
     Vec2d d0, q0, e0;
@@ -72,14 +76,36 @@ static int water_part(World *w, int ci, Part *p, Vec2d r, Vec2d v, double cs, do
     if (wet && checkImpacts) {
         double tol = (double)g_parts[p->def].crashTol * WATER_TOL_MUL;
         if (worst > tol * tol) {
-            p->state |= PS_DESTROYED;
-            c->needSplit = 1;
-            world_push_event(w, EV_EXPLODE, v2d_add(body_pos(c->soi, w->time), q0), c->vel,
-                             pw > ph ? pw : ph, ci, p->def);
-            return 0;
+            wd->hit[pi] = (float)(worst / (tol * tol));
+            wd->nhard++;
+            if (worst > wd->vmax2) wd->vmax2 = worst;
         }
     }
     return wet;
+}
+
+// Breaks the parts that hit the water hardest, as many as this crash still may.
+static void splash_break(World *w, int ci, Vec2d r, double cs, double sn, WaterDrag *wd) {
+    Craft *c = &w->crafts[ci];
+    int left = collide_crash_left(w, c, sqrt(wd->vmax2), wd->nhard), i, b;
+    for (; left > 0; left--) {
+        Part *p;
+        float cx, cy, pw, ph;
+        double lx, ly;
+        for (i = b = 0; i < c->nparts; i++)
+            if (wd->hit[i] > wd->hit[b]) b = i;
+        p = &c->parts[b];
+        wd->hit[b] = 0.0f;
+        p->state |= PS_DESTROYED;
+        c->needSplit = 1;
+        c->crashN++;
+        part_rect(p, &cx, &cy, &pw, &ph);
+        lx = (double)cx - (double)c->com.x;
+        ly = (double)cy - (double)c->com.y;
+        world_push_event(w, EV_EXPLODE,
+                         v2d_add(body_pos(c->soi, w->time), v2d_add(r, v2d(lx * cs - ly * sn, lx * sn + ly * cs))),
+                         c->vel, pw > ph ? pw : ph, ci, p->def);
+    }
 }
 
 void collide_water(World *w, int ci, Vec2d r, Vec2d v, double rot, double angv, int checkImpacts,
@@ -98,11 +124,14 @@ void collide_water(World *w, int ci, Vec2d r, Vec2d v, double rot, double angv, 
     grav = b->gm / (R * R);
     wd.fd = v2d(0.0, 0.0);
     wd.td = 0.0;
+    wd.nhard = 0;
+    wd.vmax2 = 0.0;
     for (i = 0; i < c->nparts; i++) {
-        Part *p = &c->parts[i];
-        if (!part_alive(p)) continue;
-        out->wet += water_part(w, ci, p, r, v, cs, sn, angv, Rs, grav, checkImpacts, &wd, out);
+        wd.hit[i] = 0.0f;
+        if (!part_alive(&c->parts[i])) continue;
+        out->wet += water_part(c, i, r, v, cs, sn, angv, Rs, grav, checkImpacts, &wd, out);
     }
+    if (wd.nhard) splash_break(w, ci, r, cs, sn, &wd);
     // explicit sub-steps: drag may at most stop the craft at WATER_RATE (else it overshoots)
     fl = v2d_len(wd.fd);
     lim = WATER_RATE * (double)c->mass * v2d_len(v);

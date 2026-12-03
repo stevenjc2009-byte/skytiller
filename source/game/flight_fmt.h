@@ -11,6 +11,12 @@ void ffmt_dist(char *buf, int n, double m);
 // Speed: "85 m/s", "1.72 km/s". sign != 0 => always print + or - ("+12 m/s").
 void ffmt_speed(char *buf, int n, double v, int sign);
 // Rounds to 0 m/s without a minus sign (never "-0 m/s").
+// The HUD ALTITUDE number: height above the ground below HUD_ALT_LOW, above the sea (like the
+// orbit numbers) from HUD_ALT_HIGH, a smooth change in between. ground / sea = both heights now.
+#define HUD_ALT_LOW 4000.0
+#define HUD_ALT_HIGH 10000.0
+double ffmt_hud_alt(double ground, double sea);
+double ffmt_hud_alt_at(int body, Vec2d r);   // for a craft at r (relative to its body), flying or on rails
 // The HUD SPEED number: relative to the surface in the lower atmosphere (below half the air
 // height; airless: below 5 km) or when landed, orbital speed above. *surface (may be NULL) is
 // 1 for the first case. vBody = speed relative to the body, alt = height above the surface.
@@ -50,8 +56,7 @@ Vec2d flight_cam_ease(Vec2d off, float dt);
 // with a free seat): 1 when BOARD would work right now.
 int flight_board_reach(const World *w);
 
-// HUD message for a world event, or 0 if it does not need one. stagedNum = stage number
-// (0-based) fired this step, -1 if none.
+// HUD message for a world event, or 0 if it does not need one. stagedNum is not read.
 int flight_event_text(const World *w, const WorldEvent *e, int stagedNum, char *buf, int n);
 
 // ---- SAS modes, RCS, resource gauges (bottom-screen HUD, resources.h contract) ----

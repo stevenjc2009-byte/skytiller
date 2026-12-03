@@ -31,10 +31,13 @@ TEST(relay_join_basic) {
 TEST(relay_refuse_variants) {
     Kit *k = kit_new("ABC", 7);
     KitClient *a, *b, *c, *d;
+    const KitMsg *m;
     a = kit_client(k, 100, "Ann", 1);
     kc_hello_with(a, NET_PROTO_VER + 1, "ABC", 0);
     kit_run(k, 300);
     CHECK(a->refused == NET_REFUSE_VERSION && !a->welcomed);
+    m = kc_last(a, NM_REFUSE);
+    CHECK(m && m->len == 2 && m->d[1] == NET_PROTO_VER);          // tells which number it has
     b = kit_client(k, 101, "Bob", 2);
     kc_hello(b, "WRONG");
     kit_run(k, 300);
@@ -47,10 +50,14 @@ TEST(relay_refuse_variants) {
     a->active = b->active = c->active = 0;
     a = kit_client(k, 110, "A", 10); kc_hello(a, "ABC"); kit_run(k, 300);
     b = kit_client(k, 111, "B", 11); kc_hello(b, "ABC"); kit_run(k, 300);
-    d = kit_client(k, 112, "D", 12); kc_hello(d, "ABC"); kit_run(k, 300);
-    CHECK(a->welcomed && b->welcomed);
-    CHECK(d->refused == NET_REFUSE_FULL && !d->welcomed);
-    CHECK(relay_players(k->relay) == 2);
+    c = kit_client(k, 112, "C", 12); kc_hello(c, "ABC"); kit_run(k, 300);
+    d = kit_client(k, 113, "D", 13); kc_hello(d, "ABC"); kit_run(k, 300);
+    CHECK(a->welcomed && b->welcomed && c->welcomed && d->welcomed);
+    CHECK(a->pad != b->pad && a->pad != c->pad && a->pad != d->pad && b->pad != c->pad && b->pad != d->pad && c->pad != d->pad);
+    CHECK(relay_players(k->relay) == 4);
+    c = kit_client(k, 114, "E", 14); kc_hello(c, "ABC"); kit_run(k, 300);
+    CHECK(c->refused == NET_REFUSE_FULL && !c->welcomed);         // the fifth
+    CHECK(relay_players(k->relay) == 4);
     kit_free(k);
 }
 
@@ -189,8 +196,13 @@ TEST(relay_reply_never_over_3x_request) {
     b0 = k->sentBytes;
     relay_take(k->relay, addr++, rt_dg, n, k->now + 2000);
     CHECK(k->sentBytes - b0 <= 3 * n && k->sentBytes > b0);
-    n = rt_mk_hello(NET_PROTO_VER, "Dee", "ABC", 4);        // second seat
+    n = rt_mk_hello(NET_PROTO_VER, "Dee", "ABC", 4);        // the other seats
     relay_take(k->relay, addr++, rt_dg, n, k->now + 3000);
+    n = rt_mk_hello(NET_PROTO_VER, "Dan", "ABC", 6);
+    relay_take(k->relay, addr++, rt_dg, n, k->now + 3300);
+    n = rt_mk_hello(NET_PROTO_VER, "Dot", "ABC", 7);
+    relay_take(k->relay, addr++, rt_dg, n, k->now + 3600);
+    CHECK(relay_players(k->relay) == 4);
     n = rt_mk_hello(NET_PROTO_VER, "Eve", "ABC", 5);        // full
     b0 = k->sentBytes;
     relay_take(k->relay, addr++, rt_dg, n, k->now + 4000);
@@ -204,7 +216,7 @@ TEST(relay_flood_is_cheap) {
     int i;
     for (i = 0; i < 20000; i++) relay_take(k->relay, 1000 + (uint64_t)(i % 5000), rt_dg, n, 5000);   // 20000 HELLOs, 1 ms
     CHECK(k->sentCount <= 400);
-    CHECK(relay_players(k->relay) <= 2);
+    CHECK(relay_players(k->relay) <= NET_PLAYERS);
     CHECK(k->logLines < 20);
     for (i = 0; i < 20000; i++) {                          // garbage from many places
         uint8_t junk[64];

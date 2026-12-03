@@ -15,6 +15,8 @@ static void cloud_cols(int body, PdCol *top, PdCol *under) {
     if (body == BODY_VENUS) { *top = (PdCol){ 250.0f, 226.0f, 160.0f }; *under = (PdCol){ 196.0f, 152.0f, 84.0f }; }
     if (body == BODY_MARS) { *top = (PdCol){ 244.0f, 214.0f, 186.0f }; *under = (PdCol){ 206.0f, 150.0f, 112.0f }; }
     if (body == BODY_JUPITER) { *top = (PdCol){ 248.0f, 228.0f, 200.0f }; *under = (PdCol){ 176.0f, 124.0f, 88.0f }; }
+    if (body == BODY_SATURN) { *top = (PdCol){ 250.0f, 236.0f, 198.0f }; *under = (PdCol){ 186.0f, 152.0f, 104.0f }; }
+    if (body == BODY_TITAN) { *top = (PdCol){ 240.0f, 178.0f, 92.0f }; *under = (PdCol){ 176.0f, 112.0f, 48.0f }; }
 }
 
 void sk_draw_clouds(const PdView *v, int body, Vec2d up, float tilt, float night, double t) {

@@ -5,6 +5,7 @@
 #include "flight.h"
 #include "netplay.h"
 #include "flight_fmt.h"
+#include "flight_shake.h"
 #include "worldsave_fmt.h"
 #include "../gfx/draw.h"
 #include "../render/craftdraw.h"
@@ -61,11 +62,26 @@ void flight_cycle_target(void) {
     }
 }
 
+// A part broke up: shake the view, more for a faster, bigger or nearer crash.
+void flight_view_crash(const WorldEvent *e) {
+    int b = g_fl.camSoi1 - 1;
+    Vec2d r;
+    double v = 20.0;   // up in space: the speed past the body says nothing about the hit
+    if (b < 0) return;
+    r = v2d_sub(e->pos, body_pos(b, e->t));
+    if (ffmt_hud_alt_at(b, r) < 60.0) {
+        v = v2d_len(v2d_sub(e->vel, body_vel(b, e->t)));
+        if (e->craft == g_game.world.active && g_fl.prevValid && v2d_len(g_fl.prevV) > v) v = v2d_len(g_fl.prevV);
+    }
+    flight_shake_crash((double)e->size, v, v2d_len(v2d_sub(r, g_fl.camRel)));
+}
+
 // Once per step: keep the camera where it was when the followed craft jumps (staging
 // moves the centre of mass, EVA / board / camera switch), then ease the offset to 0.
 void flight_view_update(float dt) {
     const World *w = &g_game.world;
     int ci = flight_cam_index();
+    flight_shake_update(dt);
     g_fl.zoom = flight_zoom_step(g_fl.zoom, g_fl.zoomTarget, dt);
     if (ci < 0) {
         g_fl.camLastUid = 0;
@@ -102,12 +118,19 @@ void flight_view_update(float dt) {
     g_fl.camLastT = w->time;
 }
 
+// The middle of the screen, moved by the camera shake.
+static void cam_centre(void) {
+    float x = 0.0f, y = 0.0f;
+    if (!g_game.settings.noShake && !g_fl.paused) flight_shake_offset(&x, &y);
+    g_fl.cam.cx = TOP_W * 0.5f + x;
+    g_fl.cam.cy = TOP_H * 0.5f + y;
+}
+
 // Camera on craft ci with the local "up" of its SOI body pointing up the screen.
 static void place_camera(int ci) {
     const World *w = &g_game.world;
     const Craft *c = &w->crafts[ci];
-    g_fl.cam.cx = TOP_W * 0.5f;
-    g_fl.cam.cy = TOP_H * 0.5f;
+    cam_centre();
     g_fl.cam.pos = v2d_add(c->pos, g_fl.camOff);
     g_fl.cam.scale = g_fl.zoom;
     g_fl.cam.rot = camera_up_rot(body_pos(c->soi, w->time), c->pos);
@@ -159,6 +182,7 @@ void flight_view_draw(void) {
             draw_rect(0.0f, 0.0f, (float)TOP_W, (float)TOP_H, COL_BLACK);
             return;
         }
+        cam_centre();
         planetdraw_world(&g_fl.cam, w->time, g_fl.camSoi1 - 1, (float)TOP_W, (float)TOP_H);
         fx_draw_back(&g_fl.cam, w->time);
         draw_flags(g_fl.camSoi1 - 1);

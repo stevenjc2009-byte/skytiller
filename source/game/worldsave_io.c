@@ -99,12 +99,33 @@ static void io_part(WsIo *s, Part *p) {
     if (s->ver >= WSFMT_V_SIZES) { io_f32(s, &p->sizeW); io_f32(s, &p->sizeH); io_f32(s, &p->emptyFrac); }
     // v6: docking (GAME-3): turned part, docked partner port, crew in this pod (older: 0 = none)
     if (s->ver >= WSFMT_V_DOCK) { io_u8(s, &p->inv); io_u8(s, &p->dockWith); io_u8(s, &p->seated); }
+    // v7: which docked ship it belongs to (older: wsio_upgrade)
+    if (s->ver >= WSFMT_V_GOALS2) io_u8(s, &p->ship);
 }
 
 static void io_orbit(WsIo *s, Orbit *o) {
     io_int(s, &o->body); io_f64(s, &o->gm); io_f64(s, &o->a); io_f64(s, &o->e);
     io_f64(s, &o->argp); io_int(s, &o->dir); io_f64(s, &o->epoch); io_f64(s, &o->meanAnom0);
     io_f64(s, &o->p); io_f64(s, &o->rp); io_f64(s, &o->ra); io_f64(s, &o->period);
+}
+
+static void io_rec(WsIo *s, FlightRec *r) {
+    io_int(s, &r->flown); io_int(s, &r->flying); io_int(s, &r->body); io_f64(s, &r->ang);
+    io_f64(s, &r->t0); io_f64(s, &r->topAlt); io_f64(s, &r->topSpeed); io_f64(s, &r->longest);
+    io_f64(s, &r->farLand); io_int(s, &r->by);
+}
+
+// The ships docked on a craft, as many as its parts use.
+static void io_ships(WsIo *s, Craft *c) {
+    int n = 0;
+    if (!s->rd)
+        for (int i = 0; i < c->nparts; i++)
+            if (c->parts[i].ship > n) n = c->parts[i].ship;
+    n = io_count(s, n, CRAFT_SHIPS);
+    for (int i = 0; i < n; i++) {
+        DockShip *d = &c->ships[i];
+        io_str(s, d->name, sizeof d->name); io_u32(s, &d->been); io_rec(s, &d->rec);
+    }
 }
 
 static void io_craft(WsIo *s, Craft *c) {
@@ -130,9 +151,10 @@ static void io_craft(WsIo *s, Craft *c) {
         io_int(s, &c->sasMode); io_int(s, &c->rcsOn); io_f32(s, &c->rcsX); io_f32(s, &c->rcsY);
         io_f32(s, &c->ecIn); io_f32(s, &c->ecOut); io_int(s, &c->resWhy);
     }
-    // v6: docking (GAME-3): the docked-on craft's name, given back on undock (older: none)
-    if (s->ver >= WSFMT_V_DOCK) io_str(s, c->dockName, sizeof c->dockName);
-    else if (s->rd) c->dockName[0] = 0;
+    // v6 only: the docked-on craft's name (one slot; v7 keeps one per ship, see wsio_upgrade)
+    if (s->ver == WSFMT_V_DOCK) io_str(s, c->ships[0].name, sizeof c->ships[0].name);
+    // v7 (goals): bodies visited, the flight records and the docked ships (older files: none yet)
+    if (s->ver >= WSFMT_V_GOALS2) { io_u32(s, &c->been); io_rec(s, &c->rec); io_ships(s, c); }
 }
 
 // Files before v3 kept no charge, monopropellant or ore in Part.fuel (those parts held 0):
@@ -159,6 +181,26 @@ static void upgrade_fairings(Craft *c, int design) {
     if (c->parked) c->parkRel = v2d_add(c->parkRel, v2d_sub(c->pos, p0));
 }
 
+// v6 kept the name of the last craft docked on: the half of the last part (dock_merge puts it last) is that ship.
+static void upgrade_ships(Craft *c) {
+    int i, k, moved, last = c->nparts - 1;
+    if (!c->ships[0].name[0]) return;
+    if (last >= 0) c->parts[last].ship = 1;
+    do {
+        moved = 0;
+        for (i = 0; i < c->nparts; i++) {
+            k = c->parts[i].parent;
+            if (k < 0 || k >= c->nparts || c->parts[i].ship == c->parts[k].ship) continue;
+            c->parts[i].ship = c->parts[k].ship = 1;
+            moved = 1;
+        }
+    } while (moved);
+    if (c->parts[0].ship || last < 0) {   // one tree: nothing is docked any more
+        for (i = 0; i < c->nparts; i++) c->parts[i].ship = 0;
+        memset(&c->ships[0], 0, sizeof c->ships[0]);
+    }
+}
+
 void wsio_upgrade(Craft *bp, World *w, int ver) {
     int i;
     if (ver < 3) {
@@ -168,6 +210,10 @@ void wsio_upgrade(Craft *bp, World *w, int ver) {
     if (ver < WSFMT_V_SIZES) {
         upgrade_fairings(bp, 1);
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) upgrade_fairings(&w->crafts[i], 0);
+    }
+    if (ver == WSFMT_V_DOCK) {
+        upgrade_ships(bp);
+        for (i = 0; i < WORLD_MAX_CRAFTS; i++) upgrade_ships(&w->crafts[i]);
     }
 }
 
@@ -193,6 +239,7 @@ static void io_world(WsIo *s, World *w) {
         for (int i = 0; i < n; i++) {
             io_u8(s, &w->goals[i]);
             if (s->rd) w->goals[i] &= (uint8_t)goals_possible(i);   // junk bits never count
+            if (s->rd && s->ver < WSFMT_V_GOALS2) w->goals[i] &= GOALS_V4_MASK;   // kinds that did not exist yet
         }
     }
 }

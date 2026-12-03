@@ -49,14 +49,25 @@ static int near_pad(const Craft *o, const Craft *c) {
     return o->alive && v2d_len(v2d_sub(o->pos, c->pos)) <= room;
 }
 
-int npl_pad_state(const World *w, const Craft *c) {
-    int i, k, r = NPL_PAD_FREE;
+// The other player whose craft, or whose parts docked to mine, stand on my pad.
+int npl_pad_taker(const World *w, const Craft *c) {
+    int i, k;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *o = &w->crafts[i];
         if (!near_pad(o, c) || o->kind == CRAFT_DEBRIS) continue;
-        if (o->remote) return NPL_PAD_TAKEN;
+        if (o->remote) return o->remote;
         for (k = 0; k < o->nparts; k++)   // docked to mine, but his
-            if (o->parts[k].owner && o->parts[k].owner != w->net.player) return NPL_PAD_TAKEN;
+            if (o->parts[k].owner && o->parts[k].owner != w->net.player) return o->parts[k].owner;
+    }
+    return 0;
+}
+
+int npl_pad_state(const World *w, const Craft *c) {
+    int i, r = NPL_PAD_FREE;
+    if (npl_pad_taker(w, c)) return NPL_PAD_TAKEN;
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        const Craft *o = &w->crafts[i];
+        if (!near_pad(o, c) || o->kind == CRAFT_DEBRIS) continue;
         r = NPL_PAD_MINE;
     }
     return r;

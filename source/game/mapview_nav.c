@@ -2,7 +2,7 @@
 // top screen shows the next transfer there (sim/transfer.h): time to the burn window,
 // burn delta-v, direction and length, arrival, periapsis and capture delta-v. The map
 // marks the burn point on the active craft's orbit and the path after the burn.
-// With DEBUG MENU > AUTOPILOT ON it also offers FLY HERE AUTOMATICALLY (flight_ap.h).
+// With DEBUG MENU > AUTOPILOT ON it also offers FLY HERE and LAND HERE (flight_ap.h).
 // The planner runs a few small units a frame inside a time budget (no long frames).
 #include <3ds.h>
 #include <math.h>
@@ -33,6 +33,7 @@ static struct {
     TransferJob job;
     TransferPlan plan;
     int flyReq1;                // 1 + body FLY HERE asked for (0 none), taken by flight.c
+    int landReq;                // LAND HERE asked for, taken by flight.c
     double pathKey;             // path after the burn built for this burn time
     MvPath path;
     Vec2d pts[NAV_PATH_N];
@@ -73,6 +74,12 @@ int mapview_fly_request(void) {
     return b;
 }
 
+int mapview_land_request(void) {
+    int b = s_nav.landReq;
+    s_nav.landReq = 0;
+    return b;
+}
+
 int mv_nav_fly_shown(void) {
     return s_nav.open && g_game.settings.debugMenu && debugmenu_autopilot();
 }
@@ -88,6 +95,18 @@ void mv_nav_fly_tap(void) {
     if (!mv_nav_fly_ok()) return;
     s_nav.flyReq1 = s_nav.target + 1;
     log_printf("nav: fly here target=%s", g_bodies[s_nav.target].name);
+}
+
+int mv_nav_land_shown(const World *w) {
+    const Craft *c = &w->crafts[w->active];
+    return mv_nav_fly_shown() && mv_craft_ok(w, w->active) && c->kind == CRAFT_ROCKET && s_nav.target == c->soi &&
+           s_nav.target != BODY_SUN && !c->grounded && !c->parked;
+}
+
+void mv_nav_land_tap(void) {
+    if (flight_ap_land()) return;
+    s_nav.landReq = 1;
+    log_printf("nav: land here target=%s", g_bodies[s_nav.target].name);
 }
 
 // Has the craft, its SOI or its orbit changed since the plan, or has the window gone by?

@@ -7,13 +7,20 @@
 
 #define DEPTH 0.5f
 
-static int s_count, s_dropped, s_keep;
+static int s_count, s_dropped, s_keep, s_under;
 
 void draw_reset_count(void)
 {
     s_count = 0;
     s_dropped = 0;
     s_keep = 0;
+    s_under = 0;
+}
+
+float draw_under_depth(void)
+{
+    if (s_under < 200) s_under++;
+    return DEPTH - 0.002f * (float)s_under;
 }
 
 void draw_keep_ui(bool on) { s_keep = on ? DRAW_UI_KEEP : 0; }

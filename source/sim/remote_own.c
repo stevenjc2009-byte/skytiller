@@ -49,6 +49,10 @@ static int drop_my_debris(World *w) {
     return pick;
 }
 
+void world_trim_mine(World *w) {
+    while (w->net.cap > 0 && world_count_mine(w) > w->net.cap && drop_my_debris(w) >= 0) {}
+}
+
 int world_add_remote(World *w, const Craft *c, int owner) {
     int i = world_find_uid(w, c->uid);
     if (i >= 0) {

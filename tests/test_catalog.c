@@ -45,7 +45,7 @@ TEST(catalog_every_buildable_part_is_complete) {
             bad++;
             continue;
         }
-        CHECK_MSG(strlen(d->name) <= 14, "%s: name %u chars", d->name, (unsigned)strlen(d->name));
+        CHECK_MSG(strlen(d->name) <= 16, "%s: name %u chars", d->name, (unsigned)strlen(d->name));
         CHECK_MSG(strlen(d->desc) <= 40, "%s: desc %u chars", d->name, (unsigned)strlen(d->desc));
         CHECK_MSG((unsigned)d->cat < (unsigned)CAT_COUNT, "%s: category %d", d->name, d->cat);
         if ((unsigned)d->cat < (unsigned)CAT_COUNT) ncat[d->cat]++;

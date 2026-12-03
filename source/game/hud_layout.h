@@ -37,6 +37,11 @@
 #define HUD_DIAL_Y 192
 #define HUD_DIAL_W 48
 #define HUD_DIAL_H 46
+// angle of attack (craft with wings, in the air), left of the dial
+#define HUD_AOA_X 127
+#define HUD_AOA_Y 215
+#define HUD_AOA_W 46
+#define HUD_AOA_H 22
 // centre gap
 #define HUD_GAP_X 123
 #define HUD_GAP_W 139
@@ -51,6 +56,10 @@
 #define HUD_NET_Y 51
 #define HUD_NET_W 135
 #define HUD_NET_MAXH 66                 // 6 rows of HUD_ROW + padding; the orbit panel starts at 191
+#define HUD_RACE_X 262                  // multiplayer race, two rows, below the other player's line
+#define HUD_RACE_Y 120
+#define HUD_RACE_W 135
+#define HUD_RACE_H 26
 #define MAP_NET_X 264                   // same, two rows, on the map's top screen
 #define MAP_NET_Y 84
 #define MAP_NET_W 132

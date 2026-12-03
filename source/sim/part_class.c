@@ -41,13 +41,13 @@ int part_size_label(int def, const Part *p, char *out, int len) {
     PartJoints j;
     part_joints(def, &j);
     if (j.side) return snprintf(out, (size_t)len, "SIDE MOUNT");
-    if (p && p->sizeW > 0.0f && g_parts[def].kind == PK_TANK) {   // a resized tank: one width
-        int c = part_class_of(p->sizeW);
-        if (c >= 0) return snprintf(out, (size_t)len, "SIZE %d (%s m)", c, k_ws[c]);
-        return snprintf(out, (size_t)len, "CUSTOM %.1f m", (double)p->sizeW);
+    if (p && (p->sizeW > 0.0f || p->sizeH > 0.0f) && part_resizable(def)) {   // resized: its width x length
+        int c = part_class_of(part_w(p));
+        if (c >= 0) return snprintf(out, (size_t)len, "SIZE %d (%s x %.1f m)", c, k_ws[c], (double)part_h(p));
+        return snprintf(out, (size_t)len, "%.1f x %.1f m", (double)part_w(p), (double)part_h(p));
     }
     if (j.hasTop && j.hasBot && j.topCls >= 0 && j.botCls >= 0 && j.topCls != j.botCls)
-        return snprintf(out, (size_t)len, "TOP %s m / BOTTOM %s m", k_ws[j.topCls], k_ws[j.botCls]);
+        return snprintf(out, (size_t)len, "TOP SIZE %d / BOTTOM SIZE %d", j.topCls, j.botCls);
     int c = j.hasTop ? j.topCls : j.botCls;
     if (c >= 0) return snprintf(out, (size_t)len, "SIZE %d (%s m)", c, k_ws[c]);
     return snprintf(out, (size_t)len, "CUSTOM %.1f m", (double)(j.hasTop ? j.topW : j.botW));

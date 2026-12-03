@@ -12,6 +12,7 @@
 #include "gfx/draw.h"
 #include "gfx/font.h"
 #include "gfx/gfx.h"
+#include "platform/audio.h"
 #include "platform/autotest.h"
 #include "platform/input.h"
 #include "platform/log.h"
@@ -32,7 +33,7 @@ static bool main_cmd(const char *text)
         timing_force_mode(strcmp(text + 4, "30") == 0 ? 30 : strcmp(text + 4, "60") == 0 ? 60 : 0);
         return true;
     }
-    return updater_cmd(text);
+    return audio_cmd(text) || updater_cmd(text);
 }
 
 // Quit-while-flying confirm, drawn over both screens (cx = screen centre x).
@@ -63,6 +64,7 @@ int main(int argc, char **argv)
         return 1;
     }
     timing_init();
+    audio_init();               // after the pictures have their memory; works without sound
     autotest_set_cmd_handler(main_cmd);
 
     scene_register(&scene_title);
@@ -119,8 +121,10 @@ int main(int argc, char **argv)
             scene_update(TIMING_STEP);
             input_end_step();
             netplay_after_update(TIMING_STEP);
+            if (scene_change_pending()) audio_play(SND_TAP, 1.0f);
             if (scene_change_pending()) break;   // don't step a scene that is leaving
         }
+        audio_frame();
         timing_mark_update_done();
 
         gfx_frame_begin();
@@ -146,6 +150,7 @@ int main(int argc, char **argv)
     updater_shutdown();         // its thread uses Wi-Fi and the SD card
     netgame_stop();             // no socket or wireless session outlives the game
     save_shutdown();            // every queued save reaches the card before exit
+    audio_shutdown();           // before the memory it plays from goes
     autotest_shutdown();
     if (updater_restart_wanted()) aptSetChainloaderToSelf();   // come back as the new version
     gfx_exit();

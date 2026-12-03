@@ -22,13 +22,15 @@ static uint32_t signature(const Craft *c) {
     h = mix(h, (uint32_t)c->kind | (uint32_t)c->nparts << 8);
     h = mix(h, (uint32_t)c->crew | (uint32_t)(c->nextStage & 255) << 8 | (uint32_t)(c->sas != 0) << 16);
     for (i = 0; i < (int)sizeof c->name && c->name[i]; i++) h = mix(h, (uint32_t)(uint8_t)c->name[i]);
+    h = mix(h, c->been);                                          // what it has done, for who runs it next
+    h = mix(h, (uint32_t)(c->rec.flown != 0) | (uint32_t)(c->rec.flying != 0) << 1 | (uint32_t)c->rec.by << 2);
     for (i = 0; i < c->nparts; i++) {
         const Part *p = &c->parts[i];
         int st = p->state & STATE_MASK, k = g_parts[p->def].kind;
         if (k == PK_ENGINE || k == PK_SRB) st &= ~PS_ACTIVE;      // lit engines travel with the pose
         h = mix(h, (uint32_t)p->def | (uint32_t)(uint8_t)p->parent << 8 | (uint32_t)st << 16 | (uint32_t)p->dockWith << 24);
         h = mix(h, (uint32_t)p->seated | (uint32_t)p->owner << 8 | (uint32_t)p->flip << 16 |
-                   (uint32_t)(k == PK_CHUTE || k == PK_LEGS ? (int)(p->anim * 4.0f) & 15 : 0) << 24);
+                   (uint32_t)(k == PK_CHUTE || k == PK_LEGS ? (int)(p->anim * 4.0f) & 15 : 0) << 24 | (uint32_t)p->ship << 28);
     }
     return h;
 }
@@ -150,7 +152,7 @@ static void tx_crafts(NetSync *s) {
     for (pass = 0; pass < 2; pass++)                     // room first when I am at my limit
         for (i = 0; i < n; i++) {
             int gone = op[i].slot < 0;
-            if (gone != (pass == 0 ? owned >= REMOTE_CAP : owned < REMOTE_CAP)) continue;
+            if (gone != (pass == 0 ? owned >= w->net.cap : owned < w->net.cap)) continue;
             if (gone) put_gone(s, op[i].t, why);
             else ns_put_craft(s, op[i].slot, op[i].t);
         }

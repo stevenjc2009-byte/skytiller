@@ -5,6 +5,7 @@
 #ifndef SKY_MAPVIEW_H
 #define SKY_MAPVIEW_H
 
+#include "../sim/maneuver.h"
 #include "../sim/world.h"
 
 // Called when the map opens: focus the active craft's SOI body, zoom to fit
@@ -22,9 +23,11 @@ void mapview_draw_top(const World *w);
 void mapview_draw_bottom(const World *w);
 // NAVIGATE TO > FLY HERE AUTOMATICALLY tapped this step: the body (taken: next call -1).
 int mapview_fly_request(void);
-// Maneuver node > AUTO BURN tapped this step: node time and burn delta-v (SOI frame).
-// 1 = asked (taken: next call 0).
-int mapview_node_request(double *t, Vec2d *dv);
+// NAVIGATE TO > LAND HERE tapped this step: 1 (taken: next call 0).
+int mapview_land_request(void);
+// Maneuver nodes > AUTO BURN tapped this step: the burns to fly, in order (room for
+// MNV_PLAN_MAX). Returns how many (taken: next call 0).
+int mapview_node_request(MnvBurn *out);
 // DOCK panel > START tapped this step: craft index of the target (taken: next call -1).
 int mapview_dock_request(void);
 

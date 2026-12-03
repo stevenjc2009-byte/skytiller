@@ -73,6 +73,7 @@ static int ts_walk(const Craft *c, double *dv, double *ve, double *mdot, double 
                 ionLit = 1;
             } else {
                 float fu, cap;
+                if (d->jetMach > 0.0f) continue;   // jets breathe air: no delta-v (as craft_stats.c)
                 craft_fuel_group(&cp, i, &fu, &cap);
                 if (fu <= 0.0f || lab[i] < 0) continue;
                 lit[lab[i]] = 1;

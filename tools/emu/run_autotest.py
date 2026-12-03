@@ -312,7 +312,9 @@ def run() -> int:
     return result
 
 
-LOCK = Path(os.environ.get("TEMP", ".")) / (f"skytiller_emu_{Path(PORTABLE).name}.lock" if PORTABLE else "skytiller_emu.lock")
+# A portable emulator's lock lives beside it: every caller sees the same one, whatever its TEMP is.
+LOCK = (Path(PORTABLE).parent / f"skytiller_emu_{Path(PORTABLE).name}.lock" if PORTABLE
+        else Path(os.environ.get("TEMP", ".")) / "skytiller_emu.lock")
 
 
 def main() -> int:

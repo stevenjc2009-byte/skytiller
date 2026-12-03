@@ -26,14 +26,14 @@ TEST(audit_gravity_every_body) {
     static const struct { int body; double g; } k[] = {
         {BODY_MERCURY, 3.70}, {BODY_MOON, 1.62}, {BODY_PHOBOS, 0.0057}, {BODY_DEIMOS, 0.0030}, {BODY_IO, 1.796},
         {BODY_EUROPA, 1.314}, {BODY_GANYMEDE, 1.428}, {BODY_CALLISTO, 1.235}, {BODY_EARTH, 9.81}, {BODY_VENUS, 8.87},
-        {BODY_MARS, 3.72}};
+        {BODY_MARS, 3.72}, {BODY_TITAN, 1.352}};
     unsigned i;
     for (i = 0; i < sizeof k / sizeof k[0]; i++) {
         const Body *b = &g_bodies[k[i].body];
         int ci = one_part(P_POD1);
         double top = b->radius < 3000.0 ? 300.0 : 3000.0, r, a;
         CHECK_NEAR(b->gm / (b->radius * b->radius), k[i].g, 0.02 * k[i].g);
-        if (k[i].body == BODY_EARTH || k[i].body == BODY_VENUS || k[i].body == BODY_MARS) top = 200000.0;   // above the air
+        if (k[i].body == BODY_EARTH || k[i].body == BODY_VENUS || k[i].body == BODY_MARS || k[i].body == BODY_TITAN) top = 200000.0;   // above the air
         tf_place(&s_w, ci, k[i].body, 0.5, top, 0, 0.0, 0.0);
         r = v2d_len(tf_rel_pos(&s_w, ci));
         tf_run(&s_w, 1.0);

@@ -1,0 +1,55 @@
+# sat_rings.txt - flying by Saturn's rings (lit side, shadow side, gap), and the map close up on them; costs
+cmd demo lander_top
+wait 20
+cmd land Saturn 0.02
+wait 2
+cmd alt 2183700 Saturn
+wait 60
+cmd zoom 0.5
+wait 30
+shot ring_b_wide
+cmd zoom 6
+wait 30
+shot ring_b
+cmd alt 3086000 Saturn
+wait 30
+cmd zoom 0.5
+wait 30
+shot ring_gap_wide
+cmd land Saturn 3.16
+wait 2
+cmd alt 2183700 Saturn
+wait 60
+cmd zoom 0.5
+wait 30
+shot ring_left_wide
+cmd land Saturn 1.2
+wait 2
+cmd alt 1000000 Saturn
+wait 60
+cmd zoom 0.5
+wait 30
+shot ring_none
+press SELECT
+wait 30
+cmd mapfocus Saturn
+cmd mapscale -4.8
+wait 30
+shot map_48
+cmd mapstats
+wait 120
+cmd mapstats
+cmd mapscale -5.1
+wait 120
+shot map_51
+cmd mapstats
+cmd mapfocus Jupiter
+cmd mapscale -4.8
+wait 120
+shot map_jup48
+cmd mapstats
+touch 78 228 3
+wait 20
+wait 20
+shot map_bodies
+quit

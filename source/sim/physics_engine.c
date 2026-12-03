@@ -47,6 +47,8 @@ double physics_wheel_torque(const Craft *c) {
         if (part_alive(p) && (k == PK_POD || k == PK_PROBE || k == PK_ASTRONAUT))
             t += (double)g_parts[p->def].torque;
     }
+    // heavy craft: never weaker than a slow but usable turn (FLY-2); lighter ones are untouched
+    if (t > 0.0 && t < WHEEL_MIN_ACC * (double)c->inertia) t = WHEEL_MIN_ACC * (double)c->inertia;
     return t;
 }
 

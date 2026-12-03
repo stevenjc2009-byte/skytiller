@@ -44,7 +44,7 @@ int netlink_dead(const NetLink *l, uint32_t nowMs) { return nowMs - l->lastRecv 
 int netlink_peek(const void *data, size_t n, uint32_t *token) {
     NetR r;
     nr_init(&r, data, n);
-    if (n < NL_HDR || nr_u16(&r) != NET_MAGIC || nr_u8(&r) != NET_PROTO_VER) return -1;
+    if (n < NL_HDR || nr_u16(&r) != NET_MAGIC || nr_u8(&r) != NET_WIRE_VER) return -1;
     nr_u8(&r);
     *token = nr_u32(&r);
     return 0;
@@ -101,7 +101,7 @@ static size_t build(NetLink *l, uint8_t *buf, uint32_t now) {
     memset(&tmp, 0, sizeof tmp);
     nw_init(&w, buf, NET_MTU);
     nw_u16(&w, NET_MAGIC);
-    nw_u8(&w, NET_PROTO_VER);
+    nw_u8(&w, NET_WIRE_VER);
     nw_u8(&w, 0);
     nw_u32(&w, l->token);
     nw_u16(&w, l->seq);

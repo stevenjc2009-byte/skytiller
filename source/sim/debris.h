@@ -25,6 +25,8 @@ int debris_part_shatters(const Part *p);
 
 // Advance every piece by dt (called by phys_tick). Pieces far from the active craft are dropped.
 void debris_step(World *w, double dt);
+// Pieces against crafts (debris_hit.c), called by collide_craft_step: pieces bounce, free crafts are pushed.
+void debris_hit_step(World *w, double dt);
 void debris_clear(World *w);
 int debris_count(const World *w);
 // World position of a piece at world time t.

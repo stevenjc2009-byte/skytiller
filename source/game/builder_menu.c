@@ -3,6 +3,7 @@
 // builder.c on 2026-12-02 to keep it under 400 lines.
 #include "builder.h"
 #include "game.h"
+#include "netteam.h"
 #include "scene.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
@@ -59,6 +60,7 @@ void bld_menu_rect(int k, float *x, float *y, float *w, float *h) {   // menu ro
 }
 int bld_menu_enabled(int k) {
     const Craft *bp = &g_game.blueprint;
+    if (k == BMI_TEAM) return g_game.online;
     if (k == BMI_CLEAR) return bp->nparts > 0;
     if (k == BMI_FLIP)
         return g_bld.sel >= 0 && g_bld.sel < bp->nparts &&
@@ -96,6 +98,10 @@ static void update_menu(void) {
         case BMI_CLEAR: bld_open_modal(BM_CLEAR); break;
         case BMI_AUTO: g_bld.modal = BM_NONE; bld_autostage(); break;
         case BMI_FLIP: g_bld.modal = BM_NONE; bld_flip_selected(); break;
+        case BMI_TEAM:
+            netteam_show(NTM_MAIN);
+            g_bld.modal = netteam_page() ? BM_TEAM : BM_NONE;
+            break;
         case BMI_QUIT:
             g_bld.modal = BM_NONE;
             if (!scene_set_by_name("menu", NULL)) bld_toast("NO MENU YET", 1);
@@ -109,6 +115,12 @@ static void update_menu(void) {
 void bld_update_modal(void) {
     if (g_bld.modal == BM_MENU) {
         update_menu();
+        return;
+    }
+    if (g_bld.modal == BM_TEAM) {
+        if (input_pressed(KEY_B)) netteam_show(NTM_CLOSED);
+        if (netteam_page()) netteam_update();
+        if (!netteam_page()) g_bld.modal = BM_NONE;
         return;
     }
     if (input_pressed(KEY_B) || tap_rect(bld_modal_rect, 6)) {
@@ -136,6 +148,10 @@ void bld_update_modal(void) {
             g_bld.modal = BM_NONE;
         }
         return;
+    }
+    if (g_bld.modal == BM_LOAD) {
+        bld_starter_tap();
+        if (g_bld.modal != BM_LOAD) return;
     }
     for (int k = 0; k < BLD_SLOTS; k++) {
         if (!tap_rect(bld_modal_rect, k)) continue;

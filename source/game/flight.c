@@ -9,8 +9,11 @@
 #include "nethud.h"
 #include "flight_ap.h"
 #include "flight_fmt.h"
+#include "flight_log.h"
+#include "flight_shake.h"
 #include "debugmenu.h"
 #include "scene.h"
+#include "tutorial.h"
 #include "mapview.h"
 #include "mapview_touch.h"
 #include "netplay.h"
@@ -65,9 +68,9 @@ void flight_reset_state(void) {
     World *w = &g_game.world;
     flight_ap_stop(0);
     memset(&g_fl, 0, sizeof g_fl);
+    flight_shake_reset();
     camera_init(&g_fl.cam, TOP_W * 0.5f, TOP_H * 0.5f);
     g_fl.destroyedT = -1.0f;
-    g_fl.stagedNum = -1;
     if (w->active >= 0 && w->active < WORLD_MAX_CRAFTS) {
         g_fl.activeUid = w->crafts[w->active].uid;
         g_fl.wasGrounded = w->crafts[w->active].grounded;
@@ -102,6 +105,8 @@ static void flight_enter(void *arg) {
 
 static void flight_leave(void) {
     flight_ap_stop(0);
+    tutorial_stop();
+    flight_log_save();
     debugmenu_close();
     flight_map_close();
     g_fl.paused = 0;
@@ -173,11 +178,12 @@ static void flight_controls(float dt) {
         if (mapview_fly_request) {   // NAVIGATE TO > FLY HERE AUTOMATICALLY
             int fb = mapview_fly_request();
             if (fb >= 0) flight_ap_start(w, fb);
+            if (mapview_land_request()) flight_ap_start_land(w);   // NAVIGATE TO > LAND HERE
         }
-        if (mapview_node_request) {   // maneuver node > AUTO BURN
-            double tn;
-            Vec2d dv;
-            if (mapview_node_request(&tn, &dv)) flight_ap_start_node(w, tn, dv);
+        if (mapview_node_request) {   // maneuver nodes > AUTO BURN
+            MnvBurn burns[MNV_PLAN_MAX];
+            int nb = mapview_node_request(burns);
+            if (nb > 0) flight_ap_start_nodes(w, burns, nb);
         }
         if (mapview_dock_request) {   // DOCK panel > START
             int db = mapview_dock_request();
@@ -190,6 +196,7 @@ static void flight_controls(float dt) {
         g_fl.zoomTarget = clampf(g_fl.zoomTarget, FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         hud_bottom_update();
     }
+    tutorial_step(dt);
     // Throttle raised by any input (keys, touch slider, jetpack): leave rails warp.
     if (c && !netplay_hold(w, c, t0) && c->throttle > t0 && w->warpIndex > WORLD_PHYS_WARP_MAX) {
         w->warpIndex = 0;
@@ -209,7 +216,8 @@ static void flight_events(World *w) {
             float z = 60.0f / (w->crafts[w->active].halfExtent + 10.0f);
             if (g_fl.zoomTarget > z) g_fl.zoomTarget = clampf(z, FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         }
-        if (!flight_event_text(w, e, g_fl.stagedNum, buf, (int)sizeof buf)) continue;
+        if (e->type == EV_EXPLODE) flight_view_crash(e);
+        if (!flight_event_text(w, e, -1, buf, (int)sizeof buf)) continue;
         if (e->type == EV_EXPLODE || e->type == EV_BURNUP || e->type == EV_CHUTE_RIP || e->type == EV_SHATTER) col = UI_BAD;
         if (e->type == EV_LANDED || e->type == EV_FLAG || e->type == EV_GOAL) col = UI_GOOD;
         if (e->type == EV_WARP_STOP) col = UI_ACCENT;
@@ -248,6 +256,7 @@ static void flight_after_step(float dt) {
     }
     if (g_fl.wasGrounded && !c->grounded && c->thrustNow > 0.0f && c->kind == CRAFT_ROCKET) {
         flight_msg("LIFTOFF", UI_GOOD);
+        flight_shake_liftoff((double)c->thrustNow);
         log_printf("flight: liftoff t=%.1f", w->time);
     }
     g_fl.wasGrounded = c->grounded;
@@ -282,12 +291,14 @@ static void flight_run(float dt, double sdt) {
     world_step(w, sdt);
     fx_emit(w, dt);
     fx_on_events(w);
+    flight_snd_step(w);
     flight_events(w);
     netplay_end(w);
     w->nevents = 0;
     netplay_notices();
     nethud_step(w);          // N8: second pad, race notices
     flight_autosave_step(dt);
+    flight_log_step(w, dt);
     fx_update(dt);
     flight_after_step(dt);
     flight_view_update(dt);
@@ -297,7 +308,6 @@ static void flight_run(float dt, double sdt) {
 
 void flight_idle_step(float dt) {
     double sdt = netplay_begin(&g_game.world, dt);
-    g_fl.stagedNum = -1;
     world_release_controls(&g_game.world);
     flight_run(dt, sdt);
 }
@@ -305,7 +315,6 @@ void flight_idle_step(float dt) {
 static void flight_update(float dt) {
     double sdt;
     ui_update();
-    g_fl.stagedNum = -1;
     sdt = netplay_begin(&g_game.world, dt);
     if (g_fl.paused) {
         if (debugmenu_active()) debugmenu_update();
@@ -344,6 +353,7 @@ static void flight_draw_top(void) {
         if (g_autotestNoHud) return;   // "cmd nohud 1": picture of the craft without the panels
 #endif
         hud_draw_top();
+        tutorial_draw_top();
         if (flight_active_ok()) flight_ap_draw_status((float)HUD_AP_Y);
         nethud_draw_top();
     }
@@ -357,7 +367,7 @@ static void flight_draw_bottom(void) {
     if (debugmenu_active()) debugmenu_draw_bottom();
     else if (g_fl.paused || flight_destroyed_panel()) flight_pause_draw_bottom();
     else if (g_fl.mapOpen && mapview_draw_bottom) mapview_draw_bottom(w);
-    else hud_bottom_draw();
+    else { hud_bottom_draw(); tutorial_draw_bottom(); }
     if (++g_fl.frames % 240 == 0) {
         int i, n = 0;
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) n += w->crafts[i].alive;

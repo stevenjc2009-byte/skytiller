@@ -9,7 +9,8 @@
 #include "sim/simint.h"
 #include "sim/terrain.h"
 
-typedef struct NtPkt { double at; int from, to; int n; unsigned char b[1400]; } NtPkt;   // to / from: 0, 1 consoles, 2 relay
+typedef struct NtPkt { double at; int from, to; int n; unsigned char b[1400]; } NtPkt;   // to / from: 0.. consoles, RELAY
+#define RELAY 9
 
 unsigned nt_rand(NtSim *n) {
     n->rng = n->rng * 1664525u + 1013904223u;
@@ -19,10 +20,10 @@ unsigned nt_rand(NtSim *n) {
 uint32_t nt_now(const NtSim *n) { return n->t0 + (uint32_t)n->ms; }
 
 static void push(NtSim *n, int from, int to, const void *data, size_t len) {
-    int c = from == 2 ? to : from;
+    int c = from == RELAY ? to : from;
     NtPkt *p;
-    n->bytes[c][from == 2] += (long)len + 28;       // with IP + UDP headers
-    n->dgrams[c][from == 2]++;
+    n->bytes[c][from == RELAY] += (long)len + 28;       // with IP + UDP headers
+    n->dgrams[c][from == RELAY]++;
     if (n->cut[c] || (int)(nt_rand(n) % 100u) < n->loss) return;
     if (n->nq == n->capq) {
         n->capq = n->capq ? n->capq * 2 : 64;
@@ -34,8 +35,8 @@ static void push(NtSim *n, int from, int to, const void *data, size_t len) {
     p->to = to;
     p->n = (int)len;
     memcpy(p->b, data, len);
-    if (from == 2 && to == 1 && !n->oldOn) memcpy(n->old, data, (size_t)(n->oldLen = (int)len));
-    if (from == 2 && len && (int)(nt_rand(n) % 100u) < n->spoil) {
+    if (from == RELAY && to == 1 && !n->oldOn) memcpy(n->old, data, (size_t)(n->oldLen = (int)len));
+    if (from == RELAY && len && (int)(nt_rand(n) % 100u) < n->spoil) {
         unsigned k = 1u + nt_rand(n) % 4u;
         while (k--) p->b[nt_rand(n) % (unsigned)len] = (unsigned char)nt_rand(n);
         n->spoiled++;
@@ -43,12 +44,16 @@ static void push(NtSim *n, int from, int to, const void *data, size_t len) {
 }
 
 typedef struct { NtSim *n; int k; } Up;
-static void up_send(void *u, const void *d, size_t len) { push(((Up *)u)->n, ((Up *)u)->k, 2, d, len); }
-static void down_send(void *u, uint64_t addr, const void *d, size_t len) { push((NtSim *)u, 2, (int)addr - 1, d, len); }
+static void up_send(void *u, const void *d, size_t len) { push(((Up *)u)->n, ((Up *)u)->k, RELAY, d, len); }
+static void down_send(void *u, uint64_t addr, const void *d, size_t len) { push((NtSim *)u, RELAY, (int)addr - 1, d, len); }
 
-NtSim *nt_new(int latMin, int jitter, int loss, unsigned seed) {
+NtSim *nt_new(int latMin, int jitter, int loss, unsigned seed) { return nt_newk(2, latMin, jitter, loss, seed); }
+
+NtSim *nt_newk(int consoles, int latMin, int jitter, int loss, unsigned seed) {
+    static const char *const name[NT_MAX] = { "ANN", "BOB", "CY", "DEE" };
     NtSim *n = (NtSim *)calloc(1, sizeof *n);
     int k;
+    n->nk = consoles;
     n->latMin = latMin;
     n->jitter = jitter;
     n->loss = loss;
@@ -56,11 +61,11 @@ NtSim *nt_new(int latMin, int jitter, int loss, unsigned seed) {
     n->rng = seed * 2654435761u + 12345u;
     n->t0 = 5000;
     n->relay = relay_new("", 77u + seed, down_send, NULL, n);
-    for (k = 0; k < 2; k++) {
+    for (k = 0; k < n->nk; k++) {
         n->w[k] = (World *)calloc(1, sizeof(World));
         world_init(n->w[k]);
         n->w[k]->active = -1;
-        n->s[k] = netsync_new(k ? "BOB" : "ANN", "", 1000u + (unsigned)k);
+        n->s[k] = netsync_new(name[k], "", 1000u + (unsigned)k);
         netsync_attach(n->s[k], n->w[k]);
         netsync_scene(n->s[k], NET_SCENE_FLY);
     }
@@ -69,7 +74,7 @@ NtSim *nt_new(int latMin, int jitter, int loss, unsigned seed) {
 
 void nt_free(NtSim *n) {
     int k;
-    for (k = 0; k < 2; k++) { netsync_free(n->s[k]); free(n->w[k]); }
+    for (k = 0; k < n->nk; k++) { netsync_free(n->s[k]); free(n->w[k]); }
     relay_free(n->relay);
     free(n->q);
     free(n);
@@ -92,7 +97,7 @@ static void deliver(NtSim *n) {
         if (best < 0) return;
         p = n->q[best];
         n->q[best] = n->q[--n->nq];
-        if (p.to == 2) relay_take(n->relay, (uint64_t)(p.from + 1), p.b, (size_t)p.n, nt_now(n));
+        if (p.to == RELAY) relay_take(n->relay, (uint64_t)(p.from + 1), p.b, (size_t)p.n, nt_now(n));
         else if (!n->frozen[p.to]) {
             netsync_take(n->s[p.to], p.b, (size_t)p.n, nt_now(n));
             if (p.to == 1 && n->oldOn) netsync_take(n->s[1], n->old, (size_t)n->oldLen, nt_now(n));
@@ -105,7 +110,7 @@ void nt_frame(NtSim *n) {
     n->ms += 1000.0 / 60.0;
     deliver(n);
     relay_step(n->relay, nt_now(n));
-    for (k = 0; k < 2; k++) {
+    for (k = 0; k < n->nk; k++) {
         Up u = { n, k };
         const char *why;
         if (n->frozen[k]) continue;
@@ -133,22 +138,28 @@ int nt_until(NtSim *n, double sec, int (*cond)(NtSim *n)) {
     return 0;
 }
 
-static int both_ready(NtSim *n) {
-    NetStatus a, b;
-    netsync_status(n->s[0], &a);
-    netsync_status(n->s[1], &b);
-    return netsync_ready(n->s[0]) && netsync_ready(n->s[1]) && a.who[1].connected && a.who[2].connected &&
-           b.who[1].connected && b.who[2].connected;
+static int all_ready(NtSim *n) {
+    int k, p, in = 0, ok = 1;
+    for (k = 0; k < n->nk; k++) {
+        NetStatus st;
+        if (n->frozen[k]) continue;
+        in++;
+        netsync_status(n->s[k], &st);
+        ok &= netsync_ready(n->s[k]);
+        for (p = 1; p <= n->nk; p++) ok &= n->frozen[p - 1] || st.who[p].connected;
+    }
+    return ok && in > 0;
 }
 
-static int first_in(NtSim *n) { return netsync_ready(n->s[0]); }
-
 int nt_join(NtSim *n) {                // the first is player 1, however long that takes him on a bad line
-    n->frozen[1] = 1;
+    int k;
+    for (k = 1; k < n->nk; k++) n->frozen[k] = 1;
     nt_run(n, 4.0);
-    nt_until(n, 30.0, first_in);
-    n->frozen[1] = 0;
-    return nt_until(n, 30.0, both_ready);
+    for (k = 1; k < n->nk; k++) {
+        nt_until(n, 30.0, all_ready);
+        n->frozen[k] = 0;
+    }
+    return nt_until(n, 30.0, all_ready);
 }
 
 int nt_orbit(NtSim *n, int k, const Craft *bp, int body, double ang, double alt) {
@@ -199,11 +210,15 @@ int nt_debris_parts(const World *w) {
 
 static int s_know;
 static int known(NtSim *n) {
-    NetStatus a, b;
-    netsync_status(n->s[0], &a);
-    netsync_status(n->s[1], &b);
-    return nt_agree(n) == NULL && relay_crafts(n->relay) == s_know && nt_count(n->w[0], 2) == s_know &&
-           nt_count(n->w[1], 2) == s_know && a.who[2].scene == NET_SCENE_FLY && b.who[1].scene == NET_SCENE_FLY;
+    int k, p;
+    if (nt_agree(n) || relay_crafts(n->relay) != s_know) return 0;
+    for (k = 0; k < n->nk; k++) {
+        NetStatus st;
+        netsync_status(n->s[k], &st);
+        if (nt_count(n->w[k], 2) != s_know) return 0;
+        for (p = 1; p <= n->nk; p++) if (p != k + 1 && st.who[p].scene != NET_SCENE_FLY) return 0;
+    }
+    return 1;
 }
 
 int nt_know(NtSim *n, int crafts) {
@@ -212,21 +227,30 @@ int nt_know(NtSim *n, int crafts) {
 }
 
 const char *nt_agree(NtSim *n) {
-    int i, k;
-    for (k = 0; k < 2; k++)
+    int i, k, m, live = 0, first = -1;
+    for (k = 0; k < n->nk; k++) {
+        if (n->frozen[k]) continue;
+        live++;
+        if (first < 0) first = k;
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
             const Craft *c = &n->w[k]->crafts[i], *o;
-            int j;
+            int j, owners = !c->remote;
             if (!c->alive) continue;
-            j = world_find_uid(n->w[1 - k], c->uid);
-            if (j < 0) return "a craft only one console has";
-            o = &n->w[1 - k]->crafts[j];
-            if (!c->remote && !o->remote) return "a craft both own";
-            if (c->remote && o->remote) return "a craft nobody owns";
-            if (c->nparts != o->nparts) return "different part counts";
-            if (c->remote && c->remote != n->w[1 - k]->net.player) return "wrong owner";
+            for (m = 0; m < n->nk; m++) {
+                if (m == k || n->frozen[m]) continue;
+                j = world_find_uid(n->w[m], c->uid);
+                if (j < 0) return "a craft only one console has";
+                o = &n->w[m]->crafts[j];
+                owners += !o->remote;
+                if (c->nparts != o->nparts) return "different part counts";
+                if (!o->remote && c->remote != n->w[m]->net.player && c->remote) return "wrong owner";
+            }
+            if (owners > 1) return "a craft both own";
+            if (!owners) return "a craft nobody owns";
         }
-    if (relay_crafts(n->relay) != nt_count(n->w[0], 2)) return "the relay has another number of crafts";
+    }
+    if (!live) return "nobody is left";
+    if (relay_crafts(n->relay) != nt_count(n->w[first], 2)) return "the relay has another number of crafts";
     return NULL;
 }
 

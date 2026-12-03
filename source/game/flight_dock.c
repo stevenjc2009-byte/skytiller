@@ -6,6 +6,8 @@
 #include "netplay.h"
 #include "../platform/log.h"
 #include "../sim/dock.h"
+#include "../sim/dock_fuel.h"
+#include "../sim/dock_ships.h"
 #include "../sim/simint.h"
 #include "../ui/ui.h"
 
@@ -40,6 +42,35 @@ void flight_act_undock(void) {
     }
     flight_msg("UNDOCKED", UI_GOOD);
     log_printf("flight: undocked, active %d other %d", w->active, other);
+}
+
+// Off -> into this ship -> out of it -> off. A way with nothing to give or no room is left out.
+void flight_act_fuel(void) {
+    World *w = &g_game.world;
+    Craft *c;
+    double fuel[3], room[3];
+    char buf[40];
+    const char *why = "NO FUEL TO MOVE";
+    int dir, k, side[CRAFT_MAX_PARTS];
+    if (!flight_active_ok()) return;
+    if (netplay_locked()) { netplay_set_warp(w, 0); return; }
+    c = &w->crafts[w->active];
+    if (!dock_fuel_sides(c, side)) { flight_msg("NOT DOCKED", UI_DIM); return; }
+    for (k = 1; k <= 2; k++) dock_fuel_side(c, k, &fuel[k], &room[k]);
+    for (dir = c->fuelMove == FMOVE_OFF ? FMOVE_IN : c->fuelMove == FMOVE_IN ? FMOVE_OUT : FMOVE_OFF;
+         dir != FMOVE_OFF; dir = dir == FMOVE_IN ? FMOVE_OUT : FMOVE_OFF) {
+        int from = dir == FMOVE_IN ? 2 : 1;
+        if (fuel[from] < 0.5) continue;
+        if (room[3 - from] < 0.5) { why = "TANKS FULL"; continue; }
+        if (dock_fuel_blocked(c, dir, w->net.player)) { why = "NOT YOUR FUEL"; continue; }
+        break;
+    }
+    if (dir == FMOVE_OFF) flight_msg(c->fuelMove ? "FUEL STOPPED" : why, c->fuelMove ? UI_TEXT : UI_DIM);
+    c->fuelMove = dir;
+    if (dir == FMOVE_IN) snprintf(buf, sizeof buf, "FUEL IN FROM %s", dock_ships_far_name(c, side));
+    if (dir == FMOVE_OUT) snprintf(buf, sizeof buf, "FUEL OUT TO %s", dock_ships_far_name(c, side));
+    if (dir != FMOVE_OFF) flight_msg(buf, UI_GOOD);
+    log_printf("flight: fuel move %d", dir);
 }
 
 void flight_act_transfer(void) {

@@ -59,9 +59,14 @@ TEST(ngwords_refusals) {
     f.refuse = NET_REFUSE_FULL;
     CHECK(strcmp(ng_problem_words(&f), "THE GAME IS FULL") == 0);
     f.refuse = NET_REFUSE_VERSION;
-    CHECK(strstr(ng_problem_words(&f), "VERSION") != NULL);
+    f.refuseVer = NET_PROTO_VER + 1;             // the other side is newer: it is this game that needs the update
+    CHECK(strcmp(ng_problem_words(&f), "YOUR GAME IS OLD - UPDATE IT") == 0);
+    f.refuseVer = 1;
+    CHECK(strcmp(ng_problem_words(&f), "THE SERVER IS OLD - IT NEEDS AN UPDATE") == 0);
     f.mode = NGW_GUEST;
-    CHECK(strstr(ng_problem_words(&f), "VERSION") != NULL);
+    CHECK(strcmp(ng_problem_words(&f), "THE OTHER GAME IS OLD - UPDATE IT") == 0);
+    f.refuseVer = NET_PROTO_VER + 1;
+    CHECK(strcmp(ng_problem_words(&f), "YOUR GAME IS OLD - UPDATE IT") == 0);
 }
 
 TEST(ngwords_local_cases) {
@@ -95,6 +100,7 @@ TEST(ngwords_every_line_fits_the_screen) {
                 f.sockErr = k & 1 ? "NAME LOOKUP FAILED" : "WI-FI IS OFF";
                 f.uds = k;
                 f.waitMs = k & 2 ? 20000 : 0;
+                f.refuseVer = k / 2;
                 w = ng_problem_words(&f);
                 CHECK_MSG(strlen(w) * 6 <= 300, "too wide: %s", w);
             }

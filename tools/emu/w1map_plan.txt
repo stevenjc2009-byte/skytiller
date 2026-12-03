@@ -1,0 +1,114 @@
+# MAP-2: several planned burns: chips, pop-up on a planned path, picking, deleting.
+cmd mapdemo
+wait 30
+cmd node new
+cmd node pro 300
+wait 14
+cmd node add 1 9000
+cmd node pro 250
+wait 14
+cmd node add 2 24000
+cmd node rad 120
+wait 14
+cmd mapscale -4.9
+wait 14
+shot pl_three
+cmd planstate
+cmd mapstats
+cmd mapscale -5.6
+wait 8
+cmd tapseg 0 0 0.3
+wait 8
+shot pl_popup
+press B
+wait 6
+cmd mapscale -4.9
+wait 8
+touch 147 13 3
+wait 10
+shot pl_sel1
+cmd planstate
+touch 195 13 3
+wait 10
+shot pl_sel2
+cmd node del
+wait 20
+shot pl_del2
+cmd planstate
+cmd taporbit 0.5
+wait 8
+shot pl_popup_move
+press B
+wait 4
+cmd mapscale -5.6
+wait 8
+cmd tapseg 1 0 0.2
+wait 8
+shot pl_popup_add
+press B
+wait 4
+cmd node add 2 40000
+wait 14
+cmd node add 3 60000
+wait 14
+cmd node pro 30
+wait 14
+shot pl_four
+cmd tapseg 3 0 0.2
+wait 8
+shot pl_popup_full
+cmd planstate
+press B
+wait 4
+cmd mapscale -4.9
+wait 6
+# the first burn now hits the ground: those behind are lost
+cmd node sel 0
+cmd node pro -400
+wait 30
+shot pl_lost
+cmd node sel 2
+wait 10
+shot pl_lost_sel
+cmd planstate
+touch 50 204 3
+wait 14
+shot pl_lost_del
+cmd planstate
+# Moon: a burn at the pass, then one after it
+cmd node clear
+cmd mapact 1
+wait 10
+cmd node new
+wait 20
+cmd mapfocus Moon
+cmd mapscale -5.2
+wait 10
+shot pl_moon_enc
+cmd node add 1 80000 moon
+wait 14
+cmd node pro -60
+wait 20
+cmd planstate
+shot pl_moon_via
+cmd mapscale -5.9
+wait 8
+shot pl_moon_far
+cmd node add 2 130000
+wait 20
+cmd planstate
+shot pl_moon_two
+# the first burn now misses the Moon: the one round it has no place any more
+cmd node sel 0
+cmd node pro -150
+wait 20
+cmd planstate
+shot pl_bad
+cmd node sel 1
+wait 10
+shot pl_bad_sel
+touch 56 204 3
+wait 14
+shot pl_bad_del
+cmd planstate
+quit

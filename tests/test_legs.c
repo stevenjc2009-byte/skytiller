@@ -99,7 +99,7 @@ TEST(legs_feet_meet_the_ground) {
             double a = find_slope(body, slopes[s] - 1.0, slopes[s] + 1.0);
             if (a < 0.0) continue;
             for (l = 0; l < 6; l++)
-                for (sas = tiny; sas < 2; sas++) {   // SAS off on a tiny moon: a 1 m/s touchdown tips it over
+                for (sas = 0; sas < 2; sas++) {
                     int ci = lander(legs[l]);
                     Craft *c = &s_w.crafts[ci];
                     double hi, lo;
@@ -177,4 +177,70 @@ TEST(legs_one_foot_is_not_rest) {
            up_tilt(ci) * 180.0 / SKY_PI, lo, hi);
     CHECK(hi < 0.05);
     CHECK(fabs(up_tilt(ci)) < 0.1);   // the legs take up the rest
+}
+
+// Gentle landings on Phobos and Deimos (g under 0.02 m/s2) with SAS off: no leg type tips over, on any
+// slope up to 15 degrees, with sideways drift either way. Before the feet held on 689 of 1050 tipped over.
+TEST(legs_hold_on_tiny_moons) {
+    static const int legs[] = {P_LEGS_S, P_LEGS, P_LEGS_TRUSS, P_LEGS_SHELL, P_LEGS_L, P_LEGS_XL};
+    static const int bodies[] = {BODY_PHOBOS, BODY_DEIMOS};
+    static const double slopes[] = {0.0, 6.0, 12.0, 15.0}, vn[] = {0.3, 1.0, 2.0}, vt[] = {-0.4, 0.0, 0.4};
+    int b, s, l, i, k, n = 0, tipped = 0, up = 0, broke = 0;
+    for (b = 0; b < 2; b++)
+        for (s = 0; s < 4; s++) {
+            double a = find_slope(bodies[b], slopes[s] - 1.0, slopes[s] + 1.0);
+            if (a < 0.0) continue;
+            for (l = 0; l < 6; l++)
+                for (i = 0; i < 3; i++)
+                    for (k = 0; k < 3; k++) {
+                        int ci = lander(legs[l]), parts = s_w.crafts[ci].nparts;
+                        double hi, lo;
+                        tf_place(&s_w, ci, bodies[b], a, 1.8 - feet_low(ci), 1, -vn[i], vt[k]);
+                        s_w.crafts[ci].sas = 0;
+                        tf_run(&s_w, 120.0);
+                        feet(ci, &hi, &lo);
+                        n++;
+                        if (fabs(up_tilt(ci)) > 0.6) tipped++;
+                        if (hi > 0.1) up++;
+                        if (s_w.crafts[ci].nparts != parts) broke++;
+                    }
+        }
+    printf("  %d landings: %d tipped, %d with a foot off the ground, %d broke\n", n, tipped, up, broke);
+    CHECK(n >= 270 && tipped == 0 && up == 0 && broke == 0);
+}
+
+// ... and they let go at once when the pilot leaves: engine or RCS.
+TEST(legs_do_not_hold_a_take_off) {
+    int k;
+    for (k = 0; k < 2; k++) {
+        double a = find_slope(BODY_PHOBOS, 0.0, 3.0), h0;
+        Craft bp, *c;
+        int p, t, ci, j;
+        blueprint_clear(&bp);
+        p = blueprint_place_root(&bp, P_POD3);
+        p = blueprint_attach(&bp, P_MONO_2, p, ATT_BOTTOM, 0.0f, 0);
+        t = blueprint_attach(&bp, P_TANK_2x4, p, ATT_BOTTOM, 0.0f, 0);
+        blueprint_attach(&bp, P_LEGS_TRUSS, t, ATT_SIDE_R, blueprint_leg_off(P_LEGS_TRUSS, &bp.parts[t], -9.0f), 1);
+        blueprint_attach(&bp, P_RCS_QUAD, p, ATT_SIDE_R, 0.0f, 1);
+        blueprint_attach(&bp, P_ENG_KESTREL, t, ATT_BOTTOM, 0.0f, 0);
+        blueprint_autostage(&bp);
+        ci = tf_spawn(&s_w, &bp);
+        c = &s_w.crafts[ci];
+        for (j = 0; j < c->nparts; j++) {
+            c->parts[j].state |= PS_ACTIVE;
+            c->parts[j].anim = 1.0f;
+        }
+        craft_recompute(c);
+        tf_place(&s_w, ci, BODY_PHOBOS, a, 1.8 - feet_low(ci), 1, -0.5, 0.0);
+        c->sas = 0;
+        c->rcsOn = k;
+        tf_run(&s_w, 20.0);
+        h0 = v2d_len(tf_rel_pos(&s_w, ci));
+        CHECK(fabs(up_tilt(ci)) < 0.35);
+        if (k == 0) c->throttle = 0.02f;
+        else c->rcsY = 0.1f;
+        tf_run(&s_w, k ? 10.0 : 3.0);
+        printf("  %s: up %.2f m\n", k ? "RCS" : "engine", v2d_len(tf_rel_pos(&s_w, ci)) - h0);
+        CHECK(v2d_len(tf_rel_pos(&s_w, ci)) - h0 > 0.3);
+    }
 }

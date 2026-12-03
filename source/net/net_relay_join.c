@@ -17,11 +17,14 @@ static void out_send(void *user, const void *d, size_t n) {
 }
 
 void rl_refuse(NetRelay *r, uint64_t addr, uint8_t why, uint32_t now) {
+    uint8_t b[2];
     Out o;
     o.r = r;
     o.addr = addr;
     netlink_reset(r->scratch, 0, now);
-    netlink_put(r->scratch, NM_REFUSE, &why, 1, 0);
+    b[0] = why;
+    b[1] = NET_PROTO_VER;
+    netlink_put(r->scratch, NM_REFUSE, b, 2, 0);
     netlink_flush(r->scratch, now, 1, out_send, &o);
     if (now - r->refuseLogAt >= 1000 || r->refuseLogAt == 0) {
         r->refuseLogAt = now ? now : 1;
@@ -42,12 +45,13 @@ int rl_players_bytes(const NetRelay *r, uint8_t *buf, size_t cap) {
         nw_str(&w, s->name, NET_NAME_LEN - 1);
         nw_u8(&w, s->connected);
         nw_u8(&w, s->scene);
+        nw_u8(&w, s->pad);
     }
     return w.err ? 0 : (int)w.n;
 }
 
 void rl_players_msg(NetRelay *r) {
-    uint8_t b[64];
+    uint8_t b[RL_PLAYERS_BYTES];
     int i, n = rl_players_bytes(r, b, sizeof b);
     for (i = 1; i <= NET_PLAYERS && n; i++)
         if (r->slot[i].connected && r->slot[i].established && rl_put(r, i, NM_PLAYERS, b, (size_t)n, 1)) r->slot[i].latePlayers = 1;   // full: again later
@@ -79,6 +83,8 @@ void rl_pump_burst(NetRelay *r, RlSlot *s) {
             if (f->used) {
                 rc = netlink_put(s->link, NM_FLAG, b, (size_t)rl_flag_bytes(f, b, sizeof b), 1);
             }
+        } else if (pos == 1 + 2 * RL_CRAFTS + RL_FLAGS) {
+            rc = r->race.state ? rl_put_race(r, (int)(s - r->slot)) : 0;
         } else {
             if (netlink_put(s->link, NM_SYNCED, b, 0, 1)) return;
             s->burstOn = 0;
@@ -194,10 +200,11 @@ void rl_hello(NetRelay *r, uint64_t addr, const uint8_t *d, size_t n, uint32_t n
     for (i = 1; i <= NET_PLAYERS; i++)                               // nobody else may keep this address
         if (i != id && r->slot[i].connected && r->slot[i].addr == addr) rl_disconnect(r, i, "address taken", now);
     if (!s->used || s->clientId != cid || strcmp(s->name, name) != 0) {      // a new person in this seat
-        int other = 0;
-        for (i = 1; i <= NET_PLAYERS; i++) if (i != id && r->slot[i].used) other = r->slot[i].pad + 1;
-        s->pad = (uint8_t)(wantPad & 1);
-        if (other && s->pad == other - 1) s->pad ^= 1;
+        unsigned taken = 0;                          // four seats, four pads: there is always a free one
+        for (i = 1; i <= NET_PLAYERS; i++) if (i != id && r->slot[i].used) taken |= 1u << r->slot[i].pad;
+        s->pad = (uint8_t)(wantPad % NET_PLAYERS);
+        while (taken >> s->pad & 1u) s->pad = (uint8_t)((s->pad + 1) % NET_PLAYERS);
+        if (s->used) rl_race_gone(r, id, 1, now);    // the race was the one's who sat here before
         strcpy(s->name, name);
         s->clientId = cid;
         s->flags = 0;
@@ -219,7 +226,6 @@ void rl_hello(NetRelay *r, uint64_t addr, const uint8_t *d, size_t n, uint32_t n
 void rl_disconnect(NetRelay *r, int id, const char *why, uint32_t now) {
     RlSlot *s = &r->slot[id];
     int i, other = 0;
-    (void)now;
     if (!s->connected) return;
     s->connected = 0;
     s->established = 0;
@@ -229,7 +235,8 @@ void rl_disconnect(NetRelay *r, int id, const char *why, uint32_t now) {
     s->want = 0;
     s->can = 255;
     s->stopAt = 1e300;
-    for (i = 1; i <= NET_PLAYERS; i++) if (r->slot[i].connected) other = i;
+    for (i = 1; i <= NET_PLAYERS; i++)               // the one who has the most room
+        if (r->slot[i].connected && (!other || rl_owned(r, i) < rl_owned(r, other))) other = i;
     rl_log(r, "leave: %s player=%d (%s) players=%d", s->name, id, why, relay_players(r));
     if (other) {
         for (i = 0; i < RL_CRAFTS; i++) {
@@ -240,6 +247,7 @@ void rl_disconnect(NetRelay *r, int id, const char *why, uint32_t now) {
             }
         }
     }
+    rl_race_gone(r, id, strcmp(why, "bye") == 0, now);
     rl_players_msg(r);
     r->dirty = 1;
 }

@@ -3,7 +3,7 @@
 //
 // Layout (one table of rectangles shared by update() and draw()):
 //   left edge  throttle slider, full height (JET button while on EVA)
-//   row A      STAGE (with the next stage's part icons) | SAS on/off | RCS on/off
+//   row A      STAGE (with the next stage's part icons) | SAS on/off | ABORT | RCS on/off
 //   row B      six SAS hold modes: HOLD PRO RETRO R-IN R-OUT UP (the selected one is lit)
 //   gauges     STAGE fuel (JET fuel on EVA) | FUEL | MONO, then POWER (+/- flow) | ORE
 //              (ORE only when the craft has ore bins)
@@ -24,6 +24,7 @@
 #include "hud_bottom_int.h"
 #include "flight_fmt.h"
 #include "netplay.h"
+#include "netteam.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
@@ -36,8 +37,9 @@ typedef struct { float x, y, w, h; } Rect;
 static const Rect R_SLIDER = { 4.0f, 4.0f, 36.0f, 232.0f };
 // row A
 static const Rect R_STAGE = { 44.0f, 4.0f, 152.0f, 40.0f };
-static const Rect R_SAS = { 200.0f, 4.0f, 56.0f, 40.0f };
-static const Rect R_RCS = { 260.0f, 4.0f, 56.0f, 40.0f };
+static const Rect R_SAS = { 200.0f, 4.0f, 37.0f, 40.0f };
+static const Rect R_ABORT = { 239.5f, 4.0f, 37.0f, 40.0f };
+static const Rect R_RCS = { 279.0f, 4.0f, 37.0f, 40.0f };
 // row B: SAS modes, x = MODE_X0 + i * MODE_STEP
 #define MODE_X0 44.0f
 #define MODE_STEP 45.8f
@@ -47,6 +49,8 @@ static const Rect R_RCS = { 260.0f, 4.0f, 56.0f, 40.0f };
 static const Rect R_GAUGES = { 44.0f, 90.0f, 272.0f, 42.0f };
 // tabs
 static const Rect R_TAB[2] = { { 44.0f, 136.0f, 46.0f, 48.0f }, { 44.0f, 188.0f, 46.0f, 48.0f } };
+static const Rect R_TAB3[3] = { { 44.0f, 136.0f, 46.0f, 32.0f }, { 44.0f, 170.0f, 46.0f, 32.0f },
+                                { 44.0f, 204.0f, 46.0f, 32.0f } };   // multiplayer: CONTROL, SYSTEMS, TEAM
 // CONTROL tab
 static const Rect R_WARPDN = { 94.0f, 136.0f, 36.0f, 48.0f };
 #define WARP_TEXT_X 153.0f   // readout between the warp buttons (x 132..174)
@@ -88,6 +92,16 @@ static Rect sys_rect(int i) {
     return r;
 }
 
+void hud_bottom_rect(int which, float out[4]) {
+    Rect r = which == HR_SLIDER ? R_SLIDER : which == HR_STAGE ? R_STAGE :
+             which == HR_PROGRADE ? mode_rect(SAS_PROGRADE) : which == HR_RETRO ? mode_rect(SAS_RETROGRADE) :
+             which == HR_WARP_UP ? R_WARPUP : which == HR_WARP_DOWN ? R_WARPDN : R_TAB[0];
+    out[0] = r.x;
+    out[1] = r.y;
+    out[2] = r.w;
+    out[3] = r.h;
+}
+
 static Craft *active(void) {
     return flight_active_ok() ? &g_game.world.crafts[g_game.world.active] : NULL;
 }
@@ -95,9 +109,13 @@ static Craft *active(void) {
 void hud_bottom_update(void) {
     Craft *c = active();
     int i;
+    const Rect *tab = g_game.online ? R_TAB3 : R_TAB;
+    if (netteam_page()) { netteam_update(); return; }
     if (netplay_riding() >= 0) { netplay_ride_update(); return; }
-    if (tap(&R_TAB[0])) g_fl.bottomTab = 0;
-    if (tap(&R_TAB[1])) g_fl.bottomTab = 1;
+    if (tap(&tab[0])) g_fl.bottomTab = 0;
+    if (tap(&tab[1])) g_fl.bottomTab = 1;
+    if (g_game.online && tap(&R_TAB3[2])) { netteam_show(NTM_MAIN); return; }
+    netteam_ask_update(R_GAUGES.x, R_GAUGES.y, R_GAUGES.w, R_GAUGES.h);
     if (c) {
         if (tap(&R_SAS)) flight_act_sas();
         for (i = 0; i < SAS_MODE_COUNT; i++) {
@@ -135,6 +153,7 @@ void hud_bottom_update(void) {
         c->throttle = clampf(t, 0.0f, 1.0f);
     }
     if (tap(&R_STAGE)) flight_act_stage();
+    if (tap(&R_ABORT)) flight_act_abort();
     if (g_fl.bottomTab == 0) {
         if (world_pod_count(c) > 1) {
             if (tap(&R_POD)) flight_act_eva_pod();
@@ -211,16 +230,16 @@ static void draw_stage(const Craft *c) {
         craftdraw_part_icon(defs[i], nx + (float)i * 22.0f, r->y + 14.0f, 20.0f, 23.0f);
 }
 
-// Icon (scaled sprite or picture fn) left, short label right: SAS and RCS in row A.
+// Icon (scaled sprite or picture fn) above a short label: SAS and RCS in row A.
 static void draw_toggle_ab(const Rect *r, int sprite, const char *label, int flags) {
     uint32_t col = btn_col(flags);
     button(r, -1, NULL, flags);
     if (sprite >= 0)
-        draw_sprite(SHEET_UI, sprite, r->x + 16.0f, r->y + r->h * 0.5f, 0.5f, 0.5f, 0.0f,
+        draw_sprite(SHEET_UI, sprite, r->x + r->w * 0.5f, r->y + 15.0f, 0.5f, 0.5f, 0.0f,
                     0.75f, 0.75f, col, false);
     else
-        hud_rcs_icon(r->x + 16.0f, r->y + r->h * 0.5f, col);
-    font_draw(r->x + 31.0f, r->y + r->h * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, label);
+        hud_rcs_icon(r->x + r->w * 0.5f, r->y + 15.0f, col);
+    font_draw(r->x + r->w * 0.5f, r->y + 28.0f, 1.0f, col, FONT_CENTER, label);
 }
 
 static void draw_modes(const Craft *c) {
@@ -279,8 +298,10 @@ static void draw_systems_tab(const Craft *c) {
         Rect r = sys_rect(i);
         int st = hud_sys_state(c, it[i].d->kind), flags = st ? UI_ON : 0;
         const char *label = it[i].d->name, *why;
+        char fuel[16];
         if (st == 2) label = "ARMED";
         if (st == 3) label = "CUT";   // chute open: tapping it cuts it loose
+        if (it[i].d->kind == PK_TANK) { hud_sys_fuel_label(c, fuel, (int)sizeof fuel); label = fuel; }
         why = st ? res_why(c, it[i].d->kind) : NULL;   // on but idle: say why, in red
         if (why) label = strlen(why) <= 9 ? why : "IDLE";
         if (it[i].d->icon >= 0) {
@@ -296,15 +317,24 @@ static void draw_systems_tab(const Craft *c) {
 void hud_bottom_draw(void) {
     const Craft *c = active();
     int rocket = c && c->kind == CRAFT_ROCKET;
+    if (netteam_page()) { netteam_draw(); return; }
     if (netplay_riding() >= 0) { netplay_ride_draw(); return; }
     draw_slider(c);
     draw_stage(c);
     draw_toggle_ab(&R_SAS, SPR_UI_SAS, "SAS", (c && c->sas) ? UI_ON : (c ? 0 : UI_DISABLED));
     draw_toggle_ab(&R_RCS, -1, "RCS", (rocket && c->rcsOn) ? UI_ON : (rocket ? 0 : UI_DISABLED));
+    flight_abort_draw(R_ABORT.x, R_ABORT.y, R_ABORT.w, R_ABORT.h);
     draw_modes(c);
-    hud_draw_gauges(c, R_GAUGES.x, R_GAUGES.y, R_GAUGES.w, R_GAUGES.h);
-    button(&R_TAB[0], SPR_UI_PLAY, "CONTROL", g_fl.bottomTab == 0 ? UI_ON : 0);
-    button(&R_TAB[1], SPR_UI_SETTINGS, "SYSTEMS", g_fl.bottomTab == 1 ? UI_ON : 0);
+    if (!netteam_ask_draw(R_GAUGES.x, R_GAUGES.y, R_GAUGES.w, R_GAUGES.h))
+        hud_draw_gauges(c, R_GAUGES.x, R_GAUGES.y, R_GAUGES.w, R_GAUGES.h);
+    if (g_game.online) {
+        button(&R_TAB3[0], -1, "CONTROL", g_fl.bottomTab == 0 ? UI_ON : 0);
+        button(&R_TAB3[1], -1, "SYSTEMS", g_fl.bottomTab == 1 ? UI_ON : 0);
+        button(&R_TAB3[2], -1, "TEAM", 0);
+    } else {
+        button(&R_TAB[0], SPR_UI_PLAY, "CONTROL", g_fl.bottomTab == 0 ? UI_ON : 0);
+        button(&R_TAB[1], SPR_UI_SETTINGS, "SYSTEMS", g_fl.bottomTab == 1 ? UI_ON : 0);
+    }
     if (g_fl.bottomTab == 0) draw_control_tab(c);
     else draw_systems_tab(c);
 }

@@ -11,6 +11,7 @@
 #include "net/net_proto.h"
 #include "sim/bodies.h"
 #include "sim/dock.h"
+#include "sim/dock_ships.h"
 #include "sim/resources.h"
 #include "../source/game/demo.h"
 
@@ -27,6 +28,7 @@ static int diff_craft(const Craft *a, const Craft *b, double t) {
         D(p->x == q->x && p->y == q->y && p->stage == q->stage, "part pos/stage");
         D((p->state & ~PS_SHIELDED) == (q->state & ~PS_SHIELDED), "part state");
         D(p->inv == q->inv && p->dockWith == q->dockWith && p->seated == q->seated, "part dock");
+        D(p->owner == q->owner && p->ship == q->ship, "part owner/ship");
         D(p->fuel == q->fuel && p->temp == q->temp && p->anim == q->anim && p->aux == q->aux, "part values");
         D(p->heatFlux == q->heatFlux && p->attOff == q->attOff, "part flux/off");
         D(p->sizeW == q->sizeW && p->sizeH == q->sizeH && p->emptyFrac == q->emptyFrac, "part size");
@@ -39,7 +41,10 @@ static int diff_craft(const Craft *a, const Craft *b, double t) {
     D(a->nextStage == b->nextStage && a->crew == b->crew && a->destroyedFlag == b->destroyedFlag, "stage/crew");
     D(a->restFrames == b->restFrames && a->resWhy == b->resWhy && a->maxG == b->maxG, "rest/why/g");
     D(a->evaFuel == b->evaFuel && a->ecIn == b->ecIn && a->ecOut == b->ecOut, "eva/ec");
-    D(a->thrustNow == b->thrustNow && a->altitude == b->altitude && !strcmp(a->dockName, b->dockName), "thrust/alt/dock");
+    D(a->thrustNow == b->thrustNow && a->altitude == b->altitude, "thrust/alt");
+    D(a->been == b->been && same_rec(&a->rec, &b->rec), "been/records");
+    for (int i = 0; i < CRAFT_SHIPS; i++)
+        D(!strcmp(a->ships[i].name, b->ships[i].name) && a->ships[i].been == b->ships[i].been && same_rec(&a->ships[i].rec, &b->ships[i].rec), "docked ships");
     D(fabsf(a->mass - b->mass) <= 1e-3f * a->mass && fabsf(a->inertia - b->inertia) <= 1e-3f * a->inertia, "mass");
     D(fabsf(a->com.x - b->com.x) < 1e-3f && fabsf(a->com.y - b->com.y) < 1e-3f, "com");
     D(fabsf(a->halfExtent - b->halfExtent) < 1e-3f, "halfExtent");
@@ -144,7 +149,13 @@ TEST(net_craft_docked_with_crew_roundtrips) {
     CHECK(dock_merge(&w, ia, pa, ib, pb));
     CHECK(world_crew_transfer(&w, ia, -1) >= 0);
     strcpy(w.crafts[ia].name, "AB");
-    strcpy(w.crafts[ia].dockName, "FERRY");
+    w.crafts[ia].been = 1u << BODY_MARS | 1u << (BODY_COUNT - 1);
+    w.crafts[ia].rec = rec_like(1, -1);
+    w.crafts[ia].ships[0].rec = rec_like(4, BODY_COUNT - 1);
+    w.crafts[ia].ships[0].been = 5;
+    strcpy(w.crafts[ia].ships[0].name, "FIFTEEN LETTERS");
+    for (int i = 0; i < w.crafts[ia].nparts; i++) w.crafts[ia].parts[i].owner = (uint8_t)(1 + i % 4);   // all the players
+    CHECK(dock_ships_used(&w.crafts[ia]) == 1);
     CHECK(dock_pairs(&w.crafts[ia]) == 1);
     roundtrip_one("docked pair with crew", &w.crafts[ia], 0.0);
     CHECK(bytes_of(&w.crafts[ia], 0.0, buf, &n) == 0 && read_back(buf, n, &got, NULL) == 0);

@@ -11,12 +11,15 @@
 //   bp_clear         clear the design
 //   bp_stats         log mass, parts, height, stages, dv/twr, view camera
 //   bp_autosave 0|1  restore crafts/autosave.txt on entering the builder (off in autotest)
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "builder.h"
 #include "game.h"
 #include "../sim/blueprint.h"
+#include "../sim/blueprint_join.h"
+#include "../sim/starters.h"
 #include "../platform/autotest.h"
 #include "../platform/log.h"
 #include "../platform/save.h"
@@ -67,6 +70,7 @@ void bld_scan_slots(void) {
 // Hash of what makes up the design (not the derived positions), to tell unsaved edits.
 static unsigned design_hash(const Craft *bp) {
     unsigned h = 2166136261u;
+    int loose = bpj_pieces(bp, NULL) > 1;
     for (int i = 0; i < bp->nparts; i++) {
         const Part *p = &bp->parts[i];
         unsigned v[9] = { p->def, (unsigned)(p->parent + 1), p->attach, p->flip,
@@ -74,6 +78,10 @@ static unsigned design_hash(const Craft *bp) {
                           (unsigned)(int)(p->sizeW * 1000.0f), (unsigned)(int)(p->sizeH * 1000.0f),
                           (unsigned)(int)(p->emptyFrac * 1000.0f) };
         for (int k = 0; k < 9; k++) h = (h ^ v[k]) * 16777619u;
+        if (p->parent < 0 && loose) {   // where a piece that is not joined on stands
+            h = (h ^ (unsigned)(int)lroundf(p->x * 100.0f)) * 16777619u;
+            h = (h ^ (unsigned)(int)lroundf(p->y * 100.0f)) * 16777619u;
+        }
     }
     return h;
 }
@@ -95,14 +103,11 @@ static char *encode_design(const Craft *bp, const char *name, size_t *len) {
     size_t cap = 96 + sizeof nm + (size_t)bp->nparts * 128, n;
     char *buf = (char *)malloc(cap);
     if (!buf) return NULL;
-    n = (size_t)snprintf(buf, cap, "SKYTILLER_CRAFT 2\nname %s\nparts %d\n", nm[0] ? nm : "ROCKET",
-                         bp->nparts);
-    for (int i = 0; i < bp->nparts && n < cap; i++) {
-        const Part *p = &bp->parts[i];
-        n += (size_t)snprintf(buf + n, cap - n, "%s %d %d %d %.4f %d %.3f %.3f %.3f\n",
-                              g_parts[p->def].sprite, p->parent, p->attach, p->flip, (double)p->attOff,
-                              p->stage, (double)p->sizeW, (double)p->sizeH, (double)p->emptyFrac);
-    }
+    int ver = blueprint_text_ver(bp);
+    n = (size_t)snprintf(buf, cap, "SKYTILLER_CRAFT %d\nname %s\nparts %d\n", ver,
+                         nm[0] ? nm : "ROCKET", bp->nparts);
+    for (int i = 0; i < bp->nparts && n < cap; i++)
+        n += (size_t)blueprint_part_line(buf + n, cap - n, &bp->parts[i], ver);
     if (n >= cap) { free(buf); return NULL; }
     *len = n;
     return buf;
@@ -206,19 +211,10 @@ int bld_import_slot(int slot, const Craft *bp) {
     return rc;
 }
 
-int bld_load_slot(int slot) {
-    char path[64];
-    save_flush();   // never read a design file a queued save is still writing
-    bld_slot_path(slot, path, (int)sizeof path);
-    static Craft loaded;   // read aside: a bad file must not wipe the design on screen (big: off the stack)
-    int rc = blueprint_load(&loaded, path);
-    if (rc != 0) {
-        bld_toast("LOAD FAILED", 1);
-        log_printf("builder: load slot %d rc=%d, design kept", slot + 1, rc);
-        return rc;
-    }
+// bp becomes the working design, exactly as it stands (its own stages and name).
+void bld_load_craft(const Craft *bp) {
     bld_undo_clear();   // a different design: its history is gone
-    g_game.blueprint = loaded;
+    g_game.blueprint = *bp;
     space_name(g_game.bpName, sizeof g_game.bpName, g_game.blueprint.name);
     bld_toast("DESIGN LOADED", 0);
     g_bld.sel = -1;
@@ -230,6 +226,26 @@ int bld_load_slot(int slot) {
     bld_reset_view();
     bld_after_edit();
     g_bld.cleanHash = design_hash(&g_game.blueprint);
+}
+
+int bld_load_slot(int slot) {
+    char path[64];
+    save_flush();   // never read a design file a queued save is still writing
+    bld_slot_path(slot, path, (int)sizeof path);
+    static Craft loaded;   // read aside: a bad file must not wipe the design on screen (big: off the stack)
+    if (slot >= BLD_SLOTS) {   // a built-in design
+        if (!starter_build(slot - BLD_SLOTS, &loaded)) return -1;
+        bld_load_craft(&loaded);
+        log_printf("builder: built-in %s loaded, %d parts", loaded.name, loaded.nparts);
+        return 0;
+    }
+    int rc = blueprint_load(&loaded, path);
+    if (rc != 0) {
+        bld_toast("LOAD FAILED", 1);
+        log_printf("builder: load slot %d rc=%d, design kept", slot + 1, rc);
+        return rc;
+    }
+    bld_load_craft(&loaded);
     log_printf("builder: load slot %d rc=%d parts=%d", slot + 1, rc, g_game.blueprint.nparts);
     return rc;
 }
@@ -286,6 +302,9 @@ static bool bld_cmd(const char *text) {
     if (strncmp(text, "bp_carry ", 9) == 0) {
         int px, py;
         if (sscanf(text + 9, "%f %f %d %d", &x, &y, &px, &py) != 4) return false;
+        Vec2f at = camera_to_screen(&g_bld.botCam, v2d((double)x, (double)y));
+        g_bld.downX = (int)at.x;
+        g_bld.downY = (int)at.y;
         bld_carry_start(bld_pick(x, y));
         if (g_bld.carrying) bld_carry_move(px, py);
         log_printf("bp_carry -> carrying %d over delete %d", g_bld.carrying, g_bld.overDel);

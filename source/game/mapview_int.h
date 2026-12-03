@@ -9,6 +9,7 @@
 #include "../gfx/font.h"
 #include "../render/camera.h"
 #include "../sim/maneuver.h"
+#include "../sim/mnvplan.h"
 #include "../sim/orbit.h"
 
 #define MV_W 320.0f       // the map picture: the bottom screen
@@ -47,7 +48,7 @@ typedef struct {
     float sc;
 } MvFrame;
 
-// The player's maneuver node (one, on the active craft). Prediction and drawing samples
+// One maneuver node of the player's plan (for the active craft). Prediction and drawing samples
 // are cached: redone only when the node or the orbit under it changes (mapview_node.c).
 typedef struct {
     int serial;               // the world it belongs to (uids start at 1 again in each)
@@ -67,10 +68,24 @@ typedef struct {
     MvPath path, inner, outer;    // after the burn; inside the encounter SOI; after leaving
     Vec2d pathP[MV_NODE_N], innerP[MV_INNER_N], outerP[MV_NODE_OUT_N];
     int editing;              // handles shown
-    int execReq;              // AUTO BURN tapped (taken by flight.c)
+    int orphan;               // was behind another node: waits for its path to come true
+    int bad;                  // the path does not go there (drawn red in the list only)
+    int reseat;               // the node before changed: base to take from it again
+    int refit;                // became the first node: take the real orbit once before the burn window
+    MnvSeat seat;             // ... where it sits on that one's path (not the first node's)
 } MvNode;
 
-extern MvNode g_node;
+// The plan: up to four nodes in flying order, n[0] on the orbit the craft is on (or on its
+// path at the encounter ahead), each other one on the path after the one before.
+typedef struct {
+    MvNode n[MNV_PLAN_MAX];
+    int count, sel;           // sel: the one shown and edited
+    int done;                 // nodes already flown (the numbers stay)
+    int execReq;              // AUTO BURN tapped (taken by flight.c)
+} MvPlan;
+
+extern MvPlan g_plan;
+#define g_node (g_plan.n[g_plan.sel])
 
 // Predicted SOI change of a craft.
 typedef struct {
@@ -134,6 +149,8 @@ void mv_draw_flags(const MvFrame *f);
 // Map label: clamped on screen, skipped (returns 0) when it would overlap a label already
 // drawn this frame.
 int mv_label(float x, float y, uint32_t col, int flags, const char *s);
+// Name of a ship at p whose icon reaches up px: the first free place round it.
+int mv_label_ship(Vec2f p, float up, uint32_t col, const char *s);
 void mv_label_reset(void);
 void mv_label_block(float x0, float y0, float x1, float y1);   // keep labels out of a box
 const char *mv_upper(const char *name);   // name in capitals ('_' a space), static buffer
@@ -163,6 +180,14 @@ double mv_warp_time(void);        // when TIME WARP HERE ends, 1e300 = not on
 void mv_warp_stop(World *w, const char *msg);
 void mv_warp_step(World *w);
 
+// ---- mapview_ship.c: CONTROL SHIP (part of the pop-up: opened and closed by mv_popup_*)
+int mv_ship_open(void);
+void mv_ship_close(void);
+int mv_ship_hit(const World *w, int x, int y);
+int mv_ship_tap(const World *w, int x, int y);    // tap on the map: opens on a ship; 1 = did
+void mv_ship_update(World *w, int own);
+void mv_ship_draw(const MvFrame *f);
+
 // ---- mapview_nav.c: NAVIGATE TO (tap a body in the body list)
 int mv_nav_open(void);
 void mv_nav_set(int body);            // open (or switch) the panel for body
@@ -173,6 +198,8 @@ int mv_nav_fly_shown(void);           // FLY HERE is offered
 int mv_nav_fly_ok(void);              // ... and can be tapped
 int mv_nav_flying(void);              // the autopilot is flying to that body
 void mv_nav_fly_tap(void);
+int mv_nav_land_shown(const World *w);   // LAND HERE is offered: the panel's body is the one the craft flies at
+void mv_nav_land_tap(void);
 void mv_nav_draw_panel(const World *w, float x, float y);   // top screen: numbers, 194 x 132
 void mv_nav_draw_map(const MvFrame *f);                     // target ring, burn point, path
 
@@ -186,13 +213,35 @@ void mv_node_set_t(const World *w, double t);
 double mv_node_turn(const World *w, int dir); // node time one turn of the orbit later / sooner
 void mv_node_range(const World *w, double *lo, double *hi);   // times the node may sit at
 void mv_node_changed(void);                   // burn or time changed by the player
-void mv_node_clear(const char *why);
-Vec2d mv_node_centre(const World *w);         // world position the node's orbit is drawn round
+void mv_node_clear(const char *why);          // the whole plan
+void mv_node_predict(const World *w, MvNode *n);
+int mv_node_moved(const Orbit *a, const Orbit *b, double t);   // two orbits differ at t
+Vec2d mv_node_centre(const World *w, const MvNode *n);   // world position its orbit is drawn round
 Vec2d mv_node_pos(const World *w);            // ... and of the node itself
 int mv_node_auto_shown(void);                 // AUTO BURN is offered
 int mv_node_auto_ok(const World *w);
 void mv_node_auto_tap(const World *w);
-void mv_node_draw(const MvFrame *f);          // orbit after the burn, its markers
+void mv_node_draw(const MvFrame *f);          // orbits after the burns, their markers
+
+// ---- mapview_plan.c: the list of nodes
+int mv_plan_no(int k);                        // number of node k
+void mv_plan_name(char *b, int n, int k);     // "NODE 2", or "NODE" when the plan only had one
+uint32_t mv_plan_col(int k);
+void mv_plan_update(World *w);                // after the first node: the others
+void mv_plan_next(const char *why);           // the first node is done with
+void mv_plan_delete(const World *w);          // the selected one
+// The path after node k (part 0 the orbit, 1 inside the SOI it enters, 2 after leaving), as
+// drawn. 0 = none. t0: its start.
+typedef struct { const Orbit *o; const MvPath *p; Vec2d centre; double t0, tEnd; } MvSeg;
+int mv_plan_seg(const World *w, int k, int part, MvSeg *s);
+int mv_plan_add(const World *w, int at, int body, double t);   // new node `at` in the list (not the first)
+int mv_plan_open_front(void);                 // room for a new first node
+int mv_plan_hit(const World *w, int x, int y);   // a chip or another node: its index, -1 none
+void mv_plan_select(int k);
+int mv_plan_chips(void);                      // the chips along the top are shown
+void mv_plan_block(const MvFrame *f);
+void mv_plan_draw(const MvFrame *f);
+void mv_plan_draw_chips(const World *w);
 
 // ---- mapview_gizmo.c: the node's handles
 int mv_gizmo_over(const World *w, float x0, float y0, float x1, float y1);

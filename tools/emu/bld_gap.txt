@@ -1,0 +1,87 @@
+# bld_gap.txt - ASK-1: deleting a middle part leaves a gap; NOT JOINED tag; GO refuses; filling the gap.
+# Same design and view as builder_drag.txt (pod, tank 2x4, tank 2x8, Heron).
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -8.7
+cmd bp_pick heron
+cmd bp_drop 0 -13.4
+wait 6
+shot gap_before
+cmd bp_stats
+# drag the middle tank onto the picker: deleted, everything else stays
+drag 227 65 60 161 30
+wait 10
+shot gap_left
+cmd bp_stats
+# GO refuses
+touch 296 226
+wait 6
+shot gap_go
+wait 120
+# a tap on the tag says what it is for, a drag of it moves the piece
+touch 290 135
+wait 6
+shot gap_tag_tap
+drag 290 135 290 165 30
+wait 8
+shot gap_tag_drag
+cmd bp_stats
+cmd bp_undo
+wait 6
+cmd bp_stats
+# up to the pod: it joins there
+drag 290 135 290 100 30
+wait 8
+shot gap_tag_up
+cmd bp_stats
+cmd bp_undo
+wait 6
+# put the tank back: joined again
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+wait 8
+shot gap_filled
+cmd bp_stats
+cmd bp_undo
+wait 4
+cmd bp_stats
+cmd bp_redo
+wait 4
+cmd bp_stats
+# delete the pod: the rest stays
+cmd bp_select 0 0
+wait 4
+shot gap_selected
+drag 227 35 60 161 30
+wait 8
+shot gap_nopod
+cmd bp_stats
+# a loose piece of one part, held still on the stylus: yellow = it can be put down there
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick heron
+cmd bp_drop 0 -6
+wait 4
+cmd bp_carry 0 -2.7 60 161
+cmd bp_carry_end
+wait 4
+cmd bp_stats
+cmd bp_carry 0 -6 280 170
+wait 4
+shot gap_hold_free
+cmd bp_carry_end
+wait 8
+shot gap_put_down
+cmd bp_stats
+quit

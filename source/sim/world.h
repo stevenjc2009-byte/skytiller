@@ -41,12 +41,12 @@ typedef enum {
 } EventType;
 
 // EV_WARP_STOP reasons (WorldEvent.part). Encounters add the child body id to WARP_WHY_ENCOUNTER,
-// SOI exits add the body being left to WARP_WHY_SOI_EXIT (16 ids each; BODY_COUNT is 13).
+// SOI exits add the body being left to WARP_WHY_SOI_EXIT (128 ids each; world_stop.c checks BODY_COUNT fits).
 #define WARP_WHY_ATMOSPHERE 0   // rails craft reached the air / hills
-#define WARP_WHY_SOI_EXIT 32   // + body id: leaving that body's SOI (encounters stay below it)
+#define WARP_WHY_SOI_EXIT 256   // + body id: leaving that body's SOI (encounters stay below it)
 #define WARP_WHY_SUN 1          // flying into the Sun's heat
 #define WARP_WHY_ORBIT 2        // no valid orbit to put the craft on rails
-#define WARP_WHY_ENCOUNTER 16   // + body id: about to enter that body's SOI
+#define WARP_WHY_ENCOUNTER 128   // + body id: about to enter that body's SOI
 
 typedef struct {
     EventType type;

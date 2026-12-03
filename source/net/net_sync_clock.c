@@ -53,14 +53,22 @@ void ns_on_clock(NetSync *s, const uint8_t *d, size_t n) {
     NetR r;
     uint32_t ms;
     double t;
-    uint8_t lvl;
+    uint8_t lvl, held, want[NET_PLAYERS + 1];
+    int p;
     nr_init(&r, d, n);
     ms = nr_u32(&r);
     t = nr_f64(&r);
     lvl = nr_u8(&r);
-    if (r.err || lvl >= world_warp_count || t < 0.0 || t > 1e15) { s->bad++; return; }
+    held = nr_u8(&r);
+    for (p = 1; p <= NET_PLAYERS; p++) {
+        want[p] = nr_u8(&r);
+        if (want[p] >= world_warp_count && want[p] != 255) r.err = 1;
+    }
+    if (r.err || held > NET_PLAYERS || lvl >= world_warp_count || t < 0.0 || t > 1e15) { s->bad++; return; }
     if (s->haveClock && (int32_t)(ms - s->clkMs) < 0) return;
     s->warpNow = lvl;
+    s->heldBy = held;
+    for (p = 1; p <= NET_PLAYERS; p++) s->who[p].want = want[p];
     ns_clock_seen(s, ms, t, 0);
 }
 
@@ -131,6 +139,17 @@ void netsync_want_warp(NetSync *s, uint8_t level) {
     s->evStop = 1e300;
 }
 
+int netsync_warp_asked(const NetSync *s, int *player) {
+    int p, best = 0, who = 0;
+    for (p = 1; p <= NET_PLAYERS && s->state == NS_ON; p++)
+        if (p != s->player && s->who[p].connected && s->who[p].want != 255 && s->who[p].want > best) {
+            best = s->who[p].want;
+            who = p;
+        }
+    if (player) *player = who;
+    return best > s->want ? best : 0;
+}
+
 void netsync_stop_at(NetSync *s, double t) {
     if (t != s->gameStop) s->evStop = 1e300;
     s->gameStop = t;
@@ -168,7 +187,7 @@ void ns_warp_tx(NetSync *s) {
     NetW o;
     const Craft *a = w && w->active >= 0 && w->crafts[w->active].alive && !w->crafts[w->active].remote ? &w->crafts[w->active] : NULL;
     // Riding / nothing to fly counts as not flying: never holds the other back, never asks for warp.
-    uint8_t scene = s->scene == NET_SCENE_FLY && !a ? NET_SCENE_LOBBY : s->scene;
+    uint8_t scene = s->scene != NET_SCENE_FLY || a ? s->scene : netsync_riding(s) >= 0 ? NET_SCENE_RIDE : NET_SCENE_LOBBY;
     if (scene == NET_SCENE_FLY) {
         can = (uint8_t)world_clamp_warp(w, world_warp_count - 1);
         if (s->want > can && s->warpNow <= WORLD_PHYS_WARP_MAX) s->want = can;

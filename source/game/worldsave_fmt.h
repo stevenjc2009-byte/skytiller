@@ -11,9 +11,10 @@
 #include <stddef.h>
 #include "../sim/world.h"
 
-#define WSFMT_VERSION 6   // bump when a field is added (see worldsave_io.c); 4 = goals, 5 = part size / fill, 6 = docking
+#define WSFMT_VERSION 7   // bump when a field is added (see worldsave_io.c); 4 = goals, 5 = part size / fill, 6 = docking, 7 = goals 2 / records
 #define WSFMT_V_SIZES 5   // first version with Part.sizeW / sizeH / emptyFrac (fairing shells)
 #define WSFMT_V_DOCK 6    // first version with Part.inv / dockWith / seated (docking, GAME-3)
+#define WSFMT_V_GOALS2 7  // first version with Part.ship, Craft.been / rec / ships and the five newer goal kinds
 #define WSFMT_DESC_LEN 64
 #define WSFMT_NAME_LEN 24
 

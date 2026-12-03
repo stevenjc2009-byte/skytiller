@@ -1,6 +1,7 @@
 // autopilot.h - debug "FLY HERE AUTOMATICALLY": flies the active rocket into a low orbit
 // around a target body using only the player's controls (throttle, turn, SAS, stage, warp).
-// It never lands: it stops in a stable orbit above the air and the hills. Host-compilable.
+// A trip ends in a stable orbit above the air and the hills; ap_start_land takes it down from
+// there. Host-compilable.
 //
 // How the UI should call this (flight.c / the map tap; nothing here touches the UI):
 //   static Autopilot ap; ApControl k;
@@ -25,6 +26,8 @@
 #include "world.h"
 #include "transfer.h"
 #include "dockap.h"
+#include "maneuver.h"
+#include "landap.h"
 
 typedef enum {
     AP_IDLE = 0,
@@ -39,7 +42,8 @@ typedef enum {
     AP_DONE,        // in orbit around the target
     AP_ABORT,       // stopped; ApControl.status / Autopilot.why says why
     AP_NODE,        // maneuver node run (ap_start_node): wait, turn, burn the node's delta-v
-    AP_DOCK         // docking run (ap_start_dock): transfer to the target craft, close in, dock
+    AP_DOCK,        // docking run (ap_start_dock): transfer to the target craft, close in, dock
+    AP_LAND         // landing run (ap_start_land): leave orbit, brake, touch down
 } ApPhase;
 
 #define AP_PLAN_UNITS 2
@@ -56,6 +60,7 @@ typedef struct {
     int rcs;             // 0 = leave RCS alone, 1 = RCS on and translate (rcsX, rcsY), 2 = on, no
                          // translate, 3 = off (docking autopilot)
     float rcsX, rcsY;    // RCS translate, -1..1, craft frame (x right, y nose)
+    int legs, chutes;    // landing: put the legs out / arm the parachutes
     char status[48];     // HUD text, upper case (usually under 30 chars)
 } ApControl;
 
@@ -74,6 +79,14 @@ typedef struct {
     int nodeMode;        // 1 = a maneuver node run (ap_start_node), not a trip to a body
     double nodeBurn;     // its full-throttle burn time (s), centred on the node time tm
     DockAp dk;           // docking run state (ap_start_dock)
+    MnvBurn nodes[MNV_PLAN_MAX];   // ap_start_nodes: the burns to fly, in order
+    // The planned place and time of leaving burn i's SOI towards burn i+1 (aimT 0 = same SOI):
+    // a small correction after burn i (trim = it is being flown) puts the craft back on it.
+    Vec2d aim[MNV_PLAN_MAX];
+    double aimT[MNV_PLAN_MAX];
+    int trim;
+    int nNodes, iNode;   // how many (0 = ap_start_node's single one) / burns finished
+    LandAp la;           // landing run state (ap_start_land)
 } Autopilot;
 
 // Start flying the active craft of w to `target`. Returns 0 (phase AP_ABORT, why set) if refused.
@@ -81,10 +94,17 @@ int ap_start(Autopilot *ap, const World *w, int target);
 // Fly the map's maneuver node: wait (warp) for time tNode, point along dv (SOI frame, m/s),
 // burn it centred on tNode, then stop (k.done, status "NODE BURN DONE"). 0 = refused.
 int ap_start_node(Autopilot *ap, const World *w, double tNode, Vec2d dv);
+// Fly a list of planned burns in order (n <= MNV_PLAN_MAX). Each one waits (warps, through SOI
+// changes) until the craft is at its body, and takes its direction from the orbit the craft is
+// really on then: a burn after an encounter can be started from the beginning of the trip.
+int ap_start_nodes(Autopilot *ap, const World *w, const MnvBurn *list, int n);
 // Fly the active craft (A) to dock with craft index `target` (B) in orbit round the same body.
 // 0 = refused (phase AP_ABORT, why = dockap_why_a / dockap_why_b text). Status: "MATCHING
 // ORBIT", "CLOSING IN 420 M", "LINING UP PORTS", "DOCKING 0.3 M/S", then k.done "DOCKED".
 int ap_start_dock(Autopilot *ap, const World *w, int target);
+// Land the active craft on the body it is at, from orbit or on its way down. 0 = refused (phase
+// AP_ABORT, why says it in plain words). Ends at rest: k.done, status "LANDED ON MOON".
+int ap_start_land(Autopilot *ap, const World *w);
 // Decide this frame's controls. dt = frame time (s, real time, not warped).
 void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k);
 // Write the controls into the world (active craft + warp; fires a stage when k->stage).

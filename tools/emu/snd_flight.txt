@@ -1,0 +1,49 @@
+# Sounds of a flight ("snd dsp" = stand-in chip program): the "snd:" log lines are the check.
+cmd snd dsp
+wait 90
+log == staging, chute, touchdown (on the Moon, clear of the dropped tank)
+cmd demo basic
+wait 30
+press A
+wait 2
+press A
+wait 10
+cmd alt 1500 Earth
+cmd vel 0 -60
+wait 30
+touch 67 212 2
+touch 121 160 2
+wait 30
+cmd alt 6 Moon
+cmd vel 0 0
+wait 200
+cmd fstate
+cmd snd state
+log == crash
+cmd demo basic
+wait 20
+cmd alt 600 Earth
+cmd vel 0 -150
+wait 300
+cmd fstate
+cmd snd state
+log == splash
+cmd demo basic
+wait 20
+cmd sea middle 3
+wait 120
+cmd fstate
+log == every effect at once: no more than six voices
+cmd snd play 1
+cmd snd play 2
+cmd snd play 3
+cmd snd play 5
+cmd snd play 6
+cmd snd play 7
+cmd snd play 8
+cmd snd play 4
+wait 6
+cmd snd state
+wait 240
+cmd snd state
+quit

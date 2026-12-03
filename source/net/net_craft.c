@@ -12,16 +12,19 @@
 //   evaLock (a ladder grip does not travel; saves drop it too), resCarry, cellDebt (under a gram),
 //   floating, legLean (the next physics step sets them), dockLock, ncGroup, ncTime, shatterKick
 //   (craft-vs-craft bookkeeping local to one World).
+// What the ship has done (been, rec) and the ships docked on it go along: whoever runs it next keeps them.
 // Saved in the bytes, though pure display values: ecIn, ecOut, resWhy, altitude, thrustNow, maxG
 //   (so a new owner's HUD does not jump). Nothing in a Craft is a per-player selection (target,
 //   camera): those live in the scene, not here.
 #include <math.h>
 #include <string.h>
 #include "net/net_craft.h"
+#include "net/net_proto.h"
 #include "sim/bodies.h"
+#include "sim/dock_ships.h"
 #include "sim/resources.h"
 
-#define NC_FMT 1
+#define NC_FMT 2                // 1 (before 2026-12-03) had no records and no docked ships: still read
 enum { CF_RAILS = 1, CF_PARKED = 2, CF_GROUNDED = 4, CF_SAS = 8, CF_RCS = 16, CF_DESTROYED = 32 };
 enum { PM_FUEL = 1, PM_ANIM = 2, PM_AUX = 4, PM_OFF = 8, PM_SW = 16, PM_SH = 32, PM_EMPTY = 64, PM_HEAT = 128 };
 #define NC_MAX_SPEED 1e7        // m/s relative to the SOI body
@@ -40,7 +43,7 @@ static void w_part(NetW *w, const Part *p) {
     mask |= p->emptyFrac != 0.0f ? PM_EMPTY : 0;
     mask |= p->heatFlux != 0.0f ? PM_HEAT : 0;
     nw_u8(w, p->def); nw_u8(w, (uint8_t)p->parent);
-    nw_u8(w, (uint8_t)(p->attach | (p->flip << 3) | (p->inv << 4) | ((p->owner & 3) << 5)));
+    nw_u8(w, (uint8_t)(p->attach | (p->flip << 3) | (p->inv << 4) | ((p->owner & 7) << 5)));
     nw_u8(w, (uint8_t)p->stage); nw_u8(w, (uint8_t)(p->state & ~PS_SHIELDED));
     nw_u8(w, p->dockWith); nw_u8(w, p->seated); nw_u8(w, (uint8_t)mask);
     nw_f32(w, p->x); nw_f32(w, p->y); nw_f32(w, p->temp);
@@ -52,6 +55,29 @@ static void w_part(NetW *w, const Part *p) {
     if (mask & PM_SH) nw_f32(w, p->sizeH);
     if (mask & PM_EMPTY) nw_f32(w, p->emptyFrac);
     if (mask & PM_HEAT) nw_f32(w, p->heatFlux);
+}
+
+// been, records: u32, u8 flags (1 flown, 2 flying), u8 body (255 = not known), u8 by, 6 f64.
+static void w_rec(NetW *w, uint32_t been, const FlightRec *r) {
+    nw_u32(w, been);
+    nw_u8(w, (uint8_t)((r->flown ? 1 : 0) | (r->flying ? 2 : 0)));
+    nw_u8(w, (uint8_t)r->body); nw_u8(w, (uint8_t)r->by);
+    nw_f64(w, r->ang); nw_f64(w, r->t0); nw_f64(w, r->topAlt);
+    nw_f64(w, r->topSpeed); nw_f64(w, r->longest); nw_f64(w, r->farLand);
+}
+
+// Its own records, then u8 ships docked on it, each name + records, then (if any) one u8 per part: Part.ship.
+static void w_ships(NetW *w, const Craft *c) {
+    uint32_t used = dock_ships_used(c);
+    int i, n = 0;
+    while (used >> n) n++;
+    w_rec(w, c->been, &c->rec);
+    nw_u8(w, (uint8_t)n);
+    for (i = 0; i < n; i++) {
+        nw_str(w, c->ships[i].name, sizeof c->ships[i].name - 1);
+        w_rec(w, c->ships[i].been, &c->ships[i].rec);
+    }
+    for (i = 0; i < c->nparts && n; i++) nw_u8(w, c->parts[i].ship);
 }
 
 int net_craft_write(NetW *w, const Craft *c, double t) {
@@ -77,8 +103,8 @@ int net_craft_write(NetW *w, const Craft *c, double t) {
     nw_f32(w, c->thrustNow); nw_f32(w, c->altitude);
     nw_u32(w, (uint32_t)c->resWhy);
     nw_u32(w, (uint32_t)(c->restFrames < 0 ? 0 : c->restFrames));
-    nw_str(w, c->dockName, sizeof c->dockName - 1);
     for (int i = 0; i < c->nparts; i++) w_part(w, &c->parts[i]);
+    w_ships(w, c);
     return w->err ? -1 : 0;
 }
 
@@ -94,7 +120,7 @@ static void r_part(NetR *r, Part *p, int np) {
     p->def = nr_u8(r); p->parent = (int8_t)nr_u8(r);
     a = nr_u8(r);
     p->attach = (uint8_t)(a & 7); p->flip = (uint8_t)((a >> 3) & 1); p->inv = (uint8_t)((a >> 4) & 1);
-    p->owner = (uint8_t)((a >> 5) & 3);
+    p->owner = (uint8_t)((a >> 5) & 7);
     p->stage = (int8_t)nr_u8(r); p->state = nr_u8(r);
     p->dockWith = nr_u8(r); p->seated = nr_u8(r); mask = nr_u8(r);
     p->x = rf(r, -5000.0f, 5000.0f); p->y = rf(r, -5000.0f, 5000.0f);
@@ -113,8 +139,44 @@ static void r_part(NetR *r, Part *p, int np) {
     else if (p->parent < -1 || p->parent >= np) r->err = 1;
     else if (p->stage < -1 || p->stage > CRAFT_MAX_PARTS + 1) r->err = 1;
     else if (p->dockWith > np || p->seated > g_parts[p->def].crew) r->err = 1;
+    else if (p->owner > NET_PLAYERS) r->err = 1;
     else if (p->dockWith && g_parts[p->def].kind != PK_DOCK) r->err = 1;
     p->state = (uint8_t)(p->state & ~PS_SHIELDED);
+}
+
+static void r_rec(NetR *r, uint32_t *been, FlightRec *o) {
+    double *v[4];
+    unsigned fl, body, by;
+    int i;
+    *been = nr_u32(r);
+    fl = nr_u8(r); body = nr_u8(r); by = nr_u8(r);
+    o->flown = fl & 1; o->flying = (fl >> 1) & 1;
+    o->body = body == 255 ? -1 : (int)body;
+    o->by = (int)by;
+    o->ang = nr_f64(r); o->t0 = nr_f64(r);
+    v[0] = &o->topAlt; v[1] = &o->topSpeed; v[2] = &o->longest; v[3] = &o->farLand;
+    for (i = 0; i < 4; i++) {
+        *v[i] = nr_f64(r);
+        if (!in(*v[i], -1e15, 1e15)) r->err = 1;
+    }
+    if (*been >> BODY_COUNT || fl > 3 || (body >= BODY_COUNT && body != 255) || by > NET_PLAYERS ||
+        !in(o->ang, -1e3, 1e3) || !in(o->t0, -1e12, 1e12)) r->err = 1;
+}
+
+static void r_ships(NetR *r, Craft *c) {
+    int i, n;
+    r_rec(r, &c->been, &c->rec);
+    n = nr_u8(r);
+    if (n > CRAFT_SHIPS) { r->err = 1; return; }
+    for (i = 0; i < n && !r->err; i++) {
+        nr_str(r, c->ships[i].name, sizeof c->ships[i].name);
+        r_rec(r, &c->ships[i].been, &c->ships[i].rec);
+    }
+    for (i = 0; i < c->nparts && n && !r->err; i++) {
+        c->parts[i].ship = nr_u8(r);
+        if (c->parts[i].ship > n) r->err = 1;
+    }
+    if (!r->err) dock_ships_adopt(c);   // always a tidy craft, whatever was sent
 }
 
 // Parent links must lead to a root within np hops (no cycle, no self link); docked ports must pair up.
@@ -134,8 +196,8 @@ int net_craft_read(NetR *r, Craft *out, double *tOut) {
     Vec2d bp, bv, rel, relv;
     double t;
     unsigned fl;
-    int np;
-    if (r->err || nr_u8(r) != NC_FMT) return -1;
+    int np, fmt;
+    if (r->err || (fmt = nr_u8(r)) < 1 || fmt > NC_FMT) return -1;
     memset(&s, 0, sizeof s);
     t = nr_f64(r);
     s.uid = (int)nr_u32(r);
@@ -152,7 +214,7 @@ int net_craft_read(NetR *r, Craft *out, double *tOut) {
     s.thrustNow = rf(r, 0.0f, 1e10f); s.altitude = rf(r, -1e14f, 1e14f);
     s.resWhy = (int)nr_u32(r);
     s.restFrames = (int)nr_u32(r);
-    nr_str(r, s.dockName, sizeof s.dockName);
+    if (fmt == 1) { char docked[16]; nr_str(r, docked, sizeof docked); }   // one name for all: not kept
     if (r->err || np < 1 || np > CRAFT_MAX_PARTS || s.soi >= BODY_COUNT || s.uid <= 0 ||
         (unsigned)s.kind > CRAFT_ASTRONAUT || s.sasMode >= SAS_MODE_COUNT || s.nextStage > CRAFT_MAX_PARTS + 1 ||
         s.restFrames < 0 || s.restFrames > 100000 || s.resWhy < 0 || fl >= 64 ||
@@ -163,6 +225,7 @@ int net_craft_read(NetR *r, Craft *out, double *tOut) {
         return -1;
     s.nparts = np;
     for (int i = 0; i < np && !r->err; i++) r_part(r, &s.parts[i], np);
+    if (!r->err && fmt >= 2) r_ships(r, &s);
     if (r->err || nr_left(r) != 0 || !tree_ok(&s)) return -1;
     s.alive = 1;
     s.onRails = (fl & CF_RAILS) != 0; s.parked = (fl & CF_PARKED) != 0; s.grounded = (fl & CF_GROUNDED) != 0;

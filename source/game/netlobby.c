@@ -1,5 +1,5 @@
 // netlobby.c - "netlobby": MULTIPLAYER. Pages: HOME (join server / local play), SERVER (address, name,
-// code, connect), LOCAL (name, host, find), FIND (found games), LOBBY (the session: both players).
+// code, connect), LIST (saved servers, netlobby_servers.c), LOCAL (name, host, find), FIND (found games), LOBBY (the session: all players).
 // Drawing is in netlobby_draw.c. Touch and D-pad work like settings_scene.c / saves.c.
 #include <3ds.h>
 #include <stdio.h>
@@ -14,6 +14,8 @@
 #include "../ui/ui.h"
 #include "game/netgame_int.h"
 #include "game/netlobby_int.h"
+#include "net/ngwords.h"
+#include "netteam.h"
 #include "scene.h"
 
 Lb g_lb;
@@ -30,7 +32,7 @@ void lb_fit(char *out, size_t cap, const char *s, int maxChars) {
     snprintf(out, cap, "%.*s..", maxChars - 2 > 0 ? maxChars - 2 : 0, s);
 }
 
-static void go(int page) {
+void lb_go(int page) {
     g_lb.page = page;
     g_lb.sel = 0;
     g_lb.confirm = 0;
@@ -39,11 +41,12 @@ static void go(int page) {
 
 // The 3DS keyboard blocks the main thread (no wireless pump meanwhile). It is only used on pages where
 // no session runs. Scripts never open it: they use `cmd net_set`.
-static void edit(char *buf, size_t cap, const char *hint, int maxLen, int allowEmpty, int (*clean)(char *, size_t)) {
+int lb_edit(char *buf, size_t cap, const char *hint, int maxLen, int allowEmpty, int (*clean)(char *, size_t)) {
     SwkbdState kb;
     char tmp[64];
     AutotestInput ai;
-    if (autotest_get_input(&ai)) { log_printf("netlobby: keyboard skipped (script running)"); return; }
+    int done = 0;
+    if (autotest_get_input(&ai)) { log_printf("netlobby: keyboard skipped (script running)"); return 0; }
     snprintf(tmp, sizeof tmp, "%s", buf);
     swkbdInit(&kb, SWKBD_TYPE_NORMAL, 2, maxLen);
     swkbdSetInitialText(&kb, buf);
@@ -54,11 +57,17 @@ static void edit(char *buf, size_t cap, const char *hint, int maxLen, int allowE
     if (swkbdInputText(&kb, tmp, sizeof tmp) == SWKBD_BUTTON_RIGHT) {
         clean(tmp, sizeof tmp);
         snprintf(buf, cap, "%.*s", (int)cap - 1, tmp);
-        netgame_cfg_save();
+        done = 1;
     }
     timing_reset_window();      // the keyboard took seconds: no catch-up steps
     timing_skip_interval();
     ui_drop_touch();
+    return done;
+}
+
+static void edit_name(void) {
+    NgCfg *c = netgame_cfg();
+    if (lb_edit(c->name, sizeof c->name, "YOUR NAME", NET_NAME_LEN - 1, 0, ngcfg_clean_name)) netgame_cfg_save();
 }
 
 static void do_connect(void) {
@@ -66,7 +75,7 @@ static void do_connect(void) {
     if (!ngcfg_addr_ok(c->addr)) { snprintf(g_lb.msg, sizeof g_lb.msg, "TYPE THE SERVER ADDRESS FIRST"); return; }
     netgame_cfg_save();
     if (netgame_start_server(c->addr, c->name, c->code) < 0) snprintf(g_lb.msg, sizeof g_lb.msg, "%s", netgame_problem());
-    else go(LB_LOBBY);
+    else lb_go(LB_LOBBY);
 }
 
 static void do_host(void) {
@@ -74,7 +83,7 @@ static void do_host(void) {
     if (netuds_state() == NETUDS_SCANNING) { snprintf(g_lb.msg, sizeof g_lb.msg, "STILL SEARCHING - TRY AGAIN"); return; }
     netgame_cfg_save();
     if (netgame_start_host(c->name) < 0) snprintf(g_lb.msg, sizeof g_lb.msg, "%s", netgame_problem());
-    else go(LB_LOBBY);
+    else lb_go(LB_LOBBY);
 }
 
 static void do_scan(void) {
@@ -96,17 +105,17 @@ static void do_join_game(int i) {
     NgCfg *c = netgame_cfg();
     NetUdsGame g;
     if (netuds_scan_get(i, &g) < 0) return;
-    if (!g.compatible) { snprintf(g_lb.msg, sizeof g_lb.msg, "VERSION DIFFERS - UPDATE"); return; }
+    if (!g.compatible) { snprintf(g_lb.msg, sizeof g_lb.msg, "%s", ng_version_words(g.version, 1)); return; }
     if (g.nodes >= g.maxNodes) { snprintf(g_lb.msg, sizeof g_lb.msg, "THE GAME IS FULL"); return; }
     if (netgame_start_guest(i, c->name) < 0) snprintf(g_lb.msg, sizeof g_lb.msg, "%s", netgame_problem());
-    else go(LB_LOBBY);
+    else lb_go(LB_LOBBY);
 }
 
 // Stop the session and go back to the page it was started from.
 static void do_leave(void) {
     int was = netgame_mode();
     netgame_stop();
-    go(was == NG_SERVER ? LB_SERVER : was == NG_OFF ? LB_HOME : LB_LOCAL);
+    lb_go(was == NG_SERVER ? LB_SERVER : was == NG_OFF ? LB_HOME : LB_LOCAL);
 }
 
 static void nl_enter(void *arg) {
@@ -131,30 +140,30 @@ static void update_home(void) {
     if (input_pressed(KEY_B)) scene_set_by_name("menu", NULL);
     return;
 act:
-    if (g_lb.sel == 0) go(LB_SERVER);
-    else if (g_lb.sel == 1) go(LB_LOCAL);
+    if (g_lb.sel == 0) lb_go(LB_SERVER);
+    else if (g_lb.sel == 1) lb_go(LB_LOCAL);
     else scene_set_by_name("menu", NULL);
 }
 
 static void update_server(void) {
-    NgCfg *c = netgame_cfg();
     int act = -1;
-    if (input_repeat(KEY_DUP, 20, 8)) step(5, -1);
-    if (input_repeat(KEY_DDOWN, 20, 8)) step(5, 1);
+    if (input_repeat(KEY_DUP, 20, 8)) step(6, -1);
+    if (input_repeat(KEY_DDOWN, 20, 8)) step(6, 1);
     for (int i = 0; i < 5; i++)
-        if (ui_tap(LB_X, lb_form_y(i), i == 4 ? 120.0f : LB_W, i == 3 || i == 4 ? LB_BACK_H : 34.0f)) act = i;
+        if (ui_tap(LB_X, lb_form_y(i), i == 4 ? LB_BACK_W : LB_W, i == 3 || i == 4 ? LB_BACK_H : 34.0f)) act = i;
+    if (ui_tap(LB_X + LB_LIST_DX, LB_BACK_Y, LB_LIST_W, LB_BACK_H)) act = 5;
     if (act >= 0) g_lb.sel = act;
     else if (input_pressed(KEY_A)) act = g_lb.sel;
     if (input_pressed(KEY_B)) act = 4;
-    if (act == 0) edit(c->addr, sizeof c->addr, "HOST OR HOST:PORT", NGCFG_ADDR_LEN - 1, 1, ngcfg_clean_addr);
-    else if (act == 1) edit(c->name, sizeof c->name, "YOUR NAME", NET_NAME_LEN - 1, 0, ngcfg_clean_name);
-    else if (act == 2) edit(c->code, sizeof c->code, "JOIN CODE (CAN BE EMPTY)", NET_CODE_LEN - 1, 1, ngcfg_clean_code);
+    if (act == 0) lb_edit_addr();
+    else if (act == 1) edit_name();
+    else if (act == 2) lb_edit_code();
     else if (act == 3) do_connect();
-    else if (act == 4) go(LB_HOME);
+    else if (act == 4) lb_go(LB_HOME);
+    else if (act == 5) lb_go(LB_LIST);
 }
 
 static void update_local(void) {
-    NgCfg *c = netgame_cfg();
     int act = -1;
     if (input_repeat(KEY_DUP, 20, 8)) step(4, -1);
     if (input_repeat(KEY_DDOWN, 20, 8)) step(4, 1);
@@ -163,10 +172,10 @@ static void update_local(void) {
     if (act >= 0) g_lb.sel = act;
     else if (input_pressed(KEY_A)) act = g_lb.sel;
     if (input_pressed(KEY_B)) act = 3;
-    if (act == 0) edit(c->name, sizeof c->name, "YOUR NAME", NET_NAME_LEN - 1, 0, ngcfg_clean_name);
+    if (act == 0) edit_name();
     else if (act == 1) do_host();
-    else if (act == 2) { go(LB_FIND); do_scan(); }
-    else if (act == 3) go(LB_HOME);
+    else if (act == 2) { lb_go(LB_FIND); do_scan(); }
+    else if (act == 3) lb_go(LB_HOME);
 }
 
 static void update_find(void) {
@@ -190,26 +199,34 @@ static void update_find(void) {
         if (input_pressed(KEY_A)) { do_join_game(g_lb.sel); return; }
     }
     if ((input_pressed(KEY_X | KEY_Y) || ui_tap(LB_X, LB_BACK_Y, 140, LB_BACK_H)) && !g_lb.scanning) do_scan();
-    if (input_pressed(KEY_B) || ui_tap(LB_X + 152, LB_BACK_Y, 140, LB_BACK_H)) go(LB_LOCAL);
+    if (input_pressed(KEY_B) || ui_tap(LB_X + 152, LB_BACK_Y, 140, LB_BACK_H)) lb_go(LB_LOCAL);
 }
 
 static void update_lobby(void) {
     int joined = netgame_joined();
-    if (!netgame_on()) { go(LB_HOME); return; }
+    if (!netgame_on()) { lb_go(LB_HOME); return; }
     if (g_lb.confirm) {
         if (input_pressed(KEY_A) || ui_tap(30, 140, 120, 40)) do_leave();
         else if (input_pressed(KEY_B) || ui_tap(170, 140, 120, 40)) g_lb.confirm = 0;
+        return;
+    }
+    if (joined && netteam_page()) {
+        if (input_pressed(KEY_B)) netteam_show(NTM_CLOSED);
+        else netteam_update();
         return;
     }
     if (!joined) {          // connecting, or a problem: only CANCEL
         if (input_pressed(KEY_A | KEY_B) || ui_tap(LB_X, LB_BACK_Y, LB_W, LB_BACK_H)) do_leave();
         return;
     }
-    if (input_repeat(KEY_DUP, 20, 8) || input_repeat(KEY_DDOWN, 20, 8)) g_lb.sel ^= 1;
+    if (input_repeat(KEY_DUP, 20, 8) || input_repeat(KEY_DLEFT, 20, 8)) step(3, -1);
+    if (input_repeat(KEY_DDOWN, 20, 8) || input_repeat(KEY_DRIGHT, 20, 8)) step(3, 1);
     if (ui_tap(LB_X, 150, LB_W, 38)) { g_lb.sel = 0; scene_set_by_name("builder", NULL); return; }
-    if (ui_tap(LB_X, LB_BACK_Y, LB_W, LB_BACK_H)) { g_lb.confirm = 1; return; }
+    if (ui_tap(LB_X, LB_BACK_Y, 140, LB_BACK_H)) { g_lb.sel = 1; netteam_show(NTM_MAIN); return; }
+    if (ui_tap(LB_X + 152, LB_BACK_Y, 140, LB_BACK_H)) { g_lb.confirm = 1; return; }
     if (input_pressed(KEY_A)) {
         if (g_lb.sel == 0) scene_set_by_name("builder", NULL);
+        else if (g_lb.sel == 1) netteam_show(NTM_MAIN);
         else g_lb.confirm = 1;
     }
     if (input_pressed(KEY_B)) g_lb.confirm = 1;
@@ -223,6 +240,7 @@ static void nl_update(float dt) {
     case LB_SERVER: update_server(); break;
     case LB_LOCAL: update_local(); break;
     case LB_FIND: update_find(); break;
+    case LB_LIST: lb_servers_update(); break;
     default: update_lobby(); break;
     }
 }

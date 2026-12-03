@@ -151,9 +151,11 @@ const char *const g_spr_parts_names[SPR_PARTS_COUNT] = {
     "legs_truss",
     "legs_shell",
     "legs_xl",
+    "wheel",
+    "wheel_tyre",
 };
 
-const short g_spr_parts_hi[SPR_PARTS_HI_SHEETS + 1] = { 0, 55, 143, 148 };
+const short g_spr_parts_hi[SPR_PARTS_HI_SHEETS + 1] = { 0, 55, 143, 150 };
 const signed char g_spr_fx_hi[SPR_FX_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 2, -1, 3, 4 };
 
 int spr_parts_find(const char *name) {

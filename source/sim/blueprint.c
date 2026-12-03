@@ -6,6 +6,7 @@
 #include "simint.h"
 #include "part_profile.h"
 #include "fairing.h"
+#include "blueprint_join.h"
 
 #define BP_OVERLAP_EPS 0.03f
 
@@ -59,77 +60,11 @@ static int sideout_used(const Craft *bp, int i) {
     return 0;
 }
 
-// The part's drawn silhouette (generated from its sprite by tools/gen_art.py), cached per part.
-static const PartProfile *bp_profile(int pdef) {
-    static const PartProfile *cache[P_COUNT];
-    static uint8_t looked[P_COUNT];
-    if (pdef < 0 || pdef >= P_COUNT) return NULL;
-    if (!looked[pdef]) {
-        cache[pdef] = g_parts[pdef].sprite ? part_profile_find(g_parts[pdef].sprite) : NULL;
-        looked[pdef] = 1;
-    }
-    return cache[pdef];
-}
-
-static float taper_hw(const PartDef *d, float off) {
-    float top = d->topW > 0.0f ? d->topW : d->w, bot = d->botW > 0.0f ? d->botW : d->w;
-    float t = d->h > 0.0f ? (off + d->h * 0.5f) / d->h : 0.5f;
-    return 0.5f * (bot + (top - bot) * clampf(t, 0.0f, 1.0f));
-}
-
-// Sprite row (from the image top) at part-local height `off`, clamped into the image.
-static int prof_row(const PartProfile *pr, const PartDef *d, float off) {
-    int r = (int)floorf((d->h * 0.5f - off) * (float)PART_PROFILE_PPM);
-    return r < 0 ? 0 : r >= (int)pr->rows ? (int)pr->rows - 1 : r;
-}
-
-float blueprint_surface_hw(int pdef, float off) {
-    const PartDef *d = &g_parts[pdef];
-    const PartProfile *pr = bp_profile(pdef);
-    if (!pr) return taper_hw(d, off);
-    return (float)pr->hw2[prof_row(pr, d, off)] / (2.0f * (float)PART_PROFILE_PPM);
-}
-
-// Widest drawn row a side part of height h centred at `off` lies against: it touches there, clears the rest.
-float blueprint_side_hw(int pdef, float off, float h) {
-    const PartDef *d = &g_parts[pdef];
-    const PartProfile *pr = bp_profile(pdef);
-    int r, r0, r1, best = 0;
-    if (!pr) {
-        float a = taper_hw(d, off - h * 0.5f), b = taper_hw(d, off + h * 0.5f);
-        return a > b ? a : b;
-    }
-    r0 = prof_row(pr, d, off + h * 0.5f - 1e-3f);
-    r1 = prof_row(pr, d, off - h * 0.5f + 1e-3f);
-    for (r = r0; r <= r1; r++)
-        if (pr->hw2[r] > best) best = pr->hw2[r];
-    return (float)best / (2.0f * (float)PART_PROFILE_PPM);
-}
-
-// Side half-width of the parent part P: a resized tank is a plain cylinder of its own width.
-float blueprint_part_side_hw(const Part *P, float off, float h) {
-    if (P->sizeW > 0.0f || P->sizeH > 0.0f) return part_w(P) * 0.5f;
-    return blueprint_side_hw(P->def, off, h);
-}
-
-// A landing leg is one big piece hung from its hinge: slide it up or down until the whole hub is on the
-// parent's side, so the leg never hangs off a bar or in mid-air. Other parts: `off` unchanged.
-float blueprint_leg_off(int def, const Part *P, float off) {
-    const PartDef *d = &g_parts[def];
-    float hinge, lim;
-    if (d->kind != PK_LEGS) return off;
-    hinge = d->h * (0.5f - LEG_HINGE);                      // hinge below the leg's centre
-    lim = part_h(P) * 0.5f - LEG_HUB * d->w;
-    if (lim < 0.0f) lim = 0.0f;
-    return clampf(off - hinge, -lim, lim) + hinge;
-}
-
-// Half-width of the parent where a side part touches it (legs: at the hinge hub).
-float blueprint_side_hw_for(const Part *P, int def, float off) {
-    const PartDef *d = &g_parts[def];
-    if (d->kind == PK_LEGS) return blueprint_part_side_hw(P, off - d->h * (0.5f - LEG_HINGE), 2.0f * LEG_HUB * d->w);
-    return blueprint_part_side_hw(P, off, d->h);
-}
+// Size of the part being placed: catalogue, or the carried part's own (blueprint_place_like).
+static const Part *s_like;
+void blueprint_place_like(const Part *p) { s_like = p; }
+float blueprint_new_w(int def) { return s_like && s_like->def == def ? part_w(s_like) : g_parts[def].w; }
+float blueprint_new_h(int def) { return s_like && s_like->def == def ? part_h(s_like) : g_parts[def].h; }
 
 // Structural placement: node compatibility + free node. Fills centre and flip.
 static int bp_place(const Craft *bp, int def, int parent, int attach, float off, float *x,
@@ -150,7 +85,7 @@ static int bp_place(const Craft *bp, int def, int parent, int attach, float off,
         if (!(nd->nodes & (top ? NODE_BOTTOM : NODE_TOP))) return 0;
         if (node_used(bp, parent, attach)) return 0;
         *x = P->x;
-        *y = P->y + (top ? 1.0f : -1.0f) * (part_h(P) + nd->h) * 0.5f;
+        *y = P->y + (top ? 1.0f : -1.0f) * (part_h(P) + blueprint_new_h(def)) * 0.5f;
         return 1;
     }
     if (!is_side(attach)) return 0;
@@ -161,10 +96,10 @@ static int bp_place(const Craft *bp, int def, int parent, int attach, float off,
     } else {
         int outer = P->flip ? ATT_SIDE_L : ATT_SIDE_R;
         if (!(pd->nodes & NODE_SIDEOUT) || attach != outer) return 0;
-        if (fabsf(off) > nd->h * 0.5f + 1e-4f || sideout_used(bp, parent)) return 0;
+        if (fabsf(off) > blueprint_new_h(def) * 0.5f + 1e-4f || sideout_used(bp, parent)) return 0;
     }
     off = blueprint_leg_off(def, P, off);
-    *x = P->x + dir * (blueprint_side_hw_for(P, def, off) + nd->w * 0.5f);
+    *x = P->x + dir * (blueprint_side_hw_for(P, def, off) + blueprint_new_w(def) * 0.5f);
     *y = P->y + off;
     return 1;
 }
@@ -179,8 +114,8 @@ static int bp_overlaps(const Craft *bp, int def, float x, float y, int skip) {
         if (i == skip) continue;
         const Part *p = &bp->parts[i];
         if (g_parts[p->def].kind == PK_SHELL) continue;
-        float ox = (nd->w + part_w(p)) * 0.5f - fabsf(x - p->x);
-        float oy = (nd->h + part_h(p)) * 0.5f - fabsf(y - p->y);
+        float ox = (blueprint_new_w(def) + part_w(p)) * 0.5f - fabsf(x - p->x);
+        float oy = (blueprint_new_h(def) + part_h(p)) * 0.5f - fabsf(y - p->y);
         if (ox > BP_OVERLAP_EPS && oy > BP_OVERLAP_EPS) return 1;
     }
     return 0;
@@ -199,7 +134,7 @@ int blueprint_find_attach(const Craft *bp, int def, float px, float py, float ra
             int flip;
             if (is_side(atts[k])) {
                 float lim = (g_parts[def].nodes & NODE_RADIAL) ? part_h(P) * 0.5f
-                                                                : g_parts[def].h * 0.5f;
+                                                                : blueprint_new_h(def) * 0.5f;
                 off = clampf(py - P->y, -lim, lim);
             }
             if (!bp_place(bp, def, i, atts[k], off, &x, &y, &flip)) continue;
@@ -283,10 +218,11 @@ void blueprint_remove(Craft *bp, int i, int symmetry) {
     blueprint_layout(bp);
 }
 
-// Place every part on its parent's node. resetRoot: part 0 (a design's root) goes to (0,0);
-// otherwise every root keeps where it is (a flying craft split into pieces).
-static void layout_tree(Craft *bp, int resetRoot) {
-    int i, pass;
+// Place every part on its parent's node; every root keeps where it is. centre: a design in one
+// piece is put on the centre line (a design with loose pieces, or a flying craft, is not).
+static void layout_tree(Craft *bp, int centre) {
+    int i, pass, roots = 0;
+    for (i = 0; i < bp->nparts; i++) roots += bp->parts[i].parent < 0;
     for (pass = 0; pass < 2; pass++) { // 2nd pass only matters if a parent follows a child
         for (i = 0; i < bp->nparts; i++) {
             Part *p = &bp->parts[i];
@@ -294,7 +230,7 @@ static void layout_tree(Craft *bp, int resetRoot) {
             const Part *P;
             float off;
             if (p->parent < 0) {
-                if (i == 0 && resetRoot) p->x = p->y = 0.0f;
+                if (centre && roots == 1) p->x = 0.0f;
                 continue;
             }
             P = &bp->parts[p->parent];
@@ -371,6 +307,7 @@ int blueprint_validate(const Craft *bp, char *msg, int msgLen) {
     const char *r = 0;
     if (bp->nparts <= 0) r = "NO PARTS";
     else if (!craft_has_command(bp)) r = "NEEDS A COMMAND POD";
+    else if (bpj_pieces(bp, 0) > 1) r = "PARTS NOT CONNECTED";
     if (r) {
         if (msg && msgLen > 0) {
             strncpy(msg, r, (size_t)msgLen - 1);

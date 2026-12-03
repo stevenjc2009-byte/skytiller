@@ -116,7 +116,7 @@ static int toggles(const Part *p, PartKind kind) {
     if (!part_alive(p) || d->kind != kind) return 0;
     if (kind == PK_SOLAR) return d->deployLen > 0.0f;
     return kind == PK_DRILL || kind == PK_LIGHT || kind == PK_FUELCELL || kind == PK_CONVERTER ||
-           kind == PK_ANTENNA;
+           kind == PK_ANTENNA || kind == PK_WHEEL;
 }
 
 int res_kind_on(const Craft *c, PartKind kind) {
@@ -222,9 +222,12 @@ const char *res_why(const Craft *c, PartKind kind) {
 }
 
 float res_ore_richness(int body) {
-    // Sun, Mercury, Venus, Earth, Moon, Mars, Phobos, Deimos, Jupiter, Io, Europa, Ganymede, Callisto
-    static const float rich[BODY_COUNT] = { 0.0f, 0.6f, 0.4f, 0.2f, 1.0f, 0.8f, 1.5f, 1.2f,
-                                            0.0f, 0.9f, 0.5f, 0.7f, 0.8f };
+    // Sun, Mercury, Venus, Earth, Moon, Mars, Phobos, Deimos, Jupiter, Io, Europa, Ganymede, Callisto,
+    // Saturn, Titan
+    static const float rich[] = { 0.0f, 0.6f, 0.4f, 0.2f, 1.0f, 0.8f, 1.5f, 1.2f,
+                                  0.0f, 0.9f, 0.5f, 0.7f, 0.8f,
+                                  0.0f, 1.1f };
+    _Static_assert(sizeof rich / sizeof rich[0] == BODY_COUNT, "ore table: one number per body");
     if (body < 0 || body >= BODY_COUNT || !g_bodies[body].hasSurface) return 0.0f;
     return rich[body];
 }

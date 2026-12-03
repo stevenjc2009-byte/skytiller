@@ -1,0 +1,66 @@
+# sat_map.txt - Saturn, its rings and Titan: photo, map from far to near, menus
+cmd demo lander_top
+wait 20
+cmd tp Saturn view
+wait 40
+shot sat_view
+cmd tp Titan view
+wait 40
+shot titan_view
+cmd tp Saturn orbit
+wait 60
+shot sat_orbit
+cmd tpcheck
+press SELECT
+wait 20
+cmd mapfocus Saturn
+cmd mapscale -5.6
+wait 20
+shot sat_map_56
+cmd mapstats
+cmd mapscale -4.5
+wait 20
+shot sat_map_45
+cmd mapstats
+cmd mapscale -4.0
+wait 20
+shot sat_map_40
+cmd mapstats
+cmd mapscale -3.2
+wait 20
+shot sat_map_32
+cmd mapstats
+cmd mapscale -7.0
+wait 20
+shot sat_map_70
+cmd mapstats
+cmd mapfocus Jupiter
+cmd mapscale -4.5
+wait 20
+shot jup_map_45
+cmd mapstats
+cmd mapscale -4.0
+wait 20
+shot jup_map_40
+cmd mapstats
+cmd mapfocus Sun
+cmd mapscale -9.0
+wait 20
+shot sun_map
+cmd mapfocus Titan
+cmd mapscale -4.0
+wait 20
+shot titan_map
+press SELECT
+wait 10
+cmd tp Titan orbit
+wait 60
+shot titan_orbit
+cmd tpcheck
+cmd scene debug
+wait 20
+shot dbg_menu
+cmd scene goals
+wait 20
+shot goals
+quit

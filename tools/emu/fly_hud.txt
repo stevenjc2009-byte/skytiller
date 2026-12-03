@@ -1,0 +1,29 @@
+# BUG-ALT + PLANE-2: altitude and AOA panels on the demo plane, flying and stalled.
+cmd demo plane
+wait 40
+cmd alt 1500
+cmd vel 160 0
+cmd point pro
+press DUP
+wait 2
+press A
+wait 2
+cmd throttle 0.25
+wait 30
+shot hud_aoa_fly
+cmd fstate
+cmd point up
+wait 2
+cmd fstate
+shot hud_aoa_stall1
+wait 10
+shot hud_aoa_stall2
+wait 14
+shot hud_aoa_stall3
+cmd alt 6900
+wait 4
+shot hud_alt_7k
+cmd alt 12000
+wait 4
+shot hud_alt_12k
+quit

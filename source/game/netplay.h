@@ -40,7 +40,7 @@ int netplay_locked(void);                   // 1 = rails warp in force: no engin
 // ---- words ----
 int netplay_refuse(void);                   // 1 = online: "NOT IN MULTIPLAYER" was shown (in flight)
 void netplay_notices(void);                 // flight, once per step: lost / back, boarding refused, no room
-const char *netplay_other(void);            // the other player's name in capitals, "THE OTHER PLAYER" if unknown
+const char *netplay_name(int player);       // a player's name in capitals, "ANOTHER PLAYER" if unknown
 
 // ---- riding panel (netplay_ride.c): the bottom screen while on board ----
 void netplay_ride_update(void);

@@ -11,11 +11,12 @@ typedef struct NetSync NetSync;
 enum { NS_OFF = 0, NS_JOINING, NS_ON, NS_REFUSED, NS_LOST };
 typedef struct {
     int state, refuse;            // NS_*, NET_REFUSE_*
-    int player, pad;              // my id (1..2), my launch pad (0..1)
+    int refuseVer;                // NET_PROTO_VER of the relay that refused me
+    int player, pad;              // my id (1..NET_PLAYERS), my launch pad (0..NET_PLAYERS - 1)
     uint32_t rttMs;
     uint8_t warpNow;              // warp level in force
     int warpHeldBy;               // player id holding the warp down, 0 = nobody
-    struct { char name[NET_NAME_LEN]; uint8_t connected, scene; } who[NET_PLAYERS + 1];
+    struct { char name[NET_NAME_LEN]; uint8_t connected, scene, pad, want; } who[NET_PLAYERS + 1];   // want: warp level, 255 = not flying
 } NetStatus;
 
 NetSync *netsync_new(const char *name, const char *code, uint32_t clientId);
@@ -42,5 +43,18 @@ int netsync_riding(const NetSync *s);         // slot of another player's craft 
 // -1 = not joined yet / my crafts are used up, -2 = another player's craft stands on the pad (mine there are recovered). Never world_init a world that is attached.
 int netsync_launch(NetSync *s, const Craft *c);
 int netsync_fly(NetSync *s, int idx);         // world_set_active that a reconnect remembers. 1 = done
+
+// ---- four players, quick messages, races, HAND OVER ----
+// The highest warp another flying player asks for, when it is above mine. 0 = none. *player: whose it is.
+int netsync_warp_asked(const NetSync *s, int *player);
+int netsync_say(NetSync *s, int what);                    // NET_SAY_*. 1 = sent, 0 = not now (rate limit, not joined)
+int netsync_said(NetSync *s, int *from, int *what);       // next one from another player. 1 = got one
+const NetRace *netsync_race(const NetSync *s);
+int netsync_race_op(NetSync *s, int op, int kind);        // NET_RACE_OP_* but FINISH. 1 = sent
+// HAND OVER: the other player whose parts are in the craft I fly (lowest id), 0 = nobody rides with me.
+int netsync_passenger(const NetSync *s);
+enum { NS_HAND_OK = 0, NS_HAND_WARP, NS_HAND_NOBODY, NS_HAND_WAIT };   // sent / warp is on or asked for / no passenger / try again
+int netsync_hand_over(NetSync *s);
+int netsync_hand_failed(NetSync *s);                      // 1 once: the hand over did not happen, I still steer
 
 #endif

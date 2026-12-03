@@ -1,5 +1,5 @@
 // net_link.h - one peer over datagrams that may be lost, doubled or out of order.
-// Header: u16 NET_MAGIC, u8 NET_PROTO_VER, u8 flags, u32 token, u16 seq, u16 ack, u32 ackBits.
+// Header: u16 NET_MAGIC, u8 NET_WIRE_VER, u8 flags, u32 token, u16 seq, u16 ack, u32 ackBits.
 // Then messages: u8 type, u16 len, bytes. Reliable ones (type | 0x80) carry u16 rseq, u8 frag,
 // u8 nfrag before the bytes, are resent until acked and come out once, in order.
 // No sockets and no clock of its own: the caller passes milliseconds. Host-compilable.

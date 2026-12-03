@@ -6,11 +6,21 @@
 #include "netgame.h"
 #include "../gfx/draw.h"
 
+#ifdef AUTOTEST
+int nethud_map_test;          // mapships: names without a server (mapview_demo.c)
+static int on(void) { return nethud_map_test || netgame_on(); }
+#else
+static int on(void) { return netgame_on(); }
+#endif
+
 static int owner_name(const Craft *c, char *out, int n) {
     NetStatus st;
     int i;
-    if (!c->remote || c->remote > NET_PLAYERS || !netgame_on()) return 0;
+    if (!c->remote || c->remote > NET_PLAYERS || !on()) return 0;
     netgame_status(&st);
+#ifdef AUTOTEST
+    if (nethud_map_test) snprintf(st.who[c->remote].name, sizeof st.who[0].name, "PILOT-%d", c->remote);
+#endif
     for (i = 0; i < n - 1 && st.who[c->remote].name[i]; i++) {
         char ch = st.who[c->remote].name[i];
         out[i] = ch >= 'a' && ch <= 'z' ? (char)(ch - 32) : ch;
@@ -23,12 +33,12 @@ static int owner_name(const Craft *c, char *out, int n) {
 static uint32_t with_alpha(uint32_t col, int a) { return (col & 0x00FFFFFFu) | ((uint32_t)a << 24); }
 
 uint32_t nethud_map_orbit_col(const Craft *c, uint32_t col) {
-    if (!c->remote || !netgame_on()) return col;
+    if (!c->remote || !on()) return col;
     return with_alpha(nethud_color(c->remote), c->kind == CRAFT_DEBRIS ? 120 : 215);
 }
 
 uint32_t nethud_map_icon_col(const Craft *c, uint32_t col) {
-    if (!c->remote || !netgame_on() || c->kind == CRAFT_DEBRIS) return col;
+    if (!c->remote || !on() || c->kind == CRAFT_DEBRIS) return col;
     return nethud_color(c->remote);
 }
 
@@ -36,7 +46,7 @@ void nethud_map_names(const MvFrame *f) {
     const World *w = f->w;
     int i;
     char nm[16];
-    if (!netgame_on()) return;
+    if (!on()) return;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *c = &w->crafts[i];
         Vec2f p;
@@ -48,10 +58,7 @@ void nethud_map_names(const MvFrame *f) {
         up = c->halfExtent * f->sc + 14.0f;
         if (up < 17.0f) up = 17.0f;
         col = nethud_color(c->remote);
-        // above first (a selected craft's own name sits there), then below, then further up
-        if (!mv_label(p.x, p.y - up - (i == g_map.sel ? 9.0f : 0.0f), col, FONT_CENTER, nm) &&
-            !mv_label(p.x, p.y + up - 7.0f, col, FONT_CENTER, nm))
-            mv_label(p.x, p.y - up - 11.0f, col, FONT_CENTER, nm);
+        mv_label_ship(p, up, col, nm);
     }
 }
 

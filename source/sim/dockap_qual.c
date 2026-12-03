@@ -6,6 +6,7 @@
 #include "dockap.h"
 #include "res_int.h"
 #include "simint.h"
+#include "physics.h"
 #include "resources.h"
 
 static int in_orbit(const World *w, const Craft *c) {
@@ -38,28 +39,27 @@ static int has_rcs(const Craft *c) {   // thrusters that push every way (transla
            res_rcs_accel(c, v2d(0.0, 1.0)) > 0.0 && res_rcs_accel(c, v2d(0.0, -1.0)) > 0.0;
 }
 
-static int any_rcs_part(const Craft *c) {
-    int i;
-    for (i = 0; i < c->nparts; i++)
-        if (part_alive(&c->parts[i]) && g_parts[c->parts[i].def].kind == PK_RCS) return 1;
-    return 0;
+int dockap_rcs_ok(const Craft *c) {
+    double mono, cap;
+    res_pool_get(c, PC_MONO, &mono, &cap);
+    return mono > 0.0 && has_rcs(c);
+}
+
+const char *dockap_why_norcs(const Craft *c) {
+    if (physics_wheel_torque(c) <= 0.0) return "NEEDS RCS OR WHEELS";
+    if (!engine_fuel(c)) return "NO FUEL";
+    return NULL;
 }
 
 const char *dockap_why_a(const World *w, int ci) {
     const Craft *c;
-    double mono, cap;
     if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive) return "NO CRAFT";
     c = &w->crafts[ci];
     if (c->kind != CRAFT_ROCKET || c->destroyedFlag) return "NOT A SHIP";
     if (!in_orbit(w, c)) return "NOT IN ORBIT";
     if (!free_port(c)) return "NO FREE DOCKING PORT";
     if (!res_can_steer(c)) return "NO CONTROL";
-    res_pool_get(c, PC_MONO, &mono, &cap);
-    if (!engine_fuel(c) && mono <= 0.0) return "NO FUEL";
-    if (!any_rcs_part(c)) return "NEEDS RCS";
-    if (mono <= 0.0) return "NO RCS FUEL";
-    if (!has_rcs(c)) return "NEEDS RCS BOTH WAYS";
-    return NULL;
+    return dockap_rcs_ok(c) ? NULL : dockap_why_norcs(c);
 }
 
 int dockap_pick_ports(const Craft *a, const Craft *b, int *pa, int *pb) {

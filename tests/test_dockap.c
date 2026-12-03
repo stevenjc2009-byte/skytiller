@@ -28,6 +28,7 @@ static double rnd(double lo, double hi) {
 // Tug / ship: pod, port (top or bottom of the stack), tank, mono tank, engine, two RCS quads.
 // kind 0: port on the nose; 1: port 2 on the nose (2 m parts); 2: port below the engine stack
 // (the nose carries a probe core instead).
+static int s_rcsA = 1;   // 0: the flying craft in run() has no thrusters
 static int s_noport;   // 1: build ships without a docking port
 static double s_ang, s_altd;   // fixed phase offset (rad) and altitude difference (m) for run(); 0 = random
 static void ship(Craft *bp, int kind, int rcs) {
@@ -65,7 +66,7 @@ static void run(unsigned seed, int kindA, int kindB, double spin, Out *o) {
     ang = rnd(0.15, 1.2) * (rnd(0.0, 1.0) < 0.5 ? -1.0 : 1.0);
     if (s_ang != 0.0) { ang = s_ang; altA = 250e3; altB = altA + s_altd; }
     dir = 1.0;
-    ship(&bpa, kindA, 1);
+    ship(&bpa, kindA, s_rcsA);
     ship(&bpb, kindB, 1);
     ia = tf_spawn(&w, &bpa);
     place(&w, ia, 0.4, altA, dir);
@@ -178,7 +179,7 @@ TEST(dockap_reasons) {
     static World w;
     static Craft bp;
     static Autopilot ap;
-    int a, ok, nop, big, land, moon, nr;
+    int a, ok, nop, big, land, moon, nr, i;
     s_noport = 0;
     ship(&bp, 0, 1);
     a = tf_spawn(&w, &bp);
@@ -199,17 +200,21 @@ TEST(dockap_reasons) {
     CHECK(is(dockap_why_b(&w, a, land), "NOT IN ORBIT"));
     CHECK(is(dockap_why_b(&w, a, moon), "DIFFERENT PLANET"));
     CHECK(dockap_why_b(&w, a, nr) == NULL);          // the target needs no RCS
-    CHECK(is(dockap_why_a(&w, nr), "NEEDS RCS"));
+    CHECK(dockap_why_a(&w, nr) == NULL);             // wheels and the engine do it
     CHECK(is(dockap_why_a(&w, nop), "NO FREE DOCKING PORT"));
     CHECK(is(dockap_why_a(&w, land), "NOT IN ORBIT"));
     drain(&w.crafts[ok], 1, 1);
     CHECK(is(dockap_why_a(&w, ok), "NO FUEL"));
     drain(&w.crafts[a], 0, 1);
-    CHECK(is(dockap_why_a(&w, a), "NO RCS FUEL"));
+    CHECK(dockap_why_a(&w, a) == NULL);
+    drain(&w.crafts[nr], 1, 0);
+    CHECK(is(dockap_why_a(&w, nr), "NO FUEL"));
+    for (i = 0; i < w.crafts[a].nparts; i++)         // no wheels left: only the dry thrusters
+        if (g_parts[w.crafts[a].parts[i].def].torque > 0.0f) w.crafts[a].parts[i].def = P_TANK_1x2;
+    CHECK(dockap_why_a(&w, a) != NULL);
     w.active = nop;
     CHECK(!ap_start_dock(&ap, &w, a) && is(ap.why, "NO FREE DOCKING PORT") && !ap_running(&ap));
     w.active = a;
-    CHECK(!ap_start_dock(&ap, &w, moon) && is(ap.why, "NO RCS FUEL"));
     w.active = ok;
     CHECK(!ap_start_dock(&ap, &w, moon) && is(ap.why, "NO FUEL"));
 }
@@ -249,28 +254,71 @@ TEST(dockap_run_ends) {
     }
 }
 
-// RCS fuel gone on the way in: the run ends with the reason instead of drifting for hours.
+// The RCS fuel goes halfway through: the wheels and the main engine finish the docking.
 TEST(dockap_rcs_runs_out) {
     static World w;
     static Craft bp;
     static Autopilot ap;
     ApControl k;
-    int a, b, i;
+    int a, b, i, pairs, hard = 0;
     s_noport = 0;
     ship(&bp, 0, 1);
     a = tf_spawn(&w, &bp);
     place(&w, a, 0.4, 200e3, 1.0);
-    b = add_ship(&w, 0, 1, 0, 1e-5);
+    b = add_ship(&w, 0, 1, 0, 1e-4);
+    pairs = dock_pairs(&w.crafts[a]);
     CHECK(ap_start_dock(&ap, &w, b));
-    for (i = 0; i < 1200 && ap_running(&ap); i++) {
+    for (i = 0; i < 400000 && ap_running(&ap); i++) {
         if (i == 300) drain(&w.crafts[a], 0, 1);
         ap_update(&ap, &w, TF_DT, &k);
         ap_apply(&w, &k);
         world_step(&w, TF_DT);
         w.nevents = 0;
+        if (w.crafts[b].alive && v2d_len(v2d_sub(w.crafts[a].pos, w.crafts[b].pos)) < 6.0 &&
+            v2d_len(v2d_sub(w.crafts[a].vel, w.crafts[b].vel)) > 1.2) hard = 1;
     }
-    CHECK(!ap_running(&ap));
-    CHECK(is(ap.why, "NO RCS FUEL"));
+    CHECK_MSG(dock_pairs(&w.crafts[a]) == pairs + 1, "not docked: %s", ap.why);
+    CHECK(!hard);
+}
+
+// No thrusters at all, three designs, still and tumbling targets.
+TEST(dockap_no_rcs) {
+    static const double spin[] = { 0.0, 0.02, 0.002 };
+    int pass, coll, i, n = getenv("DK_LONG") ? 24 : 5;
+    double fuel, tmax;
+    s_rcsA = 0;
+    for (i = 0; i < 3; i++) {
+        sweep(n, 1, &pass, &coll, &fuel, &tmax, spin[i]);
+        printf("  no RCS, spin %.3f: %d / %d docked, %d hard contacts, longest %.0f s\n", spin[i], pass, n, coll, tmax);
+        CHECK(pass == n);
+        CHECK(coll == 0);
+    }
+    s_rcsA = 1;
+}
+
+// With thrusters the flight is still the old one (numbers from before the no-RCS mode).
+TEST(dockap_rcs_same_as_before) {
+    Out o;
+    run(1, 2, 0, 0.0, &o);
+    CHECK_NEAR(o.time, 2791.8, 5.0);
+    CHECK_NEAR(o.fuel, 463.4, 2.0);
+    run(4, 0, 0, 0.0, &o);
+    CHECK_NEAR(o.time, 2349.6, 5.0);
+    CHECK_NEAR(o.fuel, 335.3, 2.0);
+}
+
+// Starts that ended in NO SAFE TRANSFER when it looked only one orbit ahead.
+TEST(dockap_looks_several_orbits_ahead) {
+    int pass, coll;
+    double fuel, tmax;
+    sweep(1, 53, &pass, &coll, &fuel, &tmax, 0.0);
+    CHECK(pass == 1);
+    sweep(1, 278, &pass, &coll, &fuel, &tmax, 0.0);
+    CHECK(pass == 1);
+    sweep(1, 1016, &pass, &coll, &fuel, &tmax, 0.02);
+    CHECK(pass == 1);
+    sweep(1, 1284, &pass, &coll, &fuel, &tmax, 0.02);
+    CHECK(pass == 1);
 }
 
 // Starts only a few hundred metres to a few km apart (the straight-to-close-in path).

@@ -1,0 +1,65 @@
+# PLANE-1: build a plane with Dolly Wheels, look at it in the builder, GO, brakes, roll, take off.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -3.1
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -6.7
+cmd bp_pick swift jet
+cmd bp_drop 0 -8.9
+cmd bp_pick long wing
+cmd bp_drop -0.8 -3.3
+cmd bp_pick dolly wheel
+cmd bp_drop 1.2 -1.6
+cmd bp_pick dolly wheel
+cmd bp_drop 1.2 -4.85
+cmd bp_sym 1
+cmd bp_pick elevator
+cmd bp_drop 0.72 -7.0
+cmd bp_stats
+cmd bp_pick dolly wheel
+cmd bp_cat 5
+wait 6
+shot wheel_builder
+wait 2
+shot wheel_builder2
+touch 296 226 2
+wait 90
+cmd fstate
+shot wheel_pad
+cmd zoom 22
+wait 20
+shot wheel_pad_close
+touch 67 212 2
+wait 8
+shot wheel_systems
+touch 67 160 2
+wait 8
+cmd throttle 1
+press A
+wait 2
+cmd fstate
+wait 120
+cmd fstate
+shot wheel_roll1
+wait 6
+shot wheel_roll2
+hold CPAD_LEFT 60
+release ALL
+cmd fstate
+wait 150
+cmd fstate
+shot wheel_roll3
+hold CPAD_LEFT 60
+release ALL
+cmd fstate
+shot wheel_up
+wait 120
+cmd fstate
+shot wheel_flying
+quit

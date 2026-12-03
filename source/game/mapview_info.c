@@ -65,7 +65,13 @@ void mv_info_node(const World *w, float x, float y) {
     float q = y + 6.0f;
     char b[40], d[20];
     ui_panel(x, y, LW, LH);
-    row(x, q, LW, "NODE", COL_NODE, COL_NODE, mv_upper(g_bodies[n->body].name));
+    mv_plan_name(d, (int)sizeof d, g_plan.sel);
+    row(x, q, LW, d, mv_plan_col(g_plan.sel), mv_plan_col(g_plan.sel), mv_upper(g_bodies[n->body].name));
+    if (n->bad) {
+        font_draw(x + 8.0f, y + 24.0f, 1.0f, UI_BAD, 0, "THE PATH BEFORE IT DOES NOT");
+        font_draw(x + 8.0f, y + 37.0f, 1.0f, UI_BAD, 0, "GO THERE");
+        return;
+    }
 #define ROW(lab, col) row(x, q += 13.0f, LW, lab, UI_DIM, col, b)
     if (n->frozen && w->time >= n->t - 0.5 * bt) snprintf(b, sizeof b, "BURN NOW");
     else mv_fmt_time(b, sizeof b, n->t - w->time);

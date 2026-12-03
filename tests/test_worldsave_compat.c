@@ -298,11 +298,11 @@ TEST(worldsave_goals_junk_bits_masked) {
     unsigned char *buf;
     wsfix_fill_v3(&w, &bp);
     w.goals[BODY_SUN] = 0x07;       // land + flag can't happen at the Sun
-    w.goals[BODY_EARTH] = 0xF9;     // junk high bits
+    w.goals[BODY_EARTH] = 0xF9;     // has RETURN: never possible on Earth, which is home
     n = wsfmt_encoded_size(&w, &bp);
     buf = (unsigned char *)malloc(n);
     CHECK(wsfmt_encode(&w, &bp, "G", buf, n) == n);
     CHECK(wsfmt_decode(buf, n, &got, &gbp, name) == WSF_OK);
-    CHECK(got.goals[BODY_SUN] == 0x01 && got.goals[BODY_EARTH] == 0x01);
+    CHECK(got.goals[BODY_SUN] == 0x01 && got.goals[BODY_EARTH] == (0xF9 & ~(1 << GOAL_RETURN)));
     free(buf);
 }

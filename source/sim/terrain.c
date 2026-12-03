@@ -3,6 +3,8 @@
 // cells around the body, so height(ang) == height(ang + 2*pi) exactly.
 // Octave wavelengths are real metres (120 km, 20 km, 2 km, 200 m, 25 m), with a
 // low "continent" octave modulating the hills (plains vs hilly regions).
+// Titan has long dunes: gentle up the wind side, steep down the far side, in fields with
+// flat ground between them.
 // Airless bodies get craters at three cell scales (rim + bowl, C1 profile).
 // Earth has an exactly flat launch pad around TERRAIN_PAD_ANGLE.
 // Lookups go through a lazy tile cache (see "Height cache" below): exact noise samples
@@ -26,6 +28,10 @@ static const double k_crProb[T_CRS] = { 0.55, 0.5, 0.45 };
 // Earth sea level: ~36 % of the ground lies below it; the pad (-255 m) stands 45 m above
 // it with the nearest coast ~2 km away.
 #define EARTH_SEA_LEVEL (-300.0)
+// Titan's dunes: ridge to ridge (m), tallest crest (m), share of a dune that is the gentle side.
+#define DUNE_LEN 460.0
+#define DUNE_H 34.0
+#define DUNE_RISE 0.68
 #define TC_SPACING 1.0    // m: widest gap between exact cache samples
 #define TC_TILE_LG 4      // 16 sample gaps per cache tile
 #define TC_SLOTS_LG 8     // 256 tiles held (direct mapped): 256 * 148 B = 37 KB
@@ -42,6 +48,8 @@ typedef struct {
     uint32_t crThr[T_CRS]; // crater present if cell hash < threshold
     uint32_t crSalt[T_CRS];
     double crDepth;       // depth factor * craterAmt
+    int duneN;            // dunes around the body (0 if none)
+    uint32_t duneSalt;
     int shadeN;
     uint32_t shadeSalt;
     uint32_t tcN;         // cache samples around the body (power of two)
@@ -51,7 +59,7 @@ static TerrCfg s_cfg[BODY_COUNT];
 static int s_ready;
 static double s_padH[TERRAIN_MAX_PADS], s_padDh; // raw Earth height at each pad centre (constant)
 static int s_padDone[TERRAIN_MAX_PADS];
-static int s_pads = 1;         // pads in use (multiplayer turns the second on)
+static int s_pads = 1;         // pads in use (multiplayer turns the others on)
 
 static int cells_for(double circ, double len) {
     double n = floor(circ / len + 0.5);
@@ -81,6 +89,8 @@ static void terrain_setup(void) {
         }
         c->crDepth = CRATER_DEPTH * bd->craterAmt;
         c->on = bd->hasSurface && (bd->terrainAmp > 0.0 || c->ncr > 0);
+        c->duneN = b == BODY_TITAN ? cells_for(circ, DUNE_LEN) : 0;
+        c->duneSalt = hash32(seed ^ 0xd1u);
         c->shadeN = cells_for(circ, 3000.0);
         c->shadeSalt = hash32(seed ^ 0x27d4eb2fu);
         c->tcN = 1u << TC_TILE_LG;
@@ -133,6 +143,27 @@ static double crater(const TerrCfg *c, int k, double a01, double *d) {
     return Hr * (1.0 - smooth01(x - 1.0));
 }
 
+// Dune height (m) at a01, *d = dh/da01. Zero, with zero slope, at both feet of every dune and
+// outside the dune fields (about 60 % of the ground).
+static double dune(const TerrCfg *c, double a01, double *d) {
+    double u = a01 * c->duneN, f, dv, v, w, dw, x, dx, amp, p, dp;
+    int i = (int)u;
+    *d = 0.0;
+    v = (vnoise(a01, c->n[1], c->duneSalt, &dv) + 0.25) * 1.6;
+    if (v <= 0.0) return 0.0;
+    w = v >= 1.0 ? 1.0 : smooth01(v);
+    dw = v >= 1.0 ? 0.0 : smooth01_d(v) * dv * 1.6;
+    f = u - i;
+    if (i >= c->duneN) i -= c->duneN;
+    amp = DUNE_H * (0.35 + 0.65 * hash_unit(hash32((uint32_t)i + c->duneSalt)));
+    x = f < DUNE_RISE ? f / DUNE_RISE : (1.0 - f) / (1.0 - DUNE_RISE);
+    dx = f < DUNE_RISE ? 1.0 / DUNE_RISE : -1.0 / (1.0 - DUNE_RISE);
+    p = amp * smooth01(x);
+    dp = amp * smooth01_d(x) * dx * c->duneN;
+    *d = p * dw + dp * w;
+    return p * w;
+}
+
 // Unpadded height at a01, slope in m per unit a01.
 static double raw_height(const TerrCfg *c, double a01, double *dh) {
     double d0, d1, d2, d3, d4, v0, v1, v2, m, dm, h, s, cd;
@@ -150,6 +181,10 @@ static double raw_height(const TerrCfg *c, double a01, double *dh) {
     s += c->amp[3] * d3 + c->amp[4] * d4;
     for (k = 0; k < c->ncr; k++) {
         h += crater(c, k, a01, &cd);
+        s += cd;
+    }
+    if (c->duneN) {
+        h += dune(c, a01, &cd);
         s += cd;
     }
     *dh = s;
@@ -175,6 +210,7 @@ typedef struct {
     float d[(1 << TC_TILE_LG) + 1];   // m per sample gap
 } TcSlot;
 
+_Static_assert(BODY_COUNT <= 16, "the cache key holds the body in 4 bits");
 static TcSlot s_tc[TC_SLOTS];
 static int s_tcOff;            // test hook: 1 = bypass the cache (before/after benchmark)
 
@@ -246,13 +282,14 @@ double terrain_height_slope(int body, double ang, double *slope) {
 }
 
 double terrain_pad_angle(int pad) {
-    return pad <= 0 ? TERRAIN_PAD_ANGLE : TERRAIN_PAD_ANGLE + TERRAIN_PAD2_ARC / g_bodies[BODY_EARTH].radius;
+    if (pad > TERRAIN_MAX_PADS - 1) pad = TERRAIN_MAX_PADS - 1;
+    return pad <= 0 ? TERRAIN_PAD_ANGLE : TERRAIN_PAD_ANGLE + (double)pad * TERRAIN_PAD2_ARC / g_bodies[BODY_EARTH].radius;
 }
 
 int terrain_pads(void) { return s_pads; }
 
 void terrain_set_pads(int n) {
-    s_pads = n >= 2 ? 2 : 1;
+    s_pads = n < 1 ? 1 : n > TERRAIN_MAX_PADS ? TERRAIN_MAX_PADS : n;
     memset(s_tc, 0, sizeof s_tc);   // the cache holds the raw noise, but a clean start costs nothing
     memset(s_padDone, 0, sizeof s_padDone);
 }

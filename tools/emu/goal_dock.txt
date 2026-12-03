@@ -1,0 +1,44 @@
+# docked: the FUEL button off, IN, OUT, off; goals table; the DOCK goal
+cmd dockcraft
+wait 20
+cmd tp Earth orbit
+wait 30
+cmd zoom 14
+press A
+wait 10
+cmd throttle 1
+wait 420
+cmd throttle 0
+wait 10
+cmd tp Earth orbit
+wait 30
+cmd dockspawn 2.5 0.5
+wait 300
+shot goal_docked
+touch 67 212 2
+wait 15
+shot goal_fuel_off
+cmd fui
+touch 177 160 2
+wait 100
+shot goal_fuel_in
+touch 177 160 2
+wait 60
+shot goal_fuel_out
+wait 300
+shot goal_fuel_out2
+touch 177 160 2
+wait 20
+shot goal_fuel_stop
+press START
+wait 12
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot goal_pause
+press A
+wait 15
+shot goal_table
+quit

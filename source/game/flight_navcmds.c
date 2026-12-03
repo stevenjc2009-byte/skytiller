@@ -4,6 +4,7 @@
 //   nav off            close the panel
 //   autopilot on|off   the DEBUG MENU AUTOPILOT toggle
 //   fly BODY           what FLY HERE AUTOMATICALLY does (flight_ap_start)
+//   land               what LAND HERE does (flight_ap_start_land)
 //   apstop             what a player key does while it flies (AUTOPILOT OFF)
 //   apstate            log autopilot phase, status, SOI, Pe, Ap, warp
 //   navcraft           launch the host tests' transfer rocket (tests/test_transfer.c
@@ -68,6 +69,7 @@ static bool nav_cmd(const char *t) {
     if (strcmp(t, "navcraft") == 0) { nav_craft(); return true; }
     if (strcmp(t, "apstate") == 0) { flight_ap_log_state(w); return true; }
     if (strncmp(t, "toggle ", 7) == 0) { flight_act_toggle((PartKind)atoi(t + 7), "PART"); return true; }
+    if (strcmp(t, "land") == 0) { log_printf("ncmd: land -> %d", flight_ap_start_land(w)); return true; }
     if (strcmp(t, "rcs") == 0) { flight_act_rcs(); return true; }
     if (strcmp(t, "apstop") == 0) { flight_ap_stop(1); return true; }
     if (strcmp(t, "autopilot on") == 0 || strcmp(t, "autopilot off") == 0) {

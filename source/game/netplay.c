@@ -1,5 +1,6 @@
 // netplay.c - see netplay.h. The pure parts are in netplay_logic.c.
 #include "netplay.h"
+#include "netteam.h"
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -13,11 +14,12 @@
 #include "../platform/log.h"
 #include "../render/fx.h"
 #include "../sim/blueprint.h"
+#include "../sim/goals.h"
 #include "../sim/terrain.h"
 #include "../ui/ui.h"
 
 static NplStash *s_stash;      // the single player flight while a session runs
-static MvNode *s_node;         // and the burn planned on its map
+static MvPlan *s_plan;         // and the burns planned on its map
 static const NetSync *s_sync;  // the session g_game.world belongs to
 static int s_hadPlayer;        // that session has joined once
 static int s_stepped;          // the scene stepped the world this step
@@ -38,7 +40,7 @@ static int in_flight(void) {
 static void new_session(const NetSync *s) {
     s_sync = s;
     s_hadPlayer = s_lost = s_refused = s_rideUid = 0;
-    terrain_set_pads(2);
+    terrain_set_pads(TERRAIN_MAX_PADS);
     fx_clear();
 }
 
@@ -46,10 +48,10 @@ static void restore(void) {
     npl_end(&g_game, s_stash);
     s_stash = NULL;
     s_sync = NULL;
-    if (s_node) g_node = *s_node;
-    else g_node.has = 0;
-    free(s_node);
-    s_node = NULL;
+    if (s_plan) g_plan = *s_plan;
+    else memset(&g_plan, 0, sizeof g_plan);
+    free(s_plan);
+    s_plan = NULL;
     terrain_set_pads(1);
     fx_clear();
     log_printf("netplay: session over, single player flight back (active=%d t=%.1f)", g_game.flightActive, g_game.world.time);
@@ -66,9 +68,9 @@ static void edges(void) {
             netgame_stop();
             return;
         }
-        s_node = malloc(sizeof *s_node);
-        if (s_node) *s_node = g_node;
-        g_node.has = 0;
+        s_plan = malloc(sizeof *s_plan);
+        if (s_plan) *s_plan = g_plan;
+        memset(&g_plan, 0, sizeof g_plan);
         new_session(s);
         log_printf("netplay: session begins, single player flight put aside");
         return;
@@ -87,6 +89,7 @@ void netplay_settle(int fromFlight) {
 
 void netplay_frame(void) {
     edges();
+    netteam_frame();
     if (!g_game.online) return;
     if (!netgame_on()) {
         if (!in_flight()) restore();
@@ -180,10 +183,11 @@ void netplay_ap_warp(World *w) {
 // Warp must end at TIME WARP HERE's point and a little before a planned burn (the order takes a moment).
 static void plan_stops(const World *w) {
     NetSync *s = sync_online();
+    const MvNode *n = &g_plan.n[0];
     double t = mv_warp_time(), b;
     if (!s) return;
-    if (g_node.has && g_node.serial == w->serial && isfinite(g_node.burnTime)) {
-        b = g_node.t - 0.5 * g_node.burnTime - NODE_EARLY;
+    if (g_plan.count > 0 && !n->bad && n->serial == w->serial && isfinite(n->burnTime)) {
+        b = n->t - 0.5 * n->burnTime - NODE_EARLY;
         if (b > w->time && b < t) t = b;
     }
     netsync_stop_at(s, t);
@@ -214,7 +218,7 @@ int netplay_pad(char *msg, int n) {
     int r;
     if (!spawn_on_pad()) return NPL_PAD_FREE;   // the launch itself says NOT CONNECTED
     r = npl_pad_state(&g_game.world, &s_c);
-    if (r == NPL_PAD_TAKEN) snprintf(msg, (size_t)n, "PAD BLOCKED BY %s", netplay_other());
+    if (r == NPL_PAD_TAKEN) snprintf(msg, (size_t)n, "PAD BLOCKED BY %s", netplay_name(npl_pad_taker(&g_game.world, &s_c)));
     if (r == NPL_PAD_MINE) snprintf(msg, (size_t)n, "YOUR CRAFT IS ON THE PAD");
     return r;
 }
@@ -232,7 +236,7 @@ int netplay_launch(char *msg, int n) {
         idx = netsync_launch(netgame_sync(), &s_c);
     }
     if (idx < 0) {
-        if (idx == -2) snprintf(msg, (size_t)n, "PAD BLOCKED BY %s", netplay_other());
+        if (idx == -2) snprintf(msg, (size_t)n, "PAD BLOCKED BY %s", netplay_name(npl_pad_taker(w, &s_c)));
         else snprintf(msg, (size_t)n, "TOO MANY CRAFTS: %d", w->net.cap);
         log_printf("netplay: launch refused: %s", msg);
         return -1;
@@ -248,7 +252,7 @@ int netplay_fly(World *w, int idx) {
     if (!g_game.online) { world_set_active(w, idx); return 1; }
     if (idx < 0 || idx >= WORLD_MAX_CRAFTS || !w->crafts[idx].alive) return 0;
     if (w->crafts[idx].remote) {
-        snprintf(b, sizeof b, "THAT IS THE CRAFT OF %s", netplay_other());
+        snprintf(b, sizeof b, "THAT IS THE CRAFT OF %s", netplay_name(w->crafts[idx].remote));
         flight_msg(b, UI_BAD);
         return 0;
     }
@@ -281,11 +285,11 @@ int netplay_refuse(void) {
     return 1;
 }
 
-const char *netplay_other(void) {
+const char *netplay_name(int player) {
     static char b[NET_NAME_LEN];
-    const char *s = netgame_other_name();
+    const char *s = netgame_name(player);
     int i;
-    if (!s[0]) return "THE OTHER PLAYER";
+    if (!s[0]) return "ANOTHER PLAYER";
     for (i = 0; s[i] && i < (int)sizeof b - 1; i++) b[i] = (s[i] >= 'a' && s[i] <= 'z') ? (char)(s[i] - 32) : s[i];
     b[i] = 0;
     return b;
@@ -328,11 +332,12 @@ int netplay_no_crash(World *w) {
     g_fl.prevValid = 0;
     if (s_rideUid == w->crafts[i].uid) return 1;
     s_rideUid = w->crafts[i].uid;
+    if (goals_ride_docked(w, i, netgame_sync()->player)) flight_msg("GOAL: DOCK", UI_GOOD);
     flight_ap_stop(0);
     g_fl.camUid = 0;
     g_fl.activeUid = 0;   // the camera is fitted again when I fly again
     flight_view_fit_zoom();
-    snprintf(b, sizeof b, "%s IS FLYING NOW", netplay_other());
+    snprintf(b, sizeof b, "%s IS FLYING NOW", netplay_name(w->crafts[i].remote));
     flight_msg(b, UI_ACCENT);
     log_printf("netplay: riding craft %d uid %d", i, s_rideUid);
     return 1;

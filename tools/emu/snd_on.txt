@@ -1,0 +1,88 @@
+# Sound on ("snd dsp" below = stand-in chip program): what plays when. Nothing can be heard
+# here; the log lines "snd:" are the check.
+cmd snd dsp
+wait 120
+log == menu music
+cmd snd state
+wait 60
+cmd snd state
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot snd_on_settings
+log == volume down by touch, up by key, off and back
+touch 180 60 2
+wait 20
+shot snd_on_settings_5
+touch 290 60 2
+wait 20
+press DDOWN
+press DLEFT
+wait 10
+press DLEFT
+wait 10
+press DLEFT
+wait 10
+press DLEFT
+wait 10
+press DLEFT
+wait 90
+shot snd_on_music_off
+cmd snd state
+press DRIGHT
+wait 6
+press DRIGHT
+wait 6
+press DRIGHT
+wait 6
+press DRIGHT
+wait 6
+press DRIGHT
+wait 60
+shot snd_on_music_5
+cmd snd state
+log == launch
+cmd demo basic
+wait 40
+hold X 80
+release X
+press A
+wait 90
+cmd snd state
+log == pause: engine must stop
+press START
+wait 40
+cmd snd state
+press START
+wait 40
+log == back: engine again
+cmd snd state
+log == HOME and back while the engine runs
+cmd snd suspend
+wait 60
+cmd snd state
+cmd snd resume
+wait 60
+cmd snd state
+log == map: goes on
+press SELECT
+wait 30
+cmd snd state
+press SELECT
+wait 20
+log == throttle 0
+cmd throttle 0
+wait 40
+cmd snd state
+cmd throttle 1
+wait 30
+log == leave the flight with the engine on
+cmd snd state
+cmd scene menu
+wait 60
+cmd snd state
+quit

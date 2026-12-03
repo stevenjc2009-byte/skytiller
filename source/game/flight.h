@@ -21,12 +21,12 @@ typedef struct {
     int camUid;               // uid of the craft the camera follows (0 = active)
     int activeUid;            // uid of the active craft last step (detect switches)
     int mapOpen;
+    int stagedFlag;           // a stage fired since the sound step last ran (the stage click)
     int padLock;              // circle pad ignored since the map was open, until it is back in the middle
     int paused, pauseSel;
     int goalsOpen;            // pause menu > GOALS screen showing (goals_view.c)
     char pauseNote[28];       // one line under PAUSED (QUICKLOAD could not load)
     float destroyedT;         // seconds since the active craft was lost (<0 = fine)
-    int stagedNum;            // stage fired this step (-1 none)
     int wasGrounded;
     // g-force from the velocity change between steps
     double prevT;
@@ -59,6 +59,8 @@ void flight_reset_state(void);      // fresh camera/HUD state for the current wo
 int flight_cam_index(void);         // craft index the camera follows (-1 none)
 int flight_active_ok(void);         // active craft exists and is controllable
 void flight_act_stage(void);
+void flight_act_abort(void);            // asks first; a second call within 3 s fires the pod away
+void flight_abort_draw(float x, float y, float w, float h);
 void flight_act_warp(int delta);
 void flight_act_sas(void);
 void flight_act_sas_mode(int mode);  // SasMode (resources.h); also turns SAS on
@@ -83,6 +85,7 @@ void flight_act_save(void);
 void flight_idle_step(float dt);           // one step without the player's keys (multiplayer never pauses)
 // flight_dock.c - docking (GAME-3)
 void flight_act_undock(void);              // undock the active craft at its docked port pair
+void flight_act_fuel(void);                // move fuel over the docked join: off, in, out (GAME-4)
 void flight_act_transfer(void);            // one crew member from the EVA pod to another pod
 int flight_is_docked(const Craft *c);      // c holds a docked port pair
 int flight_can_transfer(const Craft *c);   // two pods, someone aboard, a seat to spare
@@ -98,9 +101,13 @@ int flight_quickload_busy(void);
 // Can the active astronaut board something right now (pod with a free seat in reach)?
 int flight_board_near(void);
 
+// flight_snd.c
+void flight_snd_step(const World *w);  // after world_step, before the events are cleared
+
 // flight_view.c - camera + world drawing (top screen)
 void flight_view_fit_zoom(void);
 void flight_view_update(float dt);
+void flight_view_crash(const WorldEvent *e);   // shakes the view (flight_shake.h)
 void flight_view_draw(void);
 void flight_cycle_target(void);
 

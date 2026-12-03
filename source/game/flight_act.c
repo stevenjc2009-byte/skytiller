@@ -30,17 +30,19 @@ static Craft *active_craft(void) {
 void flight_act_stage(void) {
     World *w = &g_game.world;
     Craft *c = active_craft();
+    int stage;
     if (!c || c->kind != CRAFT_ROCKET) return;
     if (c->nextStage > craft_max_stage(c)) {
         flight_msg("NO STAGES LEFT", UI_DIM);
         return;
     }
     if (netplay_locked()) { netplay_set_warp(w, 0); return; }
-    g_fl.stagedNum = c->nextStage;
+    stage = c->nextStage;
     // On-rails time warp would freeze the new pieces in place: back to 1x first.
     if (w->warpIndex > WORLD_PHYS_WARP_MAX) w->warpIndex = 0;
     world_stage(w);
-    log_printf("flight: stage %d fired t=%.1f", g_fl.stagedNum + 1, w->time);
+    g_fl.stagedFlag = 1;
+    log_printf("flight: stage %d fired t=%.1f", stage + 1, w->time);
 }
 
 void flight_act_warp(int delta) {

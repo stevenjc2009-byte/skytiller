@@ -1,4 +1,4 @@
-// menu.c - main menu scene ("menu"): continue / build / load / settings.
+// menu.c - main menu scene ("menu"): continue / build / load / settings / tutorial / flight log.
 #include <3ds.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,18 +11,22 @@
 #include "../platform/updater.h"
 #include "../sim/blueprint.h"
 #include "../ui/ui.h"
+#include "builder_confirm.h"
 #include "game.h"
 #include "menu_common.h"
 #include "scene.h"
+#include "tutorial.h"
+#include "worldsave.h"
 #include "worldsave_fmt.h"
 
-enum { M_CONTINUE, M_BUILD, M_LOAD, M_MULTI, M_SETTINGS, M_UPDATE, M_COUNT };
+enum { M_CONTINUE, M_BUILD, M_LOAD, M_MULTI, M_SETTINGS, M_UPDATE, M_TUTOR, M_LOG, M_COUNT };
 
 static const char *const k_label[M_COUNT] = { "CONTINUE FLIGHT", "BUILD ROCKET", "LOAD FLIGHT", "MULTIPLAYER", "SETTINGS",
-                                             "UPDATE" };
+                                             "UPDATE", "TUTORIAL", "FLIGHT LOG" };
 static const int k_icon[M_COUNT] = { SPR_UI_PLAY, SPR_UI_LAUNCH, SPR_UI_LOAD, SPR_UI_CAT_COUPLING, SPR_UI_SETTINGS,
-                                     SPR_UI_ARROW_UP };
-static const char *const k_scene[M_COUNT] = { "flight", "builder", "saves", "netlobby", "settings", "update" };
+                                     SPR_UI_ARROW_UP, -1, -1 };
+static const char *const k_scene[M_COUNT] = { "flight", "builder", "saves", "netlobby", "settings", "update", "flight",
+                                             "flightlog" };
 
 static const char *const k_tips[] = {
     "STAGE ENGINES WITH A. SEPARATE EARLY, NOT LATE.",
@@ -40,14 +44,23 @@ static const char *const k_tips[] = {
 #define BTN_Y0 9.0f
 #define BTN_GAP 5.0f
 
+// The last four stand two in a row (no room for a picture beside the label).
+#define PAIRS M_SETTINGS
+#define PAIR_W 112.0f
+
 static int s_sel;
+static int s_replace;       // 1 while "REPLACE CURRENT FLIGHT?" is up (TUTORIAL over an unsaved flight)
 static float s_t;
 static int s_tip;
 static char s_flight[96];   // cached on enter: nothing here changes while the menu is up
 static char s_design[32];
 static char s_parts[40];
 
-static int enabled(int i) { return i != M_CONTINUE || g_game.flightActive; }
+static int enabled(int i)
+{
+    if (i == M_TUTOR) return !g_game.online;
+    return i != M_CONTINUE || g_game.flightActive;
+}
 
 static void step_sel(int dir)
 {
@@ -57,12 +70,20 @@ static void step_sel(int dir)
     }
 }
 
-static float btn_y(int i) { return BTN_Y0 + (float)i * (BTN_H + BTN_GAP); }
+static float btn_y(int i)
+{
+    int row = i < PAIRS ? i : PAIRS + (i - PAIRS) / 2;
+    return BTN_Y0 + (float)row * (BTN_H + BTN_GAP);
+}
+static int right_one(int i) { return i >= PAIRS && ((i - PAIRS) & 1); }
+static float btn_x(int i) { return right_one(i) ? BTN_X + PAIR_W + 6.0f : BTN_X; }
+static float btn_w(int i) { return i < PAIRS ? BTN_W : right_one(i) ? BTN_W - PAIR_W - 6.0f : PAIR_W; }
 
 static void menu_enter(void *arg)
 {
     (void)arg;
     s_t = 0.0f;
+    s_replace = 0;
     s_tip = (int)(timing_frame() % (unsigned)N_TIPS);
     s_sel = g_game.flightActive ? M_CONTINUE : M_BUILD;
     s_flight[0] = 0;
@@ -78,6 +99,11 @@ static void menu_enter(void *arg)
 static void activate(int i)
 {
     if (!enabled(i)) return;
+    if (i == M_TUTOR) {
+        if (worldsave_flight_unsaved() && !s_replace) { s_replace = 1; return; }   // it would be lost: ask
+        s_replace = 0;
+        if (tutorial_launch() != 0) return;
+    }
     scene_set_by_name(k_scene[i], NULL);
 }
 
@@ -85,13 +111,19 @@ static void menu_update(float dt)
 {
     s_t += dt;
     ui_update();
+    if (s_replace) {
+        int a = replace_confirm_input();
+        if (a > 0) activate(M_TUTOR);
+        else if (a < 0) s_replace = 0;
+        return;
+    }
     if (input_repeat(KEY_DUP, 20, 8)) step_sel(-1);
     if (input_repeat(KEY_DDOWN, 20, 8)) step_sel(1);
     if (input_pressed(KEY_A)) activate(s_sel);
     if (input_pressed(KEY_B)) scene_set_by_name("title", NULL);
     for (int i = 0; i < M_COUNT; i++) {
         if (!enabled(i)) continue;
-        if (ui_tap(BTN_X, btn_y(i), BTN_W, BTN_H)) { s_sel = i; activate(i); }
+        if (ui_tap(btn_x(i), btn_y(i), btn_w(i), BTN_H)) { s_sel = i; activate(i); }
     }
 }
 
@@ -123,16 +155,21 @@ static void menu_draw_bottom(void)
     menu_bottom_bg(s_t);
     for (int i = 0; i < M_COUNT; i++) {
         int flags = !enabled(i) ? UI_DISABLED : (i == s_sel ? UI_ON : 0);
-        float y = btn_y(i);
-        ui_button(BTN_X, y, BTN_W, BTN_H, -1, NULL, flags);
+        float x = btn_x(i), y = btn_y(i), w = btn_w(i);
+        ui_button(x, y, w, BTN_H, -1, NULL, flags);
         bool fresh = i == M_UPDATE && updater_state() == UPD_FOUND;
         uint32_t col = !enabled(i) ? UI_DIM : fresh ? UI_GOOD : (i == s_sel ? UI_ACCENT : UI_TEXT);
+        if (i >= PAIRS) {
+            font_draw(x + w * 0.5f, y + BTN_H * 0.5f - (fresh ? 5.0f : 0.0f), 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG,
+                      k_label[i]);
+            if (fresh) font_drawf(x + w * 0.5f, y + 21.0f, 1.0f, col, FONT_CENTER, "NEW: %s", updater_info()->verText);
+            continue;
+        }
         draw_sprite(SHEET_UI, k_icon[i], BTN_X + 28, y + BTN_H * 0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, col, false);
         font_draw(BTN_X + 56, y + BTN_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, k_label[i]);
-        if (fresh) font_drawf(BTN_X + BTN_W - 12, y + BTN_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_RIGHT, "NEW: %s",
-                              updater_info()->verText);
     }
     font_draw(BOT_W / 2, 228, 1.0f, UI_DIM, FONT_CENTER, "D-PAD MOVE   A SELECT   B BACK");
+    if (s_replace) replace_confirm_draw();
 }
 
 const Scene scene_menu = {

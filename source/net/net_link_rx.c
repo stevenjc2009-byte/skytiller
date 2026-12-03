@@ -150,7 +150,7 @@ int netlink_take(NetLink *l, const void *data, size_t n, uint32_t nowMs) {
     int rc, diff, rel = 0;
     if (n < NL_HDR || n > NET_MTU) return -1;
     nr_init(&r, data, n);
-    if (nr_u16(&r) != NET_MAGIC || nr_u8(&r) != NET_PROTO_VER || nr_u8(&r) != 0) return -1;
+    if (nr_u16(&r) != NET_MAGIC || nr_u8(&r) != NET_WIRE_VER || nr_u8(&r) != 0) return -1;
     token = nr_u32(&r);
     if (l->token && token != l->token) return -1;
     seq = nr_u16(&r);

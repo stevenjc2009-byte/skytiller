@@ -10,6 +10,7 @@ typedef enum {
     BODY_SUN = 0, BODY_MERCURY, BODY_VENUS, BODY_EARTH, BODY_MOON,
     BODY_MARS, BODY_PHOBOS, BODY_DEIMOS, BODY_JUPITER,
     BODY_IO, BODY_EUROPA, BODY_GANYMEDE, BODY_CALLISTO,
+    BODY_SATURN, BODY_TITAN,   // new bodies go at the END: saves and the net store these numbers
     BODY_COUNT
 } BodyId;
 

@@ -1,0 +1,63 @@
+cmd demo lander_top
+wait 20
+cmd land Titan
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Titan
+cmd land Titan 0.4
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Titan_0.4
+cmd land Titan 3.14
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Titan_3.14
+cmd land Titan 4.71
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Titan_4.71
+cmd land Mars
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Mars
+cmd land Mars 0.4
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Mars_0.4
+cmd land Mars 3.14
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Mars_3.14
+cmd land Mars 4.71
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Mars_4.71
+cmd land Callisto
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Callisto
+cmd land Callisto 0.4
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Callisto_0.4
+cmd land Callisto 3.14
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Callisto_3.14
+cmd land Callisto 4.71
+wait 150
+cmd zoom 0.5
+wait 60
+shot h_Callisto_4.71
+quit

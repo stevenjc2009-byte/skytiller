@@ -208,7 +208,7 @@ static void finish(TransferJob *j) {
                 strcpy(p->why, "MOON IN THE WAY");
             } else {
                 tEnd = pr.tEnter + 0.2 * (pr.tEnter - te);
-                p->encounter = orbit_find_encounter(&o2, te, tEnd, &child, &tE) && child == j->leg.tgt;
+                p->encounter = orbit_find_encounter(&o2, te + 1.0, tEnd, &child, &tE) && child == j->leg.tgt;
             }
         }
     }
@@ -335,6 +335,16 @@ static void step_one(TransferJob *j) {
             j->tPrev = t; j->fPrev = f; j->h *= 2.0;
         } else if (j->dirS > 0) {   // getting worse: search the other way
             j->dirS = -1; j->tPrev = j->bestV; j->fPrev = j->f0; j->h = j->h0;
+        } else if (j->leg.kind == LEG_SIBLING && !j->useDv) {
+            // A giant planet pulls a tangent arrival straight in whenever it leaves: the burn
+            // time cannot move the miss distance, a little more or less delta-v does.
+            j->useDv = 1;
+            j->dv0 = solve_only(j, j->bestT);
+            j->tPrev = j->bestV = 0.0;
+            j->fPrev = j->f0;
+            j->h = j->h0 = 1e-5 * j->dv0;
+            j->dirS = 1;
+            j->n = 0;
         } else {
             fail(j, "NO TRANSFER FOUND");
         }

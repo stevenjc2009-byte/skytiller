@@ -44,11 +44,10 @@ static double approach_speed(double e, double dB, double aEng, double aRcs, doub
 }
 
 // Where to fly while not in the funnel: the standoff point, or a waypoint round B's hull.
-static Vec2d goal_point(const Craft *c, const Craft *b, Vec2d pa, Vec2d W, double Rc, int *detour) {
+Vec2d dockap_goal_point(const Craft *b, Vec2d pa, Vec2d W, double Rc, int *detour) {
     Vec2d d = v2d_sub(W, pa), cl, n;
     double dd = v2d_len2(d), t, dist, dB = v2d_len(v2d_sub(pa, b->pos));
     *detour = 0;
-    (void)c;
     if (dB < 1.15 * Rc) {   // inside the keep-out circle: leave it radially first
         n = dB > 1.0 ? v2d_scale(v2d_sub(pa, b->pos), 1.0 / dB) : v2d(0.0, 1.0);
         *detour = 1;
@@ -70,11 +69,13 @@ void ap_dock_close(Autopilot *ap, const World *w, const Craft *c, const Craft *b
     Vec2d u, s, PA, PB, vPA, vPB, o, vo, offT, vT, vF, accT, aFF = v2d(0.0, 0.0), gA, aT, vcmd, W, G, loc, ex;
     double x, y, vx, vy, tol, q, vc, vlat, dB, aEng, aRcs, aAx, tau, Rc, rotT, off, wB, vmax, e, vcl, flip;
     int detour = 0, engine;
-    double mono, cap;
     char dd[16];
-    (void)dt;
-    res_pool_get(c, PC_MONO, &mono, &cap);
-    if (mono <= 0.0) { ap_abort(ap, "NO RCS FUEL"); return; }
+    if (!dockap_rcs_ok(c)) ds->noRcs = 1;
+    if (ds->noRcs) {
+        const char *why = dockap_why_norcs(c);
+        if (why) { ap_abort(ap, why); return; }
+        if (ap_dock_norcs(ap, w, c, b, dt, k)) return;
+    }
     if (!dock_face(b, ds->pb, &tb, &nb) || !dock_face(c, ds->pa, &ta, &na)) {
         if (!dockap_pick_ports(c, b, &ds->pa, &ds->pb) || !dock_face(b, ds->pb, &tb, &nb) || !dock_face(c, ds->pa, &ta, &na)) {
             ap_abort(ap, "NO PORT THAT FITS");
@@ -103,12 +104,12 @@ void ap_dock_close(Autopilot *ap, const World *w, const Craft *c, const Craft *b
     off = fabs(wrap_angle(rotT - c->rot));
     tol = 0.2 + 0.12 * fmax(x, 0.0);
     q = fabs(y) / tol;
-    if (!ds->corr && x > 5.0 && x < CORR_IN * ds->xh && q < 1.0 && fabs(vy) < 1.0 + 0.05 * x) ds->corr = 1;
-    if (ds->corr && (x < -0.6 || x > CORR_OUT * ds->xh)) ds->corr = 0;
+    if (!ds->noRcs && !ds->corr && x > 5.0 && x < CORR_IN * ds->xh && q < 1.0 && fabs(vy) < 1.0 + 0.05 * x) ds->corr = 1;
+    if (ds->corr && (ds->noRcs || x < -0.6 || x > CORR_OUT * ds->xh)) ds->corr = 0;
     offT = v2d_sub(PB, b->pos);
     accT = v2d_sub(grav(w, b->pos, c->soi), v2d_scale(offT, wB * wB));
     gA = grav(w, c->pos, c->soi);
-    engine = dB > RCS_FAR;
+    engine = dB > RCS_FAR || ds->noRcs;
     aAx = engine ? aEng : aRcs;
     if (aAx < 0.02) aAx = 0.02;
     tau = dB > 100.0 ? 6.0 : 3.0;
@@ -128,7 +129,7 @@ void ap_dock_close(Autopilot *ap, const World *w, const Craft *c, const Craft *b
         vT = v2d_add(vPB, vcmd);
     } else {   // fly to the standoff point in front of the port
         W = v2d_add(PB, v2d_scale(u, ds->xh));
-        G = goal_point(c, b, PA, W, Rc, &detour);
+        G = dockap_goal_point(b, PA, W, Rc, &detour);
         ex = v2d_sub(G, PA);
         e = v2d_len(ex);
         flip = ap_flip_time(c);
@@ -163,7 +164,7 @@ void ap_dock_close(Autopilot *ap, const World *w, const Craft *c, const Craft *b
         m = fmax(fabs(rx), fabs(ry));
         if (m > 1.0) { rx /= m; ry /= m; }
         ap_steer_w(c, rotT, wB, 0.0, k);
-        k->rcs = 1;
+        k->rcs = ds->noRcs ? 3 : 1;
         k->rcsX = (float)rx;
         k->rcsY = (float)ry;
         k->throttle = 0.0f;

@@ -57,6 +57,7 @@ typedef struct {
     uint8_t dockWith; // docking port: 1 + index of the port it is docked to, 0 = free
     uint8_t seated;   // pods: crew sitting in this pod (dock_crew.c keeps the total = Craft.crew)
     uint8_t owner;    // multiplayer: player who brought this part, 0 = the craft's owner. Not saved
+    uint8_t ship;     // which ship it came with (dock_ships.h): 0 = the craft's own, k + 1 = Craft.ships[k]. Saved (v7)
     float fuel;       // contents: kg propellant / mono / ore, or EC (see part_content)
     float temp;       // K
     float anim;       // 0..1 deploy animation (chutes, legs, fairing split); jet spool 0..1; control surface -1..1
@@ -71,6 +72,28 @@ typedef struct {
 } Part;
 
 typedef enum { CRAFT_ROCKET = 0, CRAFT_DEBRIS, CRAFT_ASTRONAUT } CraftKind;
+
+// Records of one craft's flights (flightlog.c). Zeroed = not flown yet.
+typedef struct {
+    int flown;        // 1 = has left the ground (the numbers below mean something)
+    int flying;       // 1 = in the air now, 0 = at rest on the ground or the sea
+    int body;         // where it was launched from: body (-1 = not known) ...
+    double ang;       // ... and polar angle there
+    double t0;        // world time this flight began
+    double topAlt;    // m above Earth's sea level
+    double topSpeed;  // m/s from the body it was near
+    double longest;   // s, longest flight from lift off to rest
+    double farLand;   // m from the launch place to the farthest landing
+    int by;           // multiplayer: player whose records these are, 0 = single player
+} FlightRec;
+
+#define CRAFT_SHIPS 12   // most ships docked on one craft that keep their own name and records
+// One of them (dock_ships.c): what it gets back when it undocks.
+typedef struct {
+    char name[16];
+    uint32_t been;    // as Craft.been
+    FlightRec rec;    // as Craft.rec
+} DockShip;
 
 typedef struct {
     int alive;
@@ -135,11 +158,18 @@ typedef struct {
     int floating;               // afloat on the sea, not touching the ground (grounded is set too)
     int legLean;                // legs.c: SAS leans this way (+1 CCW) to put a hanging foot down. Not saved
     float dockLock;             // s left before this craft may dock again (after undocking). Not saved
-    char dockName[16];          // name of the craft last docked on (dock_merge); undock gives it back
     // craft against craft (collide_craft.c). Transient, never saved.
     int ncGroup;                // crafts that split from one craft share this id (the origin craft's uid)
     float ncTime;               // s: > 0 they pass through each other; 0 .. -NC_SOFT_S they only push apart
     Vec2d shatterKick;          // m/s: what a craft hit adds to the pieces that fly off it this step
+    // the crash going on (collide.c). Transient, never saved: how many parts it broke, its hardest hit
+    // (m/s) and the world time of its last hard hit
+    int crashN;
+    float crashV;
+    double crashT;
+    // parts sorted by the last step's air (aero.c). Transient, never saved; aeroN = parts in it, 0 = none
+    int aeroN;
+    uint8_t aeroOrd[CRAFT_MAX_PARTS];
     // multiplayer (remote.c). Transient, never saved; all 0 in single player.
     int remote;                 // player id whose console runs this craft, 0 = mine
     Vec2d netAcc;               // remote: its acceleration without gravity (m/s^2, world axes)
@@ -152,6 +182,11 @@ typedef struct {
     double netHitT[2];          // the last real crash with them (world time) ...
     float netHitV[2];           // ... and its closing speed; 0 = none
     Vec2d netV0, netV1;         // remote, after a predicted hit: its speed before and after (from its body)
+    uint32_t been;              // goals.c: bit per body this craft has orbited or come down on. Saved (v7)
+    FlightRec rec;              // flightlog.c: the craft's own records. Saved (v7)
+    DockShip ships[CRAFT_SHIPS];   // dock_ships.h: the ships docked on this one. Saved (v7)
+    int fuelMove;               // dock_fuel.h: FMOVE_* while fuel moves over a docked join. Not saved
+    double fuelOwed;            // kg the float tanks rounded off while moving, paid back next step. Not saved
 } Craft;
 
 // What a part's `fuel` field holds (each part stores at most one resource):

@@ -19,7 +19,7 @@
 
 #define SCRIPT_PATH SAVE_ROOT "/autotest.txt"
 #define LOG_PATH SAVE_ROOT "/autotest.log"
-#define MAX_HANDLERS 16
+#define MAX_HANDLERS 24
 #define MAX_TIMED 8
 
 static char *s_script;          // whole file, lines split in place

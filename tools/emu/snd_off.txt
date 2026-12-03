@@ -1,0 +1,23 @@
+# No sound chip program on the card: the game runs, SETTINGS says NO SOUND.
+wait 90
+cmd snd state
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot snd_off_settings
+press DRIGHT
+touch 260 60
+wait 10
+cmd demo basic
+wait 40
+hold X 60
+release X
+press A
+wait 120
+shot snd_off_flight
+cmd snd state
+quit

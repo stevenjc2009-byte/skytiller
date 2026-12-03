@@ -1,0 +1,51 @@
+# MAP-2 in flight: AUTO BURN flies two planned burns in order; the status panel counts down to
+# the next one. Then CONTROL SHIP from the map in a real flight.
+cmd navcraft
+wait 20
+cmd orbit Earth 80000
+wait 30
+press SELECT
+wait 30
+cmd node new
+cmd node t 130
+wait 6
+cmd node pro 60
+wait 6
+cmd node add 1 1500
+cmd node pro 45
+wait 10
+cmd planstate
+shot apl_map
+cmd node exec
+wait 10
+press SELECT
+wait 30
+shot apl_flight_1
+wait 300
+cmd apstate
+wait 300
+cmd apstate
+shot apl_flight_3
+wait 300
+cmd apstate
+wait 300
+cmd apstate
+shot apl_flight_5
+wait 300
+cmd apstate
+shot apl_flight_6
+wait 300
+cmd apstate
+shot apl_flight_7
+wait 300
+cmd apstate
+wait 300
+cmd apstate
+shot apl_flight_9
+wait 300
+cmd apstate
+press SELECT
+wait 20
+cmd planstate
+shot apl_map_end
+quit

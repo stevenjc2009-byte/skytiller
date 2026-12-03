@@ -1,6 +1,6 @@
-// net_uds.h - local wireless between two 3DSes (UDS, nwm::UDS service).
+// net_uds.h - local wireless between two to four 3DSes (UDS, nwm::UDS service).
 //
-// Host: netuds_host() creates a 2-node network (host = node 1) and runs the relay in this same
+// Host: netuds_host() creates a 4-node network (host = node 1) and runs the relay in this same
 // 3DS: relay addresses are UDS node ids; the host's own game client talks to its relay through the
 // memory queue pair of net_local.h (node 1). Client: netuds_scan(), netuds_scan_get(), netuds_join().
 //   client side  : netuds_send / netuds_recv      (host: memory queue, joined client: radio to node 1)

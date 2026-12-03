@@ -179,3 +179,31 @@ TEST(ion_planner_dv_matches_builder) {
               (double)dv[0]);
     CHECK(isfinite(transfer_burn_time(&bp, 100.0)) && transfer_burn_time(&bp, 100.0) > 0.0);
 }
+
+// Jets give no rocket delta-v in the flight planner either (the builder leaves them out): a jet
+// plane has none, and a jet beside a rocket engine adds none and takes none of its fuel away.
+TEST(planner_leaves_jets_out) {
+    static Craft bp;
+    float dv[8], twr[8];
+    int tank, jet, n, i;
+    double have, sum = 0.0;
+    blueprint_clear(&bp);
+    CHECK(blueprint_place_root(&bp, P_POD1) == 0);
+    tank = blueprint_attach(&bp, P_TANK_1x4, 0, ATT_BOTTOM, 0.0f, 0);
+    jet = blueprint_attach(&bp, P_JET_S, tank, ATT_BOTTOM, 0.0f, 0);
+    CHECK(jet >= 0);
+    blueprint_autostage(&bp);
+    craft_recompute(&bp);
+    have = transfer_dv_have(&bp);
+    CHECK_MSG(have < 1.0, "jet only: planner says %.0f m/s", have);
+    CHECK(!isfinite(transfer_burn_time(&bp, 100.0)));
+    tank = blueprint_attach(&bp, P_TANK_1x4, jet, ATT_BOTTOM, 0.0f, 0);
+    CHECK(blueprint_attach(&bp, P_ENG_WREN, tank, ATT_BOTTOM, 0.0f, 0) >= 0);
+    blueprint_autostage(&bp);
+    craft_recompute(&bp);
+    n = craft_stage_stats(&bp, 9.80665f, dv, twr, 8);
+    for (i = 0; i < n; i++) sum += (double)dv[i];
+    have = transfer_dv_have(&bp);
+    CHECK(sum > 100.0);
+    CHECK_MSG(fabs(have - sum) < sum * 0.01, "planner %.1f builder %.1f", have, sum);
+}

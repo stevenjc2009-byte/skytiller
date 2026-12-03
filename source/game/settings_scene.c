@@ -1,4 +1,5 @@
-// settings_scene.c - "settings": show FPS, frame rate, invert rotation.
+// settings_scene.c - "settings": show FPS, frame rate, invert rotation, camera shake, debug menu, sound, music.
+// Two columns of up to four cells; the D-pad goes down the first, then the second.
 // Every change is applied at once and saved with game_settings_save().
 #include <3ds.h>
 #include <stdio.h>
@@ -6,34 +7,52 @@
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
+#include "../platform/audio.h"
 #include "../platform/input.h"
 #include "../ui/ui.h"
 #include "game.h"
 #include "menu_common.h"
 #include "scene.h"
 
-enum { S_FPS, S_RATE, S_INVERT, S_DEBUG, S_COUNT };
+enum { S_FPS, S_RATE, S_INVERT, S_SHAKE, S_DEBUG, S_SOUND, S_MUSIC, S_COUNT };
 
 #define ROW_X 14.0f
-#define ROW_W 292.0f
-#define ROW_H 30.0f
+#define ROW_W 142.0f
+#define ROW_H 33.0f
 #define ROW_Y0 40.0f
-#define ROW_GAP 5.0f
+#define ROW_GAP 3.0f
+#define COL_STEP 150.0f
+#define COL_ROWS 4
 #define BACK_Y 190.0f
 
-static const char *const k_name[S_COUNT] = { "SHOW FPS", "FRAME RATE", "INVERT ROTATION", "DEBUG MENU" };
+static const char *const k_name[S_COUNT] = { "SHOW FPS", "FRAME RATE", "INVERT ROTATION", "CAMERA SHAKE",
+                                           "DEBUG MENU", "SOUND EFFECTS", "MUSIC" };
 static const char *const k_help[S_COUNT] = {
     "SHOWS FPS, CPU TIME AND DRAW COUNT ON SCREEN.",
     "AUTO DROPS TO 30 FPS WHEN NEEDED. OLD 3DS: 30.",
     "FLIP LEFT/RIGHT ON THE CIRCLE PAD WHILE FLYING.",
+    "SHORT SHAKE AT LIFTOFF AND IN A CRASH.",
     "ADDS DEBUG TO THE FLIGHT PAUSE MENU: TELEPORT.",
+    "HOW LOUD ENGINES, CRASHES AND BUTTONS ARE.",
+    "HOW LOUD THE MUSIC IS.",
 };
 
 static int s_sel;
 static int s_saveFailed;   // last settings write failed (save_done, or it could not be queued)
 static float s_t;
 
-static float row_y(int i) { return ROW_Y0 + (float)i * (ROW_H + ROW_GAP); }
+static float row_x(int i) { return ROW_X + (float)(i / COL_ROWS) * COL_STEP; }
+static float row_y(int i) { return ROW_Y0 + (float)(i % COL_ROWS) * (ROW_H + ROW_GAP); }
+static bool is_volume(int i) { return i == S_SOUND || i == S_MUSIC; }
+
+static const char *volume_text(int v)
+{
+    static char buf[4];
+    if (audio_why_not()) return "NO SOUND";
+    if (v == 0) return "OFF";
+    snprintf(buf, sizeof buf, "%d", v);
+    return buf;
+}
 
 static const char *value_text(int i)
 {
@@ -42,6 +61,9 @@ static const char *value_text(int i)
     case S_FPS: return s->showFps ? "ON" : "OFF";
     case S_RATE: return s->fpsMode == 30 ? "30" : s->fpsMode == 60 ? "60" : "AUTO";
     case S_INVERT: return s->invertRotate ? "ON" : "OFF";
+    case S_SOUND: return volume_text(s->soundVol);
+    case S_MUSIC: return volume_text(s->musicVol);
+    case S_SHAKE: return s->noShake ? "OFF" : "ON";
     default: return s->debugMenu ? "ON" : "OFF";
     }
 }
@@ -56,6 +78,7 @@ static void save_done(bool ok, int user)
 static void change(int i, int dir)
 {
     Settings *s = &g_game.settings;
+    if (is_volume(i) && audio_why_not()) return;
     switch (i) {
     case S_FPS: s->showFps = !s->showFps; break;
     case S_RATE: {
@@ -65,9 +88,13 @@ static void change(int i, int dir)
         break;
     }
     case S_INVERT: s->invertRotate = !s->invertRotate; break;
+    case S_SOUND: s->soundVol = snd_vol_clamp(s->soundVol + dir); break;
+    case S_MUSIC: s->musicVol = snd_vol_clamp(s->musicVol + dir); break;
+    case S_SHAKE: s->noShake = !s->noShake; break;
     default: s->debugMenu = !s->debugMenu; break;
     }
     menu_apply_settings();
+    audio_play(SND_TAP, 1.0f);
     if (game_settings_save(save_done) != 0) s_saveFailed = 1;
 }
 
@@ -87,8 +114,17 @@ static void settings_update(float dt)
     if (input_repeat(KEY_DDOWN, 20, 8)) s_sel = (s_sel + 1) % S_COUNT;
     if (input_pressed(KEY_DLEFT)) change(s_sel, -1);
     if (input_pressed(KEY_DRIGHT | KEY_A)) change(s_sel, 1);
-    for (int i = 0; i < S_COUNT; i++)
-        if (ui_tap(ROW_X, row_y(i), ROW_W, ROW_H)) { s_sel = i; change(i, 1); }
+    if (is_volume(s_sel) && !input_pressed(KEY_DLEFT | KEY_DRIGHT)) {   // held: runs on
+        if (input_repeat(KEY_DLEFT, 20, 6)) change(s_sel, -1);
+        if (input_repeat(KEY_DRIGHT, 20, 6)) change(s_sel, 1);
+    }
+    for (int i = 0; i < S_COUNT; i++) {   // a volume: left half quieter, right half louder
+        float x = row_x(i), y = row_y(i), half = ROW_W * 0.5f;
+        if (!is_volume(i)) {
+            if (ui_tap(x, y, ROW_W, ROW_H)) { s_sel = i; change(i, 1); }
+        } else if (ui_tap(x, y, half, ROW_H)) { s_sel = i; change(i, -1); }
+        else if (ui_tap(x + half, y, half, ROW_H)) { s_sel = i; change(i, 1); }
+    }
     if (input_pressed(KEY_B) || ui_tap(ROW_X, BACK_Y, 120, 34))
         scene_set_by_name("menu", NULL);
 }
@@ -100,7 +136,8 @@ static void settings_draw_top(void)
     menu_rule(TOP_W / 2, 52, 100, RGB(170, 205, 255));
     ui_panel(50, 80, 300, 64);
     font_draw(200, 94, 1.0f, UI_ACCENT, FONT_CENTER, k_name[s_sel]);
-    font_draw(200, 114, 1.0f, UI_TEXT, FONT_CENTER, k_help[s_sel]);
+    font_draw(200, 114, 1.0f, UI_TEXT, FONT_CENTER,
+              is_volume(s_sel) && audio_why_not() ? audio_why_not() : k_help[s_sel]);
     if (s_saveFailed) font_draw(200, 128, 1.0f, UI_BAD, FONT_CENTER, "SAVE FAILED");
     else font_draw(200, 128, 1.0f, UI_DIM, FONT_CENTER, "CHANGES ARE SAVED AT ONCE");
     menu_fps_overlay(1);
@@ -112,12 +149,15 @@ static void settings_draw_bottom(void)
     menu_bottom_bg(s_t);
     menu_bottom_heading("SETTINGS");
     for (int i = 0; i < S_COUNT; i++) {
-        float y = row_y(i);
-        ui_button(ROW_X, y, ROW_W, ROW_H, -1, NULL, i == s_sel ? UI_ON : 0);
+        float x = row_x(i), y = row_y(i);
+        ui_button(x, y, ROW_W, ROW_H, -1, NULL, i == s_sel ? UI_ON : 0);
         uint32_t col = i == s_sel ? UI_ACCENT : UI_TEXT;
-        font_draw(ROW_X + 12, y + ROW_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, k_name[i]);
-        draw_rect(ROW_X + ROW_W - 90, y + 7, 1, ROW_H - 14, RGBA(255, 255, 255, 40));
-        font_draw(ROW_X + ROW_W - 45, y + ROW_H * 0.5f, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
+        font_draw(x + ROW_W * 0.5f, y + 4, 1.0f, col, FONT_CENTER, k_name[i]);
+        font_draw(x + ROW_W * 0.5f, y + 22, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
+        if (is_volume(i) && !audio_why_not()) {
+            font_draw(x + 18, y + 22, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER | FONT_BIG, "-");
+            font_draw(x + ROW_W - 18, y + 22, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER | FONT_BIG, "+");
+        }
     }
     ui_button(ROW_X, BACK_Y, 120, 34, -1, NULL, 0);
     draw_sprite(SHEET_UI, SPR_UI_BACK, ROW_X + 26, BACK_Y + 17, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, UI_TEXT, false);

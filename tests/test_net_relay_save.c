@@ -130,9 +130,9 @@ TEST(relay_load_refuses_sealed_damage) {
     n -= 1;
     memcpy(mod, buf, n); mod[c0] = 0; fix_crc(mod, n);                       // owner 0
     CHECK(relay_load(k2->relay, mod, n) == -1);
-    memcpy(mod, buf, n); mod[c0] = 3; fix_crc(mod, n);                       // owner 3
+    memcpy(mod, buf, n); mod[c0] = 5; fix_crc(mod, n);                       // owner 5
     CHECK(relay_load(k2->relay, mod, n) == -1);
-    memcpy(mod, buf, n); mod[c0 + 1] = 3; fix_crc(mod, n);                   // first 3
+    memcpy(mod, buf, n); mod[c0 + 1] = 5; fix_crc(mod, n);                   // first 5
     CHECK(relay_load(k2->relay, mod, n) == -1);
     memcpy(mod, buf, n); memcpy(mod + c1 + 4, buf + c0 + 4, 4); fix_crc(mod, n);   // two crafts, one uid
     CHECK(relay_load(k2->relay, mod, n) == -1);

@@ -52,7 +52,7 @@ TEST(dock_save_v6_roundtrips_docked_craft) {
     CHECK(dock_pairs(&w.crafts[ia]) == 1 && w.crafts[ia].parts[2].inv == 1);
     n = wsfmt_encoded_size(&w, &bpa);
     buf = (unsigned char *)malloc(n);
-    CHECK(wsfmt_encode(&w, &bpa, "DOCK", buf, n) == n && buf[4] == WSFMT_V_DOCK);
+    CHECK(wsfmt_encode(&w, &bpa, "DOCK", buf, n) == n && buf[4] == WSFMT_VERSION);
     memset(&got, 0xA5, sizeof got);
     CHECK(wsfmt_decode(buf, n, &got, &gbp, name) == WSF_OK);
     CHECK(memcmp(&w.crafts[ia], &got.crafts[ia], sizeof(Craft)) == 0);

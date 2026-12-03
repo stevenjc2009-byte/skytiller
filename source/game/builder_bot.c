@@ -4,6 +4,7 @@
 // dialogs and the menu. Tab icons: builder_icons.c.
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include "builder.h"
 #include "game.h"
 #include "../gfx/draw.h"
@@ -11,7 +12,9 @@
 #include "../gfx/sprites.h"
 #include "../render/craftdraw.h"
 #include "../sim/blueprint.h"
+#include "../sim/design_info.h"
 #include "../sim/part_class.h"
+#include "netteam.h"
 #include "worldsave_fmt.h"
 #include "../ui/ui.h"
 
@@ -116,6 +119,8 @@ static void draw_view(void) {
         font_draw(cx, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "DRAG ONE HERE");
         font_draw(cx, 120.0f, 1.0f, UI_DIM, FONT_CENTER, "FROM THE LIST");
     }
+    if (bp->nparts) bld_draw_marks(cam);
+    bld_draw_tags();
     bld_draw_ghost(cam);   // toasts and every readout are on the top screen
     rect_btn(bld_zoom_rect, 0, SPR_UI_ZOOM_IN, NULL, 0);
     rect_btn(bld_zoom_rect, 1, SPR_UI_ZOOM_OUT, NULL, 0);
@@ -192,11 +197,14 @@ static void draw_stage_list(void) {
         for (int i = 0; i < bp->nparts; i++) {
             if (bp->parts[i].stage != r) continue;
             if (shown >= 6) { more++; continue; }
-            craftdraw_part_icon(bp->parts[i].def, x, y + 4.0f, 14.0f, BL_SROW_H - 8.0f);
+            craftdraw_part_icon(bp->parts[i].def, x, y + 2.0f, 14.0f, 13.0f);
             x += 15.0f;
             shown++;
         }
-        if (more) font_drawf(x + 1.0f, y + BL_SROW_H * 0.5f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "+%d", more);
+        char dv[24];   // what this stage can do, under its parts
+        design_stage_text(bp, r, r < g_bld.nst ? g_bld.dv[r] : 0.0f, dv, sizeof dv);
+        font_draw(28.0f, y + 16.0f, 1.0f, strcmp(dv, "NO FUEL") ? UI_GOOD : UI_BAD, FONT_LEFT, dv);
+        if (more) font_drawf(x + 1.0f, y + 8.0f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "+%d", more);
         if (!shown) font_draw(30.0f, y + BL_SROW_H * 0.5f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "EMPTY");
     }
     float m = bl_stage_max_scroll(n);
@@ -233,9 +241,9 @@ static void draw_bar(void) {
 }
 
 static const char *const s_menuLabel[BMI_COUNT] = { "RESUME", "SAVE", "LOAD", "CLEAR",
-                                                     "AUTO STAGES", "FLIP PART", "QUIT" };
+                                                     "AUTO STAGES", "FLIP PART", "QUIT", "TEAM" };
 static const int s_menuIcon[BMI_COUNT] = { SPR_UI_PLAY, SPR_UI_SAVE, SPR_UI_LOAD, SPR_UI_TRASH,
-                                           SPR_UI_STAGE, -1, SPR_UI_BACK };
+                                           SPR_UI_STAGE, -1, SPR_UI_BACK, SPR_UI_EVA };
 
 static void draw_menu(void) {
     draw_rect(0.0f, 0.0f, 320.0f, 240.0f, RGBA(0, 0, 0, 150));
@@ -245,6 +253,7 @@ static void draw_menu(void) {
         float x, y, w, h;
         bld_menu_rect(k, &x, &y, &w, &h);
         int en = bld_menu_enabled(k);
+        if (k == BMI_TEAM && !en) continue;   // multiplayer only
         int pressed = en && ui_touching(x, y, w, h);
         draw_panel(x, y, w, h, pressed ? RGBA(70, 78, 88, 230) : UI_PANEL_FILL, UI_PANEL_EDGE);
         uint32_t col = en ? UI_TEXT : UI_DIM;
@@ -264,8 +273,13 @@ static void draw_modal(void) {
         draw_menu();
         return;
     }
+    if (g_bld.modal == BM_TEAM) {
+        netteam_draw();
+        return;
+    }
     draw_rect(0.0f, 0.0f, 320.0f, 240.0f, RGBA(0, 0, 0, 150));
-    ui_panel(34.0f, 36.0f, 252.0f, 172.0f);
+    int ld = g_bld.modal == BM_LOAD;   // LOAD is taller: the built-in designs sit above the slots
+    ui_panel(34.0f, ld ? 4.0f : 36.0f, 252.0f, ld ? 204.0f : 172.0f);
     if (g_bld.modal == BM_CLEAR) {
         font_draw(160.0f, 80.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, "CLEAR DESIGN?");
         font_draw(160.0f, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "EVERY PART WILL BE REMOVED.");
@@ -275,7 +289,7 @@ static void draw_modal(void) {
         return;
     }
     if (g_bld.modal == BM_REPLACE) {
-        font_draw(160.0f, 80.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, "REPLACE CURRENT DESIGN?");
+        font_draw(160.0f, 80.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, "REPLACE DESIGN?");
         font_draw(160.0f, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "YOUR UNSAVED CHANGES WILL BE LOST.");
         font_draw(160.0f, 122.0f, 1.0f, UI_DIM, FONT_CENTER, "A = YES   B = NO");
         rect_btn(bld_modal_rect, 7, SPR_UI_CHECK, "YES", 0);
@@ -298,7 +312,8 @@ static void draw_modal(void) {
         rect_btn(bld_modal_rect, 6, SPR_UI_CROSS, "NO", 0);
         return;
     }
-    font_draw(160.0f, 46.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG,
+    if (ld) bld_starter_draw();
+    font_draw(160.0f, ld ? 9.0f : 46.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG,
               g_bld.modal == BM_SAVE ? "SAVE DESIGN" : "LOAD DESIGN");
     for (int k = 0; k < BLD_SLOTS; k++) {
         float x, y, w, h;

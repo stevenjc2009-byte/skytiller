@@ -92,7 +92,7 @@ int netgame_start_guest(int scanIndex, const char *name) {
     g_ng.fail[0] = 0;
     clean_names(name, "");
     if (netuds_scan_get(scanIndex, &g) < 0) { set_fail("THAT GAME IS GONE"); return -1; }
-    if (!g.compatible) { set_fail(ng_refuse_words(NET_REFUSE_VERSION)); return -1; }
+    if (!g.compatible) { set_fail(ng_version_words(g.version, 1)); return -1; }
     if (netsoc_active()) netsoc_close();
     if (netuds_join(scanIndex, "") < 0) { set_fail(netuds_error()[0] ? netuds_error() : "NO LOCAL WIRELESS"); return -1; }
     if (fresh_sync() < 0) { netuds_close(); return -1; }
@@ -136,6 +136,7 @@ const char *netgame_problem(void) {
     f.mode = g_ng.mode;
     f.sync = g_ng.sync ? g_ng.sync->state : NS_OFF;
     f.refuse = g_ng.sync ? g_ng.sync->refuse : 0;
+    f.refuseVer = g_ng.sync ? g_ng.sync->refuseVer : 0;
     f.sock = netsoc_state();
     f.sockErr = netsoc_error();
     f.socRefused = netsoc_refused() > g_ng.refusedBase;
@@ -144,13 +145,9 @@ const char *netgame_problem(void) {
     return ng_problem_words(&f);
 }
 
-const char *netgame_other_name(void) {
-    NetStatus st;
-    int o;
-    netgame_status(&st);
-    if (st.state != NS_ON || st.player < 1 || st.player > NET_PLAYERS) return "";
-    o = NET_PLAYERS + 1 - st.player;
-    return st.who[o].connected ? g_ng.sync->who[o].name : "";
+const char *netgame_name(int player) {
+    if (!g_ng.sync || player < 1 || player > NET_PLAYERS) return "";
+    return g_ng.sync->who[player].name;
 }
 
 // ---- pump ----

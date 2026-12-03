@@ -1,5 +1,5 @@
-// test_builder_edit.c - builder redesign (BUILDER2): drag one part on its own with gap
-// close (source/sim/blueprint_edit.c), delete-by-drag zone, bigger view fit, stage list
+// test_builder_edit.c - builder redesign (BUILDER2): drag one part on its own, the
+// rest stays where it is (source/sim/blueprint_edit.c; gaps: test_builder_gap.c), delete-by-drag zone, bigger view fit, stage list
 // edits and the order the flight staging then fires (source/sim/staging.c).
 #include <math.h>
 #include <stdio.h>
@@ -7,6 +7,7 @@
 #include "test_flight_util.h"
 #include "sim/blueprint.h"
 #include "sim/blueprint_edit.h"
+#include "sim/blueprint_join.h"
 #include "sim/staging.h"
 #include "game/builder_logic.h"
 
@@ -36,83 +37,51 @@ static void pod_tanks_engine(Craft *bp) {
     blueprint_attach(bp, P_ENG_LUMEN, t2, ATT_BOTTOM, 0.0f, 0);
 }
 
-// Drag the middle tank to the top of the pod: only that part moves; its children stay.
+// Drag the middle tank to the top of the pod: only that part moves; nothing else does.
 TEST(bedit_move_single_part) {
-    static Craft bp, held;
+    static Craft bp, held, was;
     pod_tanks_engine(&bp);
+    was = bp;
     int t1 = find_def(&bp, P_TANK_2x4);
     int map[CRAFT_MAX_PARTS];
     CHECK(bpe_detach(&bp, t1, 1, &held, map) == 1);
     CHECK(held.nparts == 1 && held.parts[0].def == P_TANK_2x4 && held.parts[0].parent == -1);
-    CHECK(bp.nparts == 3 && connected(&bp));
+    CHECK(bp.nparts == 3 && bpj_pieces(&bp, NULL) == 2);
     CHECK(map[t1] == -1);
     int pod = find_def(&bp, P_POD1), t2 = find_def(&bp, P_TANK_2x2), e = find_def(&bp, P_ENG_LUMEN);
     CHECK(pod == 0 && map[0] == 0);
-    CHECK(bp.parts[t2].parent == pod && bp.parts[t2].attach == ATT_BOTTOM);
+    CHECK(bp.parts[t2].parent == -1 && bp.parts[t2].attach == ATT_ROOT);
     CHECK(bp.parts[e].parent == t2);
     // drop it on the pod's top node
     int idx = bpe_graft(&bp, &held, pod, ATT_TOP, 0.0f, 1);
     CHECK(idx >= 0);
-    CHECK(bp.nparts == 4 && connected(&bp));
+    CHECK(bp.nparts == 4 && bpj_pieces(&bp, NULL) == 2);
     CHECK(bp.parts[idx].def == P_TANK_2x4 && bp.parts[idx].parent == pod &&
           bp.parts[idx].attach == ATT_TOP);
     int kids = 0;
     for (int i = 0; i < bp.nparts; i++) kids += bp.parts[i].parent == idx;
     CHECK(kids == 0);   // the tank's old children did not come with it
-    const PartDef *pd = &g_parts[P_POD1], *td = &g_parts[P_TANK_2x4], *t2d = &g_parts[P_TANK_2x2];
-    CHECK_NEAR(bp.parts[idx].y, (pd->h + td->h) * 0.5f, 1e-4);
-    CHECK_NEAR(bp.parts[pod].x, 0.0, 1e-6);
+    CHECK_NEAR(bp.parts[idx].y, (g_parts[P_POD1].h + g_parts[P_TANK_2x4].h) * 0.5f, 1e-4);
     CHECK_NEAR(bp.parts[pod].y, 0.0, 1e-6);   // the ship did not move
-    CHECK_NEAR(bp.parts[t2].y, -(pd->h + t2d->h) * 0.5f, 1e-4);
+    CHECK_NEAR(bp.parts[t2].y, was.parts[2].y, 1e-6);
+    CHECK_NEAR(bp.parts[e].y, was.parts[3].y, 1e-6);
 }
 
-// pod / tank / engine: drag the tank off -> pod / engine, engine right under the pod.
-TEST(bedit_gap_close) {
-    static Craft bp, held;
-    blueprint_clear(&bp);
-    int pod = blueprint_place_root(&bp, P_POD1);
-    int t = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
-    blueprint_attach(&bp, P_ENG_LUMEN, t, ATT_BOTTOM, 0.0f, 0);
-    CHECK(bpe_detach(&bp, t, 0, &held, NULL) == 1);
-    CHECK(bp.nparts == 2 && connected(&bp));
-    int e = find_def(&bp, P_ENG_LUMEN);
-    CHECK(e == 1 && bp.parts[e].parent == 0 && bp.parts[e].attach == ATT_BOTTOM);
-    CHECK_NEAR(bp.parts[e].y, -(g_parts[P_POD1].h + g_parts[P_ENG_LUMEN].h) * 0.5f, 1e-4);
-    CHECK(find_def(&bp, P_TANK_2x4) < 0);
-}
-
-// Root: its first stack child becomes the new root; a root with no stack child cannot go.
-TEST(bedit_root_removal) {
-    static Craft bp, held;
-    blueprint_clear(&bp);
-    int pod = blueprint_place_root(&bp, P_POD1);
-    int t = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
-    blueprint_attach(&bp, P_ENG_LUMEN, t, ATT_BOTTOM, 0.0f, 0);
-    blueprint_attach(&bp, P_FIN, t, ATT_SIDE_R, 0.0f, 1);   // fins on the tank stay on it
-    CHECK(bpe_can_detach(&bp, 0));
-    CHECK(bpe_detach(&bp, 0, 1, &held, NULL) == 1);
-    CHECK(held.nparts == 1 && held.parts[0].def == P_POD1);
-    CHECK(bp.nparts == 4 && connected(&bp));
-    CHECK(bp.parts[0].def == P_TANK_2x4 && bp.parts[0].parent == -1 && bp.parts[0].attach == ATT_ROOT);
-    CHECK_NEAR(bp.parts[0].y, 0.0, 1e-6);
-    int e = find_def(&bp, P_ENG_LUMEN);
-    CHECK(bp.parts[e].parent == 0);
-    CHECK_NEAR(bp.parts[e].y, -(g_parts[P_TANK_2x4].h + g_parts[P_ENG_LUMEN].h) * 0.5f, 1e-4);
-    // lone root (with only fins): refused, nothing changes
-    static Craft one;
+// A part that (with its fins) is the whole design cannot go.
+TEST(bedit_lone_root) {
+    static Craft one, held;
     blueprint_clear(&one);
     blueprint_place_root(&one, P_TANK_2x4);
     blueprint_attach(&one, P_FIN, 0, ATT_SIDE_R, 0.0f, 1);
     CHECK(!bpe_can_detach(&one, 0));
     CHECK(bpe_detach(&one, 0, 1, &held, NULL) == 0);
     CHECK(one.nparts == 3);
+    CHECK(bpe_can_detach(&one, 1));
 }
 
-// Radial children of a dragged tank: re-homed to the part taking its place when they fit,
-// else they come with the dragged tank.
+// Surface parts of a dragged tank come with it; the same tank dropped in its place again has them.
 TEST(bedit_radial_children) {
     static Craft bp, held;
-    // pod / tank 2x4 (+2 fins) / tank 2x4 / engine: the fins move to the lower tank
     blueprint_clear(&bp);
     int pod = blueprint_place_root(&bp, P_POD1);
     int t1 = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
@@ -120,29 +89,11 @@ TEST(bedit_radial_children) {
     int t2 = blueprint_attach(&bp, P_TANK_2x4, t1, ATT_BOTTOM, 0.0f, 0);
     blueprint_attach(&bp, P_ENG_LUMEN, t2, ATT_BOTTOM, 0.0f, 0);
     CHECK(bp.nparts == 6);
-    CHECK(bpe_detach(&bp, t1, 1, &held, NULL) == 1);
-    CHECK(held.nparts == 1);
-    CHECK(bp.nparts == 5 && connected(&bp));
-    int nt = find_def(&bp, P_TANK_2x4), fins = 0;
-    for (int i = 0; i < bp.nparts; i++)
-        if (bp.parts[i].def == P_FIN) {
-            fins++;
-            CHECK(bp.parts[i].parent == nt);
-            CHECK_NEAR(bp.parts[i].attOff, -1.0, 1e-5);
-        }
-    CHECK(fins == 2);
-    // pod / tank 2x4 (+2 fins) / engine: the engine has no side surface -> fins come along
-    blueprint_clear(&bp);
-    pod = blueprint_place_root(&bp, P_POD1);
-    t1 = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
-    blueprint_attach(&bp, P_FIN, t1, ATT_SIDE_R, -1.0f, 1);
-    blueprint_attach(&bp, P_ENG_LUMEN, t1, ATT_BOTTOM, 0.0f, 0);
     CHECK(bpe_detach(&bp, t1, 1, &held, NULL) == 3);
     CHECK(held.nparts == 3 && held.parts[1].parent == 0 && held.parts[2].parent == 0);
-    CHECK(bp.nparts == 2 && connected(&bp) && find_def(&bp, P_FIN) < 0);
-    // and dropping it back brings both fins with it
+    CHECK(bp.nparts == 3 && find_def(&bp, P_FIN) < 0);
     int idx = bpe_graft(&bp, &held, find_def(&bp, P_ENG_LUMEN), ATT_BOTTOM, 0.0f, 1);
-    CHECK(idx >= 0 && bp.nparts == 5 && connected(&bp));
+    CHECK(idx >= 0 && bp.nparts == 6);
     int nf = 0;
     for (int i = 0; i < bp.nparts; i++) nf += bp.parts[i].def == P_FIN && bp.parts[i].parent == idx;
     CHECK(nf == 2);
@@ -192,11 +143,11 @@ TEST(bedit_delete_zone) {
     CHECK(bl_in_delete_zone(5.0f, BL_GRID_Y + BL_GRID_H - 1.0f));
     CHECK(!bl_in_delete_zone(BL_VIEW_X + 10.0f, 100.0f));          // the build view
     CHECK(!bl_in_delete_zone(30.0f, BL_BAR_Y + 10.0f));            // the bottom-left buttons
-    // and a deleted middle part leaves the rest joined
+    // and a deleted middle part leaves the rest
     static Craft bp;
     pod_tanks_engine(&bp);
     CHECK(bpe_detach(&bp, 1, 1, NULL, NULL) == 1);
-    CHECK(bp.nparts == 3 && connected(&bp));
+    CHECK(bp.nparts == 3);
 }
 
 // The build view takes the old tool strip and button bar: full height, fit uses it.

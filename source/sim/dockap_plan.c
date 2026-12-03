@@ -12,6 +12,7 @@
 #define NREF 8
 #define SLICE 16       // Lambert solves a frame (about 8 ms on the 3DS)
 #define WMIN 90.0      // s: least wait before the first burn (time to turn)
+#define NBLOCK 24       // orbits of waiting looked through: the next one only when the one before had no transfer
 #define TIME_COST 0.004   // m/s of delta-v a plan is charged per second it takes
 
 typedef struct {
@@ -63,12 +64,13 @@ int dockap_solve_leg(const Autopilot *ap, const World *w, const Craft *c, const 
 int dockap_plan_step(Autopilot *ap, const World *w, const Craft *c, const Craft *b) {
     DockAp *ds = &ap->dk;
     Leg g;
-    double pa, pb, wSpan, tMin, tMax, dvLimit;
+    double pa, pb, wSpan, w0, tMin, tMax, dvLimit;
     int n, N1 = NW * NT, N2 = NREF * NREF;
-    if (!leg_init(ap, w, c, b, &g)) { ds->bestCost = 1e30; return 1; }
+    if (!leg_init(ap, w, c, b, &g)) { ds->bestCost = 1e30; ds->block = 0; return 1; }
     pa = g.oa.period;
     pb = g.ob.period;
     wSpan = pa;
+    w0 = WMIN + (double)ds->block * pa;
     tMin = 0.1 * fmin(pa, pb);
     tMax = 1.15 * fmax(pa, pb);
     dvLimit = 0.8 * transfer_dv_have(c);
@@ -78,7 +80,7 @@ int dockap_plan_step(Autopilot *ap, const World *w, const Craft *c, const Craft 
         Vec2d d1, d2;
         if (ds->gi == N1) { ds->refW = ds->bestW; ds->refT = ds->bestT; }
         if (ds->gi < N1) {
-            W = WMIN + wSpan * (double)(ds->gi / NT) / (double)(NW - 1);
+            W = w0 + wSpan * (double)(ds->gi / NT) / (double)(NW - 1);
             T = tMin + (tMax - tMin) * (double)(ds->gi % NT) / (double)(NT - 1);
         } else {
             int k = ds->gi - N1;
@@ -96,5 +98,10 @@ int dockap_plan_step(Autopilot *ap, const World *w, const Craft *c, const Craft 
             ds->bestArr = v2d_len(d2);
         }
     }
-    return ds->gi >= N1 + N2;
+    if (ds->gi < N1 + N2) return 0;
+    if (ds->bestCost < 1e29 || ds->block + 1 >= NBLOCK ||
+        w->time - ds->tStart + w0 + 2.0 * wSpan + tMax > DOCK_MAX_RUN) { ds->block = 0; return 1; }
+    ds->block++;   // nothing in this orbit: look through the next one
+    ds->gi = 0;
+    return 0;
 }

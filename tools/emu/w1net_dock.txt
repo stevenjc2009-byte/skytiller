@@ -1,0 +1,26 @@
+# w1net_dock.txt - another player docks to my ship: HAND OVER with nobody aboard, then riding along.
+# Needs a local server (27300, code abc) and one bot that flies to the craft named DOCK A.
+wait 40
+cmd scene menu
+wait 10
+cmd net_set name
+cmd net_join 127.0.0.1:27300 abc
+cmd net_wait 20
+cmd dockcraft
+wait 40
+cmd orbit Earth 250000
+wait 60
+shot dk_alone
+touch 67 219 3
+wait 10
+shot dk_hand_nobody
+touch 160 217 3
+wait 1200
+shot dk_near
+wait 1200
+shot dk_docked
+# the bot docked to me, so it is the pilot and I ride: TEAM on the riding screen
+touch 160 134 3
+wait 15
+shot dk_ride_team
+quit

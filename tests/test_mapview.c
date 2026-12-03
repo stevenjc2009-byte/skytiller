@@ -73,14 +73,14 @@ TEST(mapview_cycle_list) {
     int l[BODY_COUNT], n;
     bodies_init();
     n = mv_cycle_list(BODY_EARTH, l);
-    CHECK(n == 7);
+    CHECK(n == 8);
     CHECK(l[0] == BODY_EARTH);
     CHECK(l[1] == BODY_MOON);
     CHECK(l[2] == BODY_SUN);
     n = mv_cycle_list(BODY_MARS, l);
     CHECK(l[0] == BODY_MARS && l[1] == BODY_PHOBOS && l[2] == BODY_DEIMOS && l[3] == BODY_SUN);
     n = mv_cycle_list(BODY_SUN, l);
-    CHECK(l[0] == BODY_SUN && n == 6);
+    CHECK(l[0] == BODY_SUN && n == 7);
     n = mv_cycle_list(BODY_MOON, l);
     CHECK(l[0] == BODY_MOON && l[1] == BODY_EARTH && l[2] == BODY_SUN);
     {   // no duplicates ever
@@ -90,4 +90,25 @@ TEST(mapview_cycle_list) {
             for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) CHECK(l[i] != l[j]);
         }
     }
+}
+
+// A planned burn has one name: what the map shows is what the autopilot says, also when the
+// first burn of two has been flown and one is left.
+TEST(mapview_node_one_name) {
+    int done, count, k;
+    char b[24], ap[24];
+    for (done = 0; done < 4; done++)
+        for (count = 1; count <= 4; count++)
+            for (k = 0; k < count; k++) {
+                int no = mv_node_no(count, done, k);
+                if (no > 0) snprintf(ap, sizeof ap, "NODE %d", no);   // autopilot_node.c
+                else snprintf(ap, sizeof ap, "NODE");
+                mv_fmt_node(b, (int)sizeof b, no);
+                CHECK_MSG(strcmp(b, ap) == 0, "map '%s' autopilot '%s'", b, ap);
+                CHECK(no == (count + done == 1 ? 0 : done + k + 1));
+            }
+    mv_fmt_node(b, (int)sizeof b, mv_node_no(1, 1, 0));
+    CHECK_MSG(strcmp(b, "NODE 2") == 0, "one of two left: '%s'", b);
+    mv_fmt_node(b, (int)sizeof b, mv_node_no(1, 0, 0));
+    CHECK_MSG(strcmp(b, "NODE") == 0, "only one: '%s'", b);
 }

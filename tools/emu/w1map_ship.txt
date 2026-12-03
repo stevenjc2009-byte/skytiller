@@ -1,0 +1,71 @@
+# ASK-3 CONTROL SHIP, MP-6 names of close ships, MAP-1 handles at the edges.
+cmd mapdemo
+wait 30
+shot sh_start
+cmd tapship 3
+wait 8
+shot sh_popup
+cmd planstate
+press B
+wait 6
+shot sh_closed
+cmd tapship 2
+wait 8
+shot sh_debris
+cmd tapship 3
+wait 8
+touch 206 85 3
+wait 8
+shot sh_taken
+cmd mapact 0
+cmd mapships
+cmd mapscale -5.2
+wait 12
+shot sh_names
+cmd mapscale -4.2
+cmd mapfollow
+wait 12
+shot sh_names_near
+cmd mapsel 4
+wait 10
+shot sh_names_sel
+cmd mapscale -6.5
+wait 10
+shot sh_names_far
+cmd tapship 4
+wait 8
+shot sh_remote
+press B
+wait 6
+# handles at the edges
+cmd mapact 0
+cmd mapsel 0
+cmd mapfocus Earth
+cmd mapscale -4.6
+wait 8
+cmd node new
+wait 14
+shot ed_free
+drag 250 180 177 180 20
+wait 10
+shot ed_left
+drag 250 180 250 73 20
+wait 10
+shot ed_topleft
+drag 160 190 314 190 20
+wait 4
+drag 160 190 314 190 20
+wait 10
+shot ed_topright
+drag 60 40 60 120 20
+wait 10
+shot ed_right
+drag 60 40 60 125 20
+wait 10
+shot ed_botright
+drag 300 60 146 60 20
+wait 4
+drag 300 60 146 60 20
+wait 10
+shot ed_botleft
+quit

@@ -1,6 +1,6 @@
 // flight_dockrigcmds.c - emulator test commands for the DOCK autopilot (AUTOTEST builds only):
 //   dockrigcraft            launch the TUG: pod1 / 1 m port / tank / mono tank / Wren / RCS quad / RTG
-//                           (then `cmd orbit Earth 250000` puts it in orbit)
+//                           (then `cmd orbit Earth 250000` puts it in orbit); dockrigcraft norcs: no RCS quads
 //   dockrigb PHASE ALT [K]  a second craft in a circular Earth orbit ALT km up, PHASE degrees
 //                           ahead of the active craft; K 0 = STATION (with a port), 1 = PROBE
 //                           (no port), 2 = a craft with a port but no RCS
@@ -35,9 +35,9 @@ static void rig_ship(Craft *bp, int port, int rcs, const char *name) {
     snprintf(bp->name, sizeof bp->name, "%s", name);
 }
 
-static void rig_craft(void) {
+static void rig_craft(int rcs) {
     char msg[48];
-    rig_ship(&g_game.blueprint, 1, 1, "TUG");
+    rig_ship(&g_game.blueprint, 1, rcs, "TUG");
     snprintf(g_game.bpName, sizeof g_game.bpName, "%s", g_game.blueprint.name);
     if (!blueprint_validate(&g_game.blueprint, msg, (int)sizeof msg) || game_launch(msg, (int)sizeof msg) != 0) {
         log_printf("drcmd: dockrigcraft failed: %s", msg);
@@ -97,7 +97,8 @@ static void rig_dbg(void) {
 static bool rig_cmd(const char *t) {
     double ph = 0.0, alt = 250.0;
     int kind = 0;
-    if (strcmp(t, "dockrigcraft") == 0) { rig_craft(); return true; }
+    if (strcmp(t, "dockrigcraft") == 0) { rig_craft(1); return true; }
+    if (strcmp(t, "dockrigcraft norcs") == 0) { rig_craft(0); return true; }
     if (strcmp(t, "dockrigdbg") == 0) { rig_dbg(); return true; }
     if (sscanf(t, "dockrigb %lf %lf %d", &ph, &alt, &kind) >= 2) { rig_b(ph, alt, kind); return true; }
     return false;

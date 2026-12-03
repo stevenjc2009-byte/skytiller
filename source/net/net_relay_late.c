@@ -9,7 +9,7 @@
 void rl_late_reset(RlSlot *s) {
     s->lateCraft = s->lateOwn = s->lateFlag = 0;
     s->ngone = 0;
-    s->latePlayers = 0;
+    s->latePlayers = s->lateRace = 0;
 }
 
 static int here(const NetRelay *r, int player) { return r->slot[player].connected && r->slot[player].established; }
@@ -70,6 +70,10 @@ void rl_pump_late(NetRelay *r, int player, uint32_t now) {
         n = rl_players_bytes(r, b, sizeof b);
         if (n && rl_put(r, player, NM_PLAYERS, b, (size_t)n, 1)) return;
         s->latePlayers = 0;
+    }
+    if (s->lateRace) {
+        if (rl_put_race(r, player)) return;
+        s->lateRace = 0;
     }
     while (s->ngone) {
         if (send5(r, player, NM_GONE, s->goneQ[0], s->goneWhy[0])) return;

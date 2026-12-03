@@ -11,6 +11,7 @@ double rock_chance(int body) {
     case BODY_MARS: return 0.42;
     case BODY_PHOBOS: case BODY_DEIMOS: return 0.36;
     case BODY_VENUS: return 0.32;
+    case BODY_TITAN: return 0.38;     // water ice cobbles
     case BODY_IO: case BODY_GANYMEDE: return 0.26;
     case BODY_EUROPA: return 0.10;
     case BODY_EARTH: return 0.05;

@@ -4,12 +4,14 @@
 #include "game.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
+#include "../platform/audio.h"
 #include "../platform/timing.h"
 #include "../ui/ui.h"
 
 void menu_apply_settings(void) {
     int m = g_game.settings.fpsMode;
     timing_force_mode(m == 30 || m == 60 ? m : 0);
+    audio_set_volume(g_game.settings.soundVol, g_game.settings.musicVol);
     gfx_set_clear_colors(RGB(0, 0, 4), RGB(4, 6, 10));
 }
 

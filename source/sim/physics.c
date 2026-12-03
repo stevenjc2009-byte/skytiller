@@ -182,6 +182,7 @@ void physics_step(World *w, int ci, double t, double dt) {
             if (co.hi > hi) hi = co.hi;
             v = v2d_add(v, v2d_scale(co.imp, 1.0 / m));   // broken parts took part of the hit
             angv += co.impT / I;
+            r = v2d_add(r, co.push);
             wet += co.wet;
             nsum = v2d_add(nsum, co.nsum);
         } else {
@@ -235,14 +236,16 @@ void physics_step(World *w, int ci, double t, double dt) {
             if (c->restFrames < 100000) c->restFrames++;
             if (c->restFrames == LAND_FRAMES) {
                 world_push_event(w, EV_LANDED, c->pos, c->vel, 0.0f, ci, -1);
-                if (c->kind == CRAFT_ROCKET) goals_mark(w, c->soi, GOAL_LAND, ci);
+                goals_landed(w, ci, 0);
             }
         } else if (c->restFrames < LAND_FRAMES) c->restFrames = 0;
     } else if (c->floating) {   // afloat: never held, splashed down once it has settled
         if (!walking && thrust <= 0.0 && v2d_len(v) < SEA_REST_V && fabs(angv) < SEA_REST_W) {
             if (c->restFrames < 100000) c->restFrames++;
-            if (c->restFrames == LAND_FRAMES)
+            if (c->restFrames == LAND_FRAMES) {
                 world_push_event(w, EV_LANDED, c->pos, c->vel, 0.0f, ci, -1);
+                goals_landed(w, ci, 1);
+            }
         } else if (c->restFrames < LAND_FRAMES) c->restFrames = 0;
     } else {
         c->restFrames = 0;

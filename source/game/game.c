@@ -3,9 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "flight_log.h"
 #include "game.h"
 #include "netplay.h"
 #include "scene.h"
+#include "../core/snd_logic.h"
 #include "../sim/bodies.h"
 #include "../sim/blueprint.h"
 #include "../platform/log.h"
@@ -23,11 +25,13 @@ extern const Scene scene_settings;
 extern const Scene scene_saves;
 extern const Scene scene_netlobby;
 extern const Scene scene_updater;
+extern const Scene scene_flightlog;
 extern const Scene scene_rendertest;
 
 void game_register_scenes(void) {
     const Scene *list[] = { &scene_menu, &scene_builder, &scene_flight,
-                            &scene_settings, &scene_saves, &scene_netlobby, &scene_updater, &scene_rendertest };
+                            &scene_settings, &scene_saves, &scene_netlobby, &scene_updater, &scene_rendertest,
+                            &scene_flightlog };
     for (unsigned i = 0; i < sizeof list / sizeof list[0]; i++)
         scene_register(list[i]);
     game_init();
@@ -43,7 +47,10 @@ void game_init(void) {
     planetdraw_init();
     fx_init();
     blueprint_clear(&g_game.blueprint);
+    g_game.settings.soundVol = SND_VOL_SOUND;
+    g_game.settings.musicVol = SND_VOL_MUSIC;
     game_settings_load();
+    flight_log_load();
     timing_force_mode(g_game.settings.fpsMode);   // 0 adaptive, 30, 60
 }
 
@@ -72,8 +79,8 @@ int game_settings_save(void (*done)(bool ok, int user)) {
     char *buf = malloc(CAP);
     if (!buf) return -1;
     Settings *s = &g_game.settings;
-    int n = snprintf(buf, CAP, "showFps %d\nfpsMode %d\ninvertRotate %d\ndebugMenu %d\n",
-                     s->showFps, s->fpsMode, s->invertRotate, s->debugMenu);
+    int n = snprintf(buf, CAP, "showFps %d\nfpsMode %d\ninvertRotate %d\ndebugMenu %d\nsoundVol %d\nmusicVol %d\nnoShake %d\n",
+                     s->showFps, s->fpsMode, s->invertRotate, s->debugMenu, s->soundVol, s->musicVol, s->noShake);
     if (n < 0 || n >= CAP) {
         free(buf);
         return -1;
@@ -87,12 +94,14 @@ int game_settings_load(void) {
     if (!buf) return -1;
     Settings *s = &g_game.settings;
     // Old files may still carry hudScale / tutorialSeen lines: unknown keys are ignored.
-    const char *keys[] = { "showFps", "fpsMode", "invertRotate", "debugMenu" };
-    int *vals[] = { &s->showFps, &s->fpsMode, &s->invertRotate, &s->debugMenu };
-    for (int i = 0; i < 4; i++) {
+    const char *keys[] = { "showFps", "fpsMode", "invertRotate", "debugMenu", "soundVol", "musicVol", "noShake" };
+    int *vals[] = { &s->showFps, &s->fpsMode, &s->invertRotate, &s->debugMenu, &s->soundVol, &s->musicVol, &s->noShake };
+    for (int i = 0; i < 7; i++) {
         const char *p = strstr(buf, keys[i]);
         if (p) sscanf(p + strlen(keys[i]), "%d", vals[i]);
     }
     free(buf);
+    s->soundVol = snd_vol_clamp(s->soundVol);
+    s->musicVol = snd_vol_clamp(s->musicVol);
     return 0;
 }

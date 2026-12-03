@@ -19,7 +19,7 @@ int netgame_on(void);                                        // 1 = a session ru
 int netgame_joined(void);                                    // 1 = joined and everything stored has arrived
 const char *netgame_problem(void);                           // plain words for the player, "" = fine
 void netgame_status(NetStatus *out);
-const char *netgame_other_name(void);                        // the other player's name, "" = alone
+const char *netgame_name(int player);                        // 1..NET_PLAYERS: the name, "" = unknown
 
 // ---- pump ----
 void netgame_frame(void);             // main.c, once per frame, every scene: wireless in, keep-alive out

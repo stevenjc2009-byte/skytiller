@@ -288,6 +288,33 @@ TEST(bpqr_rejects_bad_payloads) {
     CHECK(refused(t2, m));
 }
 
+// A root placed past 200 m passes the CRC but is refused (the save refuses it too).
+TEST(bpqr_rejects_far_root) {
+    static uint8_t raw[1500], mod[1500];
+    static char t2[BPQR_TEXT_MAX];
+    blueprint_clear(&s_a);
+    blueprint_place_root(&s_a, P_POD1);
+    int t = s_a.nparts++;   // a loose tank, so the code carries root positions
+    memset(&s_a.parts[t], 0, sizeof s_a.parts[t]);
+    s_a.parts[t].def = P_TANK_2x2;
+    s_a.parts[t].parent = -1;
+    s_a.parts[t].stage = -1;
+    s_a.parts[t].x = 50.0f;
+    int n = bpqr_pack(&s_a, "AB", s_txt, sizeof s_txt), k = (int)strlen(BPQR_PREFIX);
+    int nb = b45_dec(s_txt + k, n - k, raw);
+    CHECK(bpqr_unpack(s_txt, n, &s_b) == 0);
+    // format 0-3, parts-1 4-10, name length 11-14, "AB" 15-28, part 0: id 29-36, x 37-56
+    static const struct { int units; int ok; } c[] = { { 150, 1 }, { 199, 1 }, { 201, 0 }, { 400, 0 } };
+    for (int i = 0; i < 4; i++) {
+        memcpy(mod, raw, (size_t)nb);
+        put_bits(mod, 37, 20, (unsigned)c[i].units * 1024u);
+        set_crc(mod, nb);
+        int m = b45_enc(mod, nb, t2);
+        if (c[i].ok) CHECK_MSG(bpqr_unpack(t2, m, &s_b) == 0, "%d m refused", c[i].units);
+        else CHECK_MSG(refused(t2, m), "%d m accepted", c[i].units);
+    }
+}
+
 static void put_bits_fwd(uint8_t *d, int pos, int n, unsigned v) { put_bits(d, pos, n, v); }
 static void set_crc_fwd(uint8_t *d, int n) { set_crc(d, n); }
 static int b45_enc_fwd(const uint8_t *d, int n, char *t) { return b45_enc(d, n, t); }

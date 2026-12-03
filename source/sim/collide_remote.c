@@ -113,7 +113,10 @@ int collide_remote_contact(World *w, int ia, int ib, const CcHit *h, double dt, 
     jM = 1.0 / (double)M->inertia;
     iR = wall ? 0.0 : 1.0 / (double)R->mass;
     jR = wall ? 0.0 : 1.0 / (double)R->inertia;
-    if (impact) collide_craft_smash(w, aMine ? ia : ib, pm, pc, vin, fabs(vt), v2d_scale(n, -1.0));
+    if (impact) {
+        double s = collide_craft_share(M->parts[pm].def, R->parts[pr].def);
+        collide_craft_smash(w, aMine ? ia : ib, pm, pc, vin * s, fabs(vt) * s, v2d_scale(n, -1.0));
+    }
     c1 = v2d_cross(armM, n);
     c2 = v2d_cross(armR, n);
     den = iM + iR + c1 * c1 * jM + c2 * c2 * jR;
@@ -178,7 +181,12 @@ int net_hit_apply(World *w, const NetHit *o) {
             double dx = (double)(c->parts[k].x - c->com.x) - q.x, dy = (double)(c->parts[k].y - c->com.y) - q.y;
             if (part_alive(&c->parts[k]) && dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = k; }
         }
-    if (best >= 0) collide_craft_smash(w, ci, best, pc, (double)o->vin, (double)o->vt, n);
+    if (best >= 0) {
+        int fi = world_find_uid(w, o->from);   // the part that hit it, if it is still there
+        double s = fi >= 0 && o->partFrom >= 0 && o->partFrom < w->crafts[fi].nparts
+                       ? collide_craft_share(c->parts[best].def, w->crafts[fi].parts[o->partFrom].def) : 1.0;
+        collide_craft_smash(w, ci, best, pc, (double)o->vin * s, (double)o->vt * s, n);
+    }
     if (c->needSplit) world_split(w, ci, NULL);
     return 1;
 }

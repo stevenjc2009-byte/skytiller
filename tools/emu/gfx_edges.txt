@@ -1,0 +1,126 @@
+cmd demo lander_top
+wait 20
+cmd land Titan 1.2
+wait 200
+cmd zoom 0.5
+wait 60
+shot g_Titan
+cmd land Mars 1.2
+wait 200
+cmd zoom 0.5
+wait 60
+shot g_Mars
+cmd land Callisto 1.2
+wait 200
+cmd zoom 0.5
+wait 60
+shot g_Callisto
+cmd land Phobos 1.2
+wait 200
+cmd zoom 0.5
+wait 60
+shot g_Phobos
+cmd tp Sun view
+wait 40
+shot v_Sun
+cmd tp Mercury view
+wait 40
+shot v_Mercury
+cmd tp Venus view
+wait 40
+shot v_Venus
+cmd tp Earth view
+wait 40
+shot v_Earth
+cmd tp Moon view
+wait 40
+shot v_Moon
+cmd tp Mars view
+wait 40
+shot v_Mars
+cmd tp Phobos view
+wait 40
+shot v_Phobos
+cmd tp Deimos view
+wait 40
+shot v_Deimos
+cmd tp Jupiter view
+wait 40
+shot v_Jupiter
+cmd tp Io view
+wait 40
+shot v_Io
+cmd tp Europa view
+wait 40
+shot v_Europa
+cmd tp Ganymede view
+wait 40
+shot v_Ganymede
+cmd tp Callisto view
+wait 40
+shot v_Callisto
+cmd tp Saturn view
+wait 40
+shot v_Saturn
+cmd tp Titan view
+wait 40
+shot v_Titan
+cmd tp Titan orbit
+wait 60
+press SELECT
+wait 20
+cmd mapfocus Saturn
+cmd mapscale -5.2
+wait 16
+shot m_Saturn_5.2
+cmd mapscale -4.6
+wait 16
+shot m_Saturn_4.6
+cmd mapscale -4.3
+wait 16
+shot m_Saturn_4.3
+cmd mapscale -4.0
+wait 16
+shot m_Saturn_4.0
+cmd mapfocus Titan
+cmd mapscale -5.2
+wait 16
+shot m_Titan_5.2
+cmd mapscale -4.6
+wait 16
+shot m_Titan_4.6
+cmd mapscale -4.3
+wait 16
+shot m_Titan_4.3
+cmd mapscale -4.0
+wait 16
+shot m_Titan_4.0
+cmd mapfocus Jupiter
+cmd mapscale -5.2
+wait 16
+shot m_Jupiter_5.2
+cmd mapscale -4.6
+wait 16
+shot m_Jupiter_4.6
+cmd mapscale -4.3
+wait 16
+shot m_Jupiter_4.3
+cmd mapscale -4.0
+wait 16
+shot m_Jupiter_4.0
+cmd mapfocus Earth
+cmd mapscale -5.2
+wait 16
+shot m_Earth_5.2
+cmd mapscale -4.6
+wait 16
+shot m_Earth_4.6
+cmd mapscale -4.3
+wait 16
+shot m_Earth_4.3
+cmd mapscale -4.0
+wait 16
+shot m_Earth_4.0
+press SELECT
+wait 10
+quit

@@ -31,7 +31,7 @@ typedef struct {
 // (fields a file version does not have keep their zero / default).
 void wsio_payload(WsIo *s, Craft *bp, World *w);
 // Fills what a file older than v3 did not keep (charge in command parts / batteries, mono).
-// Call on loaded, checked structs; no-op for ver >= 3.
+// Older than v5: fairing halves. v6: the docked ship. Call on loaded, checked structs; no-op for this version.
 void wsio_upgrade(Craft *bp, World *w, int ver);
 
 // Version 1 (raw structs, up to commit bfd7412): 1 if the header's size words match

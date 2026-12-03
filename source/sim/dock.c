@@ -2,6 +2,8 @@
 #include <math.h>
 #include <string.h>
 #include "dock.h"
+#include "dock_ships.h"
+#include "goals.h"
 #include "staging.h"
 #include "simint.h"
 
@@ -169,9 +171,9 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     a->parts[pa].dockWith = (uint8_t)(n0 + pb + 1);
     a->parts[n0 + pb].dockWith = (uint8_t)(pa + 1);
     a->nparts = n0 + b->nparts;
-    memcpy(a->dockName, b->name, sizeof a->dockName);   // undock hands it back to b's half
-    a->dockName[sizeof a->dockName - 1] = 0;
+    dock_ships_join(a, n0, b);  // b's name, records and bodies visited wait here: undock hands them back
     a->crew += b->crew;
+    a->fuelMove = 0;            // what is docked has changed: moving fuel is asked for again
     faceW = craft_local_to_world(a, ta);
     b->alive = 0;
     craft_recompute(a);
@@ -187,6 +189,7 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     a->parked = 0;
     a->dockLock = 0.0f;
     world_push_event(w, EV_DOCKED, faceW, a->vel, g_parts[a->parts[pa].def].w, ia, (int)a->parts[pa].def);
+    goals_mark(w, a->soi, GOAL_DOCK, ia);
     return 1;
 }
 
@@ -246,18 +249,11 @@ int world_undock(World *w, int ci, int port) {
     if (q >= 0 && q < c->nparts) c->parts[q].dockWith = 0;
     axis = dock_face(c, port, &t, &n) ? world_dir(c, n) : v2d_rot(v2d(0.0, 1.0), c->rot);
     crew_sync(c);
+    c->fuelMove = 0;
     world_split(w, ci, pc);
     i1 = pc[port];
     i2 = (q >= 0 && q < CRAFT_MAX_PARTS) ? pc[q] : -1;
     if (i1 < 0 || i2 < 0 || i1 == i2) return -1;   // still held together (a second pair)
-    {   // the half without the merged craft's first part is the one that docked on: its name back
-        int root = pc[0], o = root == i1 ? i2 : i1;
-        if (root >= 0 && w->crafts[root].dockName[0]) {
-            memcpy(w->crafts[o].name, w->crafts[root].dockName, sizeof w->crafts[o].name);
-            w->crafts[root].dockName[0] = 0;
-        }
-        w->crafts[o].dockName[0] = 0;
-    }
     m1 = (double)w->crafts[i1].mass;
     m2 = (double)w->crafts[i2].mass;
     if (m1 > 0.0 && m2 > 0.0) {   // equal and opposite push along the port axis

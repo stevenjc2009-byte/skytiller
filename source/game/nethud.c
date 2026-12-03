@@ -10,6 +10,7 @@
 #include "flight_fmt.h"
 #include "hud_layout.h"
 #include "netgame.h"
+#include "netteam.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/gfx.h"
@@ -17,14 +18,21 @@
 #include "../sim/terrain.h"
 #include "../ui/ui.h"
 
-#define MAX_TAGS 4
+#define MAX_TAGS 8
+#define MAX_RECTS 20
 #define NOTICE_EVERY 15            // steps between looks at the other's craft
 
 static NhNotices s_notices;
 static int s_tick;
 
 uint32_t nethud_color(int player) {
-    return player == 1 ? RGB(120, 235, 120) : player == 2 ? RGB(255, 110, 190) : RGB(170, 174, 182);
+    switch (player) {
+    case 1: return RGB(120, 235, 120);
+    case 2: return RGB(255, 110, 190);
+    case 3: return RGB(110, 200, 255);
+    case 4: return RGB(190, 150, 255);
+    default: return RGB(170, 174, 182);
+    }
 }
 
 static uint32_t with_alpha(uint32_t col, float a) {
@@ -50,12 +58,23 @@ static uint32_t role_col(int role, int player) {
 // What the line needs, from the session and the world. 0 = no session.
 static int gather(NetStatus *st, NhInfo *in, char *name, char *warpBy, int *other, const Craft **rc) {
     const World *w = &g_game.world;
-    int me, ri;
-    double d = 0.0;
+    int me, ri, p;
+    double d = 0.0, best = 0.0;
     if (!netgame_on()) return 0;
     netgame_status(st);
-    me = st->player == 2 ? 2 : 1;
-    *other = 3 - me;
+    me = st->player;
+    *rc = NULL;
+    *other = 0;
+    for (p = 1; p <= NET_PLAYERS; p++) {     // the nearest one's craft; nobody flies: the first other player there
+        if (p == me) continue;
+        if (st->who[p].connected && !*other) *other = p;
+        if (!flight_active_ok()) continue;
+        ri = nh_nearest_remote(w, w->crafts[w->active].pos, p, &d);
+        if (ri < 0 || (*rc && d >= best)) continue;
+        *rc = &w->crafts[ri];
+        best = d;
+    }
+    if (*rc) *other = (*rc)->remote;
     upper(name, NET_NAME_LEN, st->who[*other].name);
     warpBy[0] = 0;
     if (st->warpHeldBy && st->warpHeldBy != me && st->warpHeldBy <= NET_PLAYERS)
@@ -64,17 +83,11 @@ static int gather(NetStatus *st, NhInfo *in, char *name, char *warpBy, int *othe
     in->otherName = name;
     in->warpBy = warpBy;
     in->lost = st->state == NS_LOST;
-    in->connected = st->who[*other].connected != 0;
-    *rc = NULL;
-    if (flight_active_ok()) {
-        const Craft *mine = &w->crafts[w->active];
-        ri = nh_nearest_remote(w, mine->pos, *other, &d);
-        if (ri >= 0) {
-            *rc = &w->crafts[ri];
-            in->have = 1;
-            in->dist = d;
-            in->rel = v2d_len(v2d_sub((*rc)->vel, mine->vel));
-        }
+    in->connected = *other && st->who[*other].connected;
+    if (*rc) {
+        in->have = 1;
+        in->dist = best;
+        in->rel = v2d_len(v2d_sub((*rc)->vel, w->crafts[w->active].vel));
     }
     return 1;
 }
@@ -90,7 +103,7 @@ static void draw_rows(const NhLine *ln, float x, float y, float w, float pitch, 
 }
 
 void nethud_step(World *w) {
-    int on = netgame_on(), want = on ? 2 : 1;
+    int on = netgame_on(), want = on ? TERRAIN_MAX_PADS : 1;
     if (terrain_pads() != want) terrain_set_pads(want);
     if (!on) { if (s_notices.n) nh_notices_reset(&s_notices); return; }
     if (++s_tick % NOTICE_EVERY != 0) return;
@@ -132,6 +145,7 @@ static int hud_rects(NhRect *r, int net_h) {
     R(HUD_DIAL_X, HUD_DIAL_Y, HUD_DIAL_W, HUD_DIAL_H);
     R(HUD_GAP_X, 0, HUD_GAP_W, 44 + (g_game.settings.showFps ? (int)timing_overlay_h() : 0));   // fps box + messages
     R(HUD_GAP_X, HUD_WARN_Y - 2, HUD_GAP_W, 12);                                                // power warning
+    if (netteam_race_h()) R(HUD_RACE_X, HUD_RACE_Y, HUD_RACE_W, HUD_RACE_H);
     if (net_h > 0) R(HUD_NET_X, HUD_NET_Y, HUD_NET_W, net_h);
 #undef R
     return n;
@@ -153,7 +167,7 @@ void nethud_draw_top(void) {
     NetStatus st;
     NhInfo in;
     NhLine ln;
-    NhRect rects[12];
+    NhRect rects[MAX_RECTS];
     NhCircle circ[MAX_TAGS + 2];
     char name[NET_NAME_LEN], warpBy[NET_NAME_LEN];
     const World *w = &g_game.world;
@@ -167,6 +181,7 @@ void nethud_draw_top(void) {
         ui_panel((float)HUD_NET_X, (float)HUD_NET_Y, (float)HUD_NET_W, netH);
         draw_rows(&ln, (float)HUD_NET_X, (float)HUD_NET_Y, (float)HUD_NET_W, (float)HUD_ROW, other);
     }
+    netteam_draw_race();
     if (ci < 0) return;
     nr = hud_rects(rects, (int)netH);
     {   // my craft in view, then the tagged crafts
@@ -213,7 +228,7 @@ void nethud_draw_top(void) {
         if (pl.mode == NH_NONE) continue;
         draw_marker(&pl, nethud_color(c->remote), label);
         if (pl.mode == NH_ARROW) {   // the arrow keeps later tags off its own box
-            if (nr < 12) {
+            if (nr < MAX_RECTS) {
                 rects[nr].x0 = pl.lx - 2.0f; rects[nr].y0 = pl.ly - 1.0f;
                 rects[nr].x1 = pl.lx + pl.lw + 2.0f; rects[nr].y1 = pl.ly + pl.lh + 1.0f;
                 nr++;

@@ -206,6 +206,7 @@ void pd_draw_body_disc(const PdView *v, int body, Vec2d rel, Vec2d sunDir, float
     }
     if (n < 10) n = 10;
     if (n > 56) n = 56;
+    if (atmoPx > 12.0f && atmoPx > 0.25f * rpx) n = 96;   // a deep halo (Titan): no kinks where the day ends
     if (b->atmoHeight > 0.0 && atmoPx < 2.5f) atmoPx = 2.5f;
     float step = 6.2831853f / (float)n;
     // Screen-space Sun direction (world -> screen: rotate by -rot, flip y).

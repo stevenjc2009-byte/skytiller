@@ -90,7 +90,9 @@ TEST(netplay_pad) {
     CHECK(npl_pad_state(&w, &c) == NPL_PAD_TAKEN);
     w.crafts[0].parts[0].owner = 0;
     w.crafts[0].remote = 2;                     // his craft on my pad
-    CHECK(npl_pad_state(&w, &c) == NPL_PAD_TAKEN);
+    CHECK(npl_pad_state(&w, &c) == NPL_PAD_TAKEN && npl_pad_taker(&w, &c) == 2);
+    w.crafts[0].remote = 4;                     // ... and it is the right one of four who is named
+    CHECK(npl_pad_taker(&w, &c) == 4);
     npl_pad_clear(&w, &c);
     CHECK(w.crafts[0].alive);                   // not mine to take away
     w.crafts[0].remote = 0;

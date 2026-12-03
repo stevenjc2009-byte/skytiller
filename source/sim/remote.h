@@ -32,6 +32,7 @@ int remote_pose(World *w, int ci, const RemotePose *p);
 // The predicted state of a pose at world time t (used by remote_pose and tests).
 void remote_predict(const RemotePose *p, double t, Vec2d *r, Vec2d *v, double *rot);
 
+void world_trim_mine(World *w);   // farthest debris of mine goes until my share (net.cap) is kept
 int world_count_mine(const World *w);              // live crafts I own (+ the dead active slot)
 int world_find_uid(const World *w, int uid);       // slot of a live craft, -1 = none
 // Add / replace a craft of player `owner` (its uid is kept). Full: the farthest debris of mine goes,

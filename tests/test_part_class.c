@@ -67,6 +67,35 @@ TEST(partclass_one_class_meets_with_equal_widths) {
 
 static void label_of(int def, const Part *p, char *out) { part_size_label(def, p, out, 40); }
 
+// Names and descriptions say "Size 1", never "1m" / "Mini" (BUILD-2), and the size they say is the
+// size the builder shows for the part.
+static int has_metre(const char *s) {   // a digit straight before an 'm' that ends the word, or "N.N m"
+    for (const char *q = s; *q; q++)
+        if (q[0] >= '0' && q[0] <= '9' && q[1] == 'm' && (q[2] == 0 || q[2] == ' ')) return 1;
+    return strstr(s, "Mini") != NULL || strstr(s, "mini ") != NULL;
+}
+
+TEST(partclass_names_use_size_wording) {
+    int sized = 0;
+    for (int i = 0; i < P_COUNT; i++) {
+        const PartDef *d = &g_parts[i];
+        if (!part_buildable(i)) continue;
+        CHECK_MSG(!has_metre(d->name) && !has_metre(d->desc), "%s: %s", d->name, d->desc);
+        CHECK_MSG(!strstr(d->desc, " m pod"), "%s: %s", d->name, d->desc);
+        const char *n = strstr(d->name, "Size ");
+        if (!n) continue;
+        char badge[8], want[8];
+        part_size_badge(i, badge, (int)sizeof badge);
+        snprintf(want, sizeof want, "S%c", n[5]);
+        CHECK_MSG(strcmp(badge, want) == 0, "%s has badge %s", d->name, badge);
+        sized++;
+    }
+    CHECK_MSG(sized == 26, "%d names with a size", sized);
+    CHECK(has_metre("Cone 1m") && has_metre("Mini Cone") && !has_metre("4 m ladder"));
+    // saved designs keep the sprite name, which did not change
+    CHECK(strcmp(g_parts[P_DECOUPLER_1].sprite, "decoupler_1") == 0 && strcmp(g_parts[P_NOSE_0].sprite, "nose_0") == 0);
+}
+
 TEST(partclass_labels) {
     char s[40];
     label_of(P_TANK_2x4, NULL, s);
@@ -74,9 +103,9 @@ TEST(partclass_labels) {
     label_of(P_TANK_1x2, NULL, s);
     CHECK_MSG(strcmp(s, "SIZE 1 (1.2 m)") == 0, "%s", s);
     label_of(P_ADAPTER_21, NULL, s);
-    CHECK_MSG(strcmp(s, "TOP 1.2 m / BOTTOM 2 m") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "TOP SIZE 1 / BOTTOM SIZE 2") == 0, "%s", s);
     label_of(P_ADAPTER_10, NULL, s);
-    CHECK_MSG(strcmp(s, "TOP 0.6 m / BOTTOM 1.2 m") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "TOP SIZE 0 / BOTTOM SIZE 1") == 0, "%s", s);
     label_of(P_LIGHT_S, NULL, s);
     CHECK_MSG(strcmp(s, "SIDE MOUNT") == 0, "%s", s);
     Part p;
@@ -84,10 +113,21 @@ TEST(partclass_labels) {
     p.def = P_TANK_2x4;
     p.sizeW = 1.7f;
     label_of(P_TANK_2x4, &p, s);
-    CHECK_MSG(strcmp(s, "CUSTOM 1.7 m") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "1.7 x 4.0 m") == 0, "%s", s);
     p.sizeW = 3.0f;
     label_of(P_TANK_2x4, &p, s);
-    CHECK_MSG(strcmp(s, "SIZE 3 (3 m)") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "SIZE 3 (3 x 4.0 m)") == 0, "%s", s);
+    p.sizeW = 0.0f;       // only the length was changed
+    p.sizeH = 5.5f;
+    label_of(P_TANK_2x4, &p, s);
+    CHECK_MSG(strcmp(s, "SIZE 2 (2 x 5.5 m)") == 0, "%s", s);
+    p.sizeH = 0.0f;       // not resized: the catalogue line
+    label_of(P_TANK_2x4, &p, s);
+    CHECK_MSG(strcmp(s, "SIZE 2 (2 m)") == 0, "%s", s);
+    for (int i = 0; i < P_COUNT; i++) {   // the part card shows 26 characters
+        label_of(i, NULL, s);
+        CHECK_MSG(strlen(s) <= 26, "%s: %s", g_parts[i].name, s);
+    }
     char b[8];
     part_size_badge(P_ADAPTER_10, b, (int)sizeof b);
     CHECK_MSG(strcmp(b, "S0-1") == 0, "%s", b);

@@ -1,0 +1,49 @@
+# w1net_lobby.txt - the list of saved servers (add / edit / pick / delete), the server form and the four-player lobby.
+# Needs a local server and three bots (nothing else is contacted).
+wait 40
+cmd scene menu
+wait 20
+cmd scene netlobby
+wait 20
+shot lobby_home
+touch 160 66
+wait 10
+cmd net_set name
+# SAVED SERVERS
+touch 220 209
+wait 12
+press B
+wait 10
+cmd net_set add -
+cmd net_set addr second.example:25580
+cmd net_set code AB12
+cmd net_set add -
+cmd net_set addr a-very-long-server-name.of-a-friend.example.org
+cmd net_set add -
+cmd net_set addr 127.0.0.1:27300
+cmd net_set code
+cmd net_set add -
+cmd net_set addr fourth.example
+cmd net_set add -
+cmd net_set addr fifth.example
+wait 10
+touch 220 209
+wait 12
+shot servers_full
+# DELETE asks
+touch 160 209
+wait 12
+shot servers_delete
+press B
+wait 12
+shot servers_after
+press B
+wait 10
+cmd net_set name
+cmd net_join 127.0.0.1:27300 abc
+cmd net_wait 20
+cmd net_status
+cmd scene netlobby
+wait 60
+shot lobby_four
+quit

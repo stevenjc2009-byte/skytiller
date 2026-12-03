@@ -4,7 +4,8 @@
 // shows the map. Extra debug commands: mapfocus NAME, mapscale EXP10, mapsel N, mapact N
 // (control craft N), mapfollow, taporbit F (tap the orbit F of a period ahead; hyperbola: F h),
 // mapcrowd N (N more crafts), node new|done|clear|exec, node t S (in S s), node pro|rad M/S,
-// mapenc (node a third of the way along the encounter path), nodestate (one log line).
+// mapships (other players' ships close to the active one), tapship I,
+// tapseg K PART F, node add AT S|sel K|del, planstate, mapenc (node a third of the way along the encounter path), nodestate (one log line).
 #ifdef AUTOTEST
 
 #include <math.h>
@@ -98,7 +99,14 @@ static bool node_cmd(const char *t) {
     if (strncmp(t, "t ", 2) == 0) { mv_node_set_t(w, w->time + atof(t + 2)); return true; }
     if (strcmp(t, "done") == 0) { n->editing = 0; return true; }
     if (strcmp(t, "clear") == 0) { mv_node_clear("cmd"); return true; }
-    if (strcmp(t, "exec") == 0) { n->execReq = 1; return true; }
+    if (strcmp(t, "exec") == 0) { g_plan.execReq = 1; return true; }
+    if (strncmp(t, "add ", 4) == 0) {   // add AT S [moon]: node AT in the list, in S s, round the body of the one before
+        int at = t[4] - '0';
+        return at > 0 && at <= g_plan.count &&
+               mv_plan_add(w, at, strstr(t, "moon") ? BODY_MOON : g_plan.n[at - 1].body, w->time + atof(t + 6));
+    }
+    if (strncmp(t, "sel ", 4) == 0) { mv_plan_select(t[4] - '0'); return true; }
+    if (strcmp(t, "del") == 0) { mv_plan_delete(w); return true; }
     if (strncmp(t, "pro ", 4) == 0) { n->pro = atof(t + 4); n->dirty = 1; return true; }
     if (strncmp(t, "rad ", 4) == 0) { n->rad = atof(t + 4); n->dirty = 1; return true; }
     return false;
@@ -141,6 +149,52 @@ static bool map_cmd(const char *t) {
         orbit_state_at(&o, w->time + atof(t + 9) * (isfinite(o.period) ? o.period : 3600.0), &r, &v);
         q = camera_to_screen(&f.cam, v2d_add(f.body[o.body], r));
         log_printf("taporbit: %.0f %.0f -> %d", (double)q.x, (double)q.y, mv_popup_tap_map(w, (int)q.x, (int)q.y));
+        return true;
+    }
+    if (strncmp(t, "tapship ", 8) == 0) {
+        World *w = &g_game.world;
+        MvFrame f;
+        Vec2f q;
+        int i = atoi(t + 8);
+        if (!mv_craft_ok(w, i)) return false;
+        mv_frame(&f, w);
+        q = camera_to_screen(&f.cam, w->crafts[i].pos);
+        log_printf("tapship: %.0f %.0f -> %d ship=%d", (double)q.x, (double)q.y, mv_popup_tap_map(w, (int)q.x, (int)q.y), mv_ship_open());
+        return true;
+    }
+    if (strncmp(t, "tapseg ", 7) == 0) {   // tapseg NODE PART F: tap the path after a node, F (0..1) along it
+        World *w = &g_game.world;
+        MvFrame f;
+        MvSeg s;
+        Vec2f q;
+        int k = t[7] - '0', part = t[9] - '0';
+        if (!mv_plan_seg(w, k, part, &s)) return false;
+        mv_frame(&f, w);
+        q = camera_to_screen(&f.cam, v2d_add(s.centre, s.p->p[(int)(atof(t + 11) * (double)(s.p->n - 1))]));
+        log_printf("tapseg: %.0f %.0f -> %d", (double)q.x, (double)q.y, mv_popup_tap_map(w, (int)q.x, (int)q.y));
+        return true;
+    }
+    if (strcmp(t, "mapships") == 0) {   // the other player's ships and one of mine close to the active one
+        World *w = &g_game.world;
+        extern int nethud_map_test;
+        int k;
+        nethud_map_test = 1;
+        for (k = 0; k < 4; k++) {
+            int i = add_craft(w, k < 3 ? "ORION" : "TUG", CRAFT_ROCKET, BODY_EARTH, g_bodies[BODY_EARTH].radius + 2.0e5,
+                              g_bodies[BODY_EARTH].radius + 4.0e6, 0.8 + 0.004 * (double)(k + 1), 1);
+            if (i >= 0 && k < 3) w->crafts[i].remote = (uint8_t)(k % 2 + 1);
+        }
+        return true;
+    }
+    if (strcmp(t, "planstate") == 0) {
+        int k;
+        for (k = 0; k < g_plan.count; k++) {
+            const MvNode *n = &g_plan.n[k];
+            log_printf("plan: %d%s no=%d body=%s t_in=%.0f pro=%.1f rad=%.1f via=%d bad=%d orphan=%d burn=%.1f after pe=%.0f ap=%.0f enc=%d",
+                       k, k == g_plan.sel ? "*" : "", mv_plan_no(k), g_bodies[n->body].name, n->t - g_game.world.time, n->pro,
+                       n->rad, n->via, n->bad, n->orphan, n->burnTime, n->pr.after.rp - g_bodies[n->body].radius,
+                       n->pr.after.ra - g_bodies[n->body].radius, n->pr.enc);
+        }
         return true;
     }
     if (strcmp(t, "mapfollow") == 0) { mv_follow_craft(&g_game.world, g_map.sel); return true; }

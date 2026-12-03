@@ -7,21 +7,25 @@
 // counts itself). Undirected walk over parent links.
 static void stage_levels(const Craft *bp, int ref, int *lvl) {
     int queue[CRAFT_MAX_PARTS];
-    int head = 0, tail = 0, i;
+    int head = 0, tail = 0, i, hi = 0;
     for (i = 0; i < bp->nparts; i++) lvl[i] = -1;
-    lvl[ref] = g_parts[bp->parts[ref].def].kind == PK_DECOUPLER;
-    queue[tail++] = ref;
-    while (head < tail) {
-        int a = queue[head++];
-        for (i = 0; i < bp->nparts; i++) {
-            int nb = (bp->parts[a].parent == i) || (bp->parts[i].parent == a);
-            if (!nb || lvl[i] >= 0) continue;
-            lvl[i] = lvl[a] + (g_parts[bp->parts[i].def].kind == PK_DECOUPLER);
-            queue[tail++] = i;
+    while (ref >= 0) {
+        lvl[ref] = hi + (g_parts[bp->parts[ref].def].kind == PK_DECOUPLER);
+        queue[tail++] = ref;
+        while (head < tail) {
+            int a = queue[head++];
+            if (lvl[a] > hi) hi = lvl[a];
+            for (i = 0; i < bp->nparts; i++) {
+                int nb = (bp->parts[a].parent == i) || (bp->parts[i].parent == a);
+                if (!nb || lvl[i] >= 0) continue;
+                lvl[i] = lvl[a] + (g_parts[bp->parts[i].def].kind == PK_DECOUPLER);
+                queue[tail++] = i;
+            }
         }
+        // a piece that is not joined on (the design has a gap) counts as below what is there
+        for (ref = -1, i = 0; i < bp->nparts && ref < 0; i++)
+            if (lvl[i] < 0) ref = i;
     }
-    for (i = 0; i < bp->nparts; i++)
-        if (lvl[i] < 0) lvl[i] = 0;
 }
 
 static int assign(Craft *bp, const int *lvl, int L, int s, int what) {

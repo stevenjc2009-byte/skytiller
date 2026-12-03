@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw, ImageFont
 from .detail import PPM
 from . import p_feed as FD, p_ion as I, p_cmd as C, p_tank as T, p_eng as E, p_couple as K, p_util as U, p_new as N, p_dock as DK, fx, ui
-from . import p_plane as PL, p_cmd2 as C2, p_eng2 as E2, p_util2 as U2, p_size as SZ
+from . import p_plane as PL, p_cmd2 as C2, p_eng2 as E2, p_util2 as U2, p_size as SZ, p_wheel as WH
 
 # Catalogue sprites first (PartDef.sprite), then the extras the renderer looks up by name.
 PART_GROUPS = [
@@ -49,6 +49,7 @@ PART_GROUPS = [
                       ('ant_tower_mast', U2.ant_tower_mast), ('ant_tower_open', U2.ant_tower_open)]),
     ('Sizes', SZ.GROUP),
     ('Legs 2', [('legs_truss', U.legs_truss), ('legs_shell', U.legs_shell), ('legs_xl', U.legs_xl)]),
+    ('Wheels', WH.GROUP),
 ]
 
 

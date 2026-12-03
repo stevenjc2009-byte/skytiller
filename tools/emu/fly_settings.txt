@@ -1,0 +1,19 @@
+# LOOK-2: settings page with the CAMERA SHAKE row (moved to, switched off, switched on again).
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 20
+shot set_top
+press DUP
+wait 4
+press DUP
+wait 8
+shot set_low
+press DUP
+wait 8
+shot set_low2
+quit

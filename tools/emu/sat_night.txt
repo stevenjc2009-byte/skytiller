@@ -1,0 +1,22 @@
+# sat_night.txt - Titan's ground all the way round: day, dusk and night
+cmd demo lander_top
+wait 20
+cmd land Titan 1.57
+wait 150
+cmd zoom 4
+wait 40
+shot titan_a1
+cmd land Titan 3.14
+wait 150
+cmd zoom 4
+wait 40
+shot titan_a2
+cmd land Titan 4.71
+wait 150
+cmd zoom 4
+wait 40
+shot titan_a3
+cmd alt 15000 Titan
+wait 40
+shot titan_night15
+quit

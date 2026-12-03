@@ -5,6 +5,8 @@
 #include <string.h>
 #include "res_int.h"
 #include "bodies.h"
+#include "dock_fuel.h"
+#include "physics.h"
 #include "simint.h"
 
 double res_sunlight(int soi, Vec2d pos, double t) {
@@ -54,7 +56,7 @@ float res_solar_ec(const Craft *c, double t) {
 
 static int switched(PartKind k) {
     return k == PK_SOLAR || k == PK_DRILL || k == PK_LIGHT || k == PK_FUELCELL || k == PK_CONVERTER ||
-           k == PK_ANTENNA;
+           k == PK_ANTENNA || k == PK_WHEEL;
 }
 
 // Opening / closing animation; open solar wings and arrays snap off above their q limit.
@@ -215,6 +217,7 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
     set_why(c, RES_WHY_DRILL_SHIFT, nDrill ? drillWhy : RES_WHY_OK);
     set_why(c, RES_WHY_CONV_SHIFT, convOn ? convWhy : RES_WHY_OK);
     set_why(c, RES_WHY_CELL_SHIFT, cellOn ? cellWhy : RES_WHY_OK);
+    if (dock_fuel_step(c, dt, w->net.player) > 0.0) fc += 1.0;   // fuel went over a docked join (GAME-4)
     // ore / fuel mass moved; a craft waiting to be split keeps its broken parts until world_split
     if ((drillKgs > 0.0 || convOn || fc > 0.0) && !c->needSplit) craft_recompute(c);
 }
@@ -235,6 +238,7 @@ void res_wheel_drain(Craft *c, double wheelWork, double dt) {
     if (wheelWork <= 0.0 || dt <= 0.0 || c->kind == CRAFT_ASTRONAUT) return;
     res_cmd_rates(c, &ecFull, &tq);
     if (tq <= 0.0) return;
+    if (tq < physics_wheel_torque(c)) tq = physics_wheel_torque(c);   // full use = ecFull, also on heavy craft
     e = -res_pool_add(c, PC_EC, -wheelWork / tq * ecFull);
     c->ecOut += (float)(e / dt);
 }

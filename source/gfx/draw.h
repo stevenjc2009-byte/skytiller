@@ -29,6 +29,9 @@ void draw_reset_count(void);  // called by gfx_frame_begin()
 int draw_count(void);         // objects submitted this frame
 int draw_dropped(void);       // draws refused this frame (budget hit)
 void draw_keep_ui(bool on);   // on: drawing stops DRAW_UI_KEEP short of the budget
+// A depth below everything drawn so far this frame (everything else sits at 0.5 and covers it):
+// for the planet disc mask and the ground texture.
+float draw_under_depth(void);
 // Reserve n objects; false = over budget (draw must be skipped).
 bool draw_reserve(int n);
 

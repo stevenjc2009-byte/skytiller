@@ -6,6 +6,7 @@
 #include "game.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
+#include "../sim/design_info.h"
 #include "../sim/part_class.h"
 #include "../ui/ui.h"
 #include "worldsave_fmt.h"
@@ -69,11 +70,13 @@ static int stats_rows(Row *rows) {
     }
     snprintf(v, sizeof v, "%.0f m/s", (double)g_bld.dvTotal);
     const int eng = g_bld.nst > 0 && has_engine(bp);
-    add_row(rows, &n, "DELTA-V VACUUM", eng ? UI_TEXT : UI_DIM, eng ? v : "NO ENGINES");
+    if (eng && design_only_jets(bp)) add_row(rows, &n, "DELTA-V", UI_TEXT, "AIR-BREATHING");
+    else add_row(rows, &n, "DELTA-V VACUUM", eng ? UI_TEXT : UI_DIM, eng ? v : "NO ENGINES");
     if (eng) {
         snprintf(v, sizeof v, "%.2f", (double)g_bld.twr[0]);
         add_row(rows, &n, "LIFT-OFF TWR", g_bld.twr[0] < 1.0f ? UI_BAD : UI_TEXT, v);
     }
+    if (g_bld.legGap > 0.02f) add_row(rows, &n, "LEGS", UI_BAD, "TOO SHORT FOR ENGINE");
     if (rs->ecMax > 0.0f) {
         snprintf(v, sizeof v, "%.0f EC", (double)rs->ecMax);
         add_row(rows, &n, "POWER STORED", UI_TEXT, v);
@@ -163,7 +166,7 @@ static void draw_card(float top) {
     const Craft *bp = &g_game.blueprint;
     float x = STATS_X + 6.0f, y = top + 5.0f;
     float h = 238.0f - top;
-    char v[24];
+    char v[28];
     ui_panel(STATS_X, top, STATS_W, h);
     int selPart = g_bld.sel >= 0 && g_bld.sel < bp->nparts ? g_bld.sel : -1;
     int def = selPart >= 0 ? bp->parts[selPart].def : g_bld.picked >= 0 ? g_bld.picked : g_bld.hover;
@@ -255,7 +258,7 @@ static void draw_card(float top) {
     }
     if (d->ispVac > 0.0f) {
         snprintf(v, sizeof v, "%.0f / %.0f s", (double)d->ispVac, (double)d->ispSl);
-        flow_item(&f, 1, "ISP VAC / SEA", UI_TEXT, v);
+        flow_item(&f, 1, d->ispVac >= 1000.0f ? "ISP VAC/SEA" : "ISP VAC / SEA", UI_TEXT, v);
     }
     if (d->ecRate > 0.0f) {
         snprintf(v, sizeof v, "+%.2f EC/s", (double)d->ecRate);

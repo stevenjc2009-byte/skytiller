@@ -22,8 +22,8 @@ typedef struct {
 } PartJoints;
 void part_joints(int def, PartJoints *j);
 
-// Size line for the part card: "SIZE 1 (1.2 m)", "TOP 0.6 m / BOTTOM 1.2 m", "SIDE MOUNT",
-// "CUSTOM 1.7 m" (a resized tank, p != NULL). Returns the text length.
+// Size line for the part card: "SIZE 1 (1.2 m)", "TOP SIZE 0 / BOTTOM SIZE 1", "SIDE MOUNT"; a
+// resized tank (p != NULL) shows its width and length: "SIZE 2 (2 x 5.5 m)", "1.7 x 4.2 m". Returns the text length.
 int part_size_label(int def, const Part *p, char *out, int len);
 // Short tag for a part-list row: "S1", "S0-1" (top-bottom), "SIDE".
 int part_size_badge(int def, char *out, int len);

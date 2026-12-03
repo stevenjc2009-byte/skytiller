@@ -1,0 +1,95 @@
+# LAND HERE on Earth with a capsule: chute, shield, spent stage dropped.
+wait 90
+press A
+wait 20
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+press B
+wait 10
+cmd landcraft cap
+wait 20
+cmd orbit Earth 90000
+wait 30
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 10
+touch 194 128 3
+wait 10
+press START
+wait 20
+cmd nav Earth
+wait 60
+shot ac_button
+touch 225 204 3
+wait 20
+shot ac_started
+cmd apstate
+press SELECT
+wait 20
+wait 280
+cmd apstate
+cmd fstate
+shot ac_01
+wait 280
+cmd apstate
+cmd fstate
+shot ac_02
+wait 280
+cmd apstate
+cmd fstate
+shot ac_03
+wait 280
+cmd apstate
+cmd fstate
+shot ac_04
+wait 280
+cmd apstate
+cmd fstate
+shot ac_05
+wait 280
+cmd apstate
+cmd fstate
+shot ac_06
+wait 280
+cmd apstate
+cmd fstate
+shot ac_07
+wait 280
+cmd apstate
+cmd fstate
+shot ac_08
+wait 280
+cmd apstate
+cmd fstate
+shot ac_09
+wait 280
+cmd apstate
+cmd fstate
+shot ac_10
+cmd apstate
+cmd fstate
+cmd autopilot off
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 8
+quit

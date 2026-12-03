@@ -10,13 +10,13 @@
 #include "../sim/craft.h"
 #include "builder_logic.h"
 
-#define BLD_MAX_STAGES 12
+#define BLD_MAX_STAGES 30   // one per stage row (BLD_STAGE_ROWS_MAX)
 #define BLD_SLOTS 6
 
 #define BLD_SLOT_DAMAGED (-2)
-enum { BM_NONE = 0, BM_CLEAR, BM_SAVE, BM_LOAD, BM_OVERWRITE, BM_REPLACE, BM_MENU };   // modal dialogs
+enum { BM_NONE = 0, BM_CLEAR, BM_SAVE, BM_LOAD, BM_OVERWRITE, BM_REPLACE, BM_MENU, BM_TEAM };   // modal dialogs
 // menu rows (BM_MENU, bld_menu_rect)
-enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_COUNT };
+enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_TEAM, BMI_COUNT };   // TEAM: multiplayer only
 #define BLD_STAGE_ROWS_MAX 30   // "+" stops here
 #define BLD_HOLD_S 0.4f         // stage row press-and-hold before it drags
 
@@ -33,6 +33,7 @@ typedef struct {
     int ghostOn;             // ghost visible
     float gx, gy;            // cursor (local m)
     int gValid, gParent, gAttach, gFlip;
+    int gFree;               // a dragged loose piece can be put down here with no node (pieces moved)
     float gOff, gSx, gSy;    // attach offset, snapped centre (local m)
 
     // touch gesture in the placement view
@@ -41,6 +42,7 @@ typedef struct {
     int gridMode;            // BLG_*: what that touch turned out to be (builder_logic.h)
     int moved;               // touch moved more than a few px
     int downX, downY;
+    int tagTouch;            // 1 = that touch started on a loose piece's tag (partTouch = its root)
     int partTouch;           // placed part under the touch-down point (no part in hand), -1 none
     int carrying;            // 1 = a placed part is being dragged (taken out of the design)
     int carryWhole;          // 1 = it is the root with no stack child: nothing taken out
@@ -68,10 +70,11 @@ typedef struct {
     int nst;
     float dv[BLD_MAX_STAGES], dvSl[BLD_MAX_STAGES], twr[BLD_MAX_STAGES];   // dv vacuum, dvSl sea level
     float mass, height, dvTotal;
+    float legGap;            // m an engine hangs below the deployed legs (design_info.h), 0 = fine
     BlRes res;               // power / mono / ore totals (builder_logic.c)
 
     int modal;
-    int pendSlot;            // BM_OVERWRITE / BM_REPLACE: the slot waiting for YES
+    int pendSlot;            // BM_OVERWRITE / BM_REPLACE: the slot waiting for YES (BLD_SLOTS + k = built-in k)
     unsigned cleanHash;      // design_hash() of the design as last saved / loaded
     char msg[48];            // toast text ("" = none)
     float msgT;              // seconds left
@@ -90,6 +93,7 @@ extern Builder g_bld;
 // builder_edit.c
 void bld_reset_view(void);
 void bld_after_edit(void);                    // relayout, stage, stats, refit
+void bld_recompute_stats(void);
 void bld_update_cameras(void);                // fit + zoom + pan
 void bld_ghost_at(float lx, float ly);        // move ghost, compute snap
 int bld_drop(void);                           // attach the ghost; 1 = placed
@@ -101,14 +105,23 @@ void bld_clear(void);
 void bld_stage_add(void);                     // "+": empty stage after the selected one (or last)
 void bld_stage_del(void);                     // "-": delete the selected stage, its parts unstaged
 void bld_stage_tap(int part);                 // STAGES mode tap on a part: in / out of selStage
-void bld_carry_start(int part);               // drag a placed part off the design
+void bld_carry_start(int part);               // drag a placed part off the design (builder_carry.c)
+void bld_carry_piece(int root);               // drag a whole loose piece
+const Craft *bld_held(void);                  // what is being dragged, NULL = nothing taken out
 void bld_carry_end(int release);              // 0 = cancel, 1 = released (drop / delete / return)
+void bld_carry_ghost(float lx, float ly);     // ghost of what is carried (builder_carry.c)
 void bld_carry_move(int tx, int ty);          // stylus at bottom-screen (tx,ty) while carrying
 void bld_toast(const char *text, int bad);
 int bld_pick(float lx, float ly);              // touch pick: >= 10 px boxes, smallest part wins
 int bld_launch(void);                         // 1 = switching to flight
 void bld_go(void);                            // GO: warns about unstaged parts, then launches
 void bld_go_update(float dt);                 // the delayed launch after that warning
+
+// builder_gap.c: designs in several pieces (a deleted middle part leaves a gap)
+void bld_settle(void);                        // lay out, join pieces that touch (keeps g_bld.sel)
+int bld_tag_hit(int tx, int ty);              // root part of the loose piece whose tag is there, -1
+void bld_tag_tapped(void);                    // says what the tag is for
+void bld_draw_tags(void);
 
 // builder_undo.c: whole-design snapshots before every edit
 int bld_undo_push(void);                      // call BEFORE an edit; 1 = snapshot taken
@@ -129,7 +142,8 @@ int bld_design_dirty(void);                   // working design differs from the
 void bld_autosave_save(void);                 // working design -> crafts/autosave.txt
 int bld_autosave_load(void);                  // 1 = restored into an empty builder
 int bld_save_slot(int slot);
-int bld_load_slot(int slot);
+int bld_load_slot(int slot);                  // BLD_SLOTS + k = built-in design k (builder_starters.c)
+void bld_load_craft(const Craft *bp);          // bp becomes the working design
 int bld_import_slot(int slot, const Craft *bp);   // QR scan: bp under its own name; 0 = queued
 void bld_register_cmds(void);
 void bld_log_stats(void);
@@ -148,6 +162,15 @@ void bld_toggle_sym(void);                    // Y key
 void bld_set_sym(int on);                     // strip buttons: SYM OFF / SYM ON
 void bld_strip_rect(int k, float *x, float *y, float *w, float *h);   // under the list: 0 OFF, 1 ON, 2 FLIP
 void bld_update_modal(void);                  // menu + save / load / clear dialogs
+
+// builder_starters.c: the built-in designs (sim/starters.h) in the LOAD list, above the slots
+void bld_starter_rect(int k, float *x, float *y, float *w, float *h);
+void bld_starter_draw(void);
+void bld_starter_tap(void);                   // LOAD dialog open: taps on them
+
+// builder_marks.c: centre of mass and thrust line, on either screen's camera
+void bld_draw_marks(const Camera *cam);
+void bld_draw_marks_key(float x, float y, float x2);   // what the marks are (MASS at x, THRUST ending at x2)
 
 // builder_size.c: size / fill panel for the selected tank or fairing half (bottom of the picker)
 int bld_size_open(void);                      // the selected part has size rows on screen

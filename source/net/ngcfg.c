@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "net/ngcfg_int.h"
 
 #define FILE_HEAD "skytiller-net 1"
 #define FILE_MAX 1024
@@ -10,6 +11,7 @@
 void ngcfg_defaults(NgCfg *c) {
     memset(c, 0, sizeof *c);
     strcpy(c->name, "PLAYER");
+    c->pick = -1;
 }
 
 static int is_alnum(int ch) { return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'); }
@@ -105,6 +107,8 @@ static int take(NgCfg *c, const char *key, const char *v) {
         if (!end || *end) return -1;
         if (key[0] == 'i') c->clientId = (uint32_t)id;
         else c->bake = (uint32_t)id;
+    } else if (strcmp(key, "srv") == 0) {
+        ngcfg_srv_line(c, v);                        // a broken one is left out, the rest stays
     }
     return 0;
 }
@@ -138,6 +142,7 @@ int ngcfg_parse(NgCfg *c, const char *text, size_t n) {
         if (take(&t, line, eq + 1) < 0) goto bad;
     }
     if (first) goto bad;
+    ngcfg_srv_find(&t);
     *c = t;
     return 0;
 bad:
@@ -145,23 +150,32 @@ bad:
     return -1;
 }
 
-int ngcfg_bake(NgCfg *c, const char *addr, const char *code) {
+static uint32_t bake_hash(const char *addr, const char *code) {
     uint32_t h = 2166136261u;
     const char *s;
-    if (!ngcfg_addr_ok(addr) || strlen(addr) >= sizeof c->addr || strlen(code) >= sizeof c->code) return 0;
     for (s = addr; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
     h = (h ^ 0x0Au) * 16777619u;
     for (s = code; *s; s++) h = (h ^ (uint8_t)*s) * 16777619u;
-    if (h == 0) h = 1;
-    if (c->bake == h) return 0;
-    strcpy(c->addr, addr);
-    strcpy(c->code, code);
+    return h ? h : 1;
+}
+
+int ngcfg_bake(NgCfg *c, const char *addr, const char *code) {
+    uint32_t h;
+    if (!ngcfg_addr_ok(addr) || strlen(addr) >= sizeof c->addr || strlen(code) >= sizeof c->code) return 0;
+    h = bake_hash(addr, code);
+    if (c->bake == h) { if (!c->baked) ngcfg_srv_bake(c, addr, code); return 0; }
+    if (c->pick >= 0 && c->bake && bake_hash(c->addr, c->code) == c->bake) ngcfg_srv_del(c, c->pick);   // the old built-in one
     c->bake = h;
+    ngcfg_srv_bake(c, addr, code);
+    ngcfg_srv_pick(c, 0);
     return 1;
 }
 
 size_t ngcfg_write(const NgCfg *c, char *buf, size_t cap) {
     int n = snprintf(buf, cap, FILE_HEAD "\naddr=%s\nname=%s\ncode=%s\nid=%08lx\nbake=%08lx\n", c->addr, c->name, c->code,
                      (unsigned long)c->clientId, (unsigned long)c->bake);
+    int i;
+    for (i = c->baked ? 1 : 0; i < c->nsrv && n > 0 && (size_t)n < cap; i++)
+        if (c->srv[i].addr[0]) n += snprintf(buf + n, cap - (size_t)n, "srv=%s|%s\n", c->srv[i].addr, c->srv[i].code);
     return n > 0 && (size_t)n < cap ? (size_t)n : 0;
 }

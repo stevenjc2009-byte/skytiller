@@ -7,6 +7,7 @@
 #include "scene.h"
 #include "../sim/blueprint.h"
 #include "../sim/blueprint_edit.h"
+#include "../sim/design_info.h"
 #include "../platform/log.h"
 
 Builder g_bld;
@@ -50,7 +51,7 @@ void bld_update_cameras(void) {
     g_bld.botCam.pos = v2d((double)(cx + g_bld.botPanX), (double)(cy + g_bld.botPanY));
 }
 
-static void recompute_stats(void) {
+void bld_recompute_stats(void) {
     Craft *bp = &g_game.blueprint;
     float x0, y0, x1, y1;
     g_bld.mass = 0.0f;
@@ -61,12 +62,13 @@ static void recompute_stats(void) {
                                                 g_bld.twr, BLD_MAX_STAGES) : 0;
     g_bld.dvTotal = 0.0f;
     for (int s = 0; s < g_bld.nst; s++) g_bld.dvTotal += g_bld.dv[s];
+    g_bld.legGap = design_leg_gap(bp);
     bl_res_stats(bp, &g_bld.res);   // res_build_stats (resources.h) + part counts
 }
 
 void bld_after_edit(void) {
     Craft *bp = &g_game.blueprint;
-    blueprint_layout(bp);
+    bld_settle();
     if (!g_bld.manualStages) {
         blueprint_autostage(bp);
         g_bld.nStages = craft_max_stage(bp) + 1;
@@ -77,7 +79,7 @@ void bld_after_edit(void) {
     float ms = bl_stage_max_scroll(g_bld.nStages);
     if (g_bld.sScroll > ms) g_bld.sScroll = ms;
     if (g_bld.sel >= bp->nparts) g_bld.sel = -1;
-    recompute_stats();
+    bld_recompute_stats();
     bld_update_cameras();
 }
 
@@ -87,7 +89,7 @@ void bld_ghost_at(float lx, float ly) {
     g_bld.ghostOn = def >= 0;
     g_bld.gx = lx;
     g_bld.gy = ly;
-    g_bld.gValid = 0;
+    g_bld.gValid = g_bld.gFree = 0;
     g_bld.gFlip = 0;
     g_bld.gSx = lx;
     g_bld.gSy = ly;
@@ -103,8 +105,12 @@ void bld_ghost_at(float lx, float ly) {
     float radius = SNAP_PX / g_bld.botCam.scale + 0.5f * (d->w > d->h ? d->w : d->h);
     int par, att;
     float off, x, y;
-    if (!blueprint_find_attach(bp, def, lx, ly, radius, &par, &att, &off)) return;
-    if (!bl_snap_pos(bp, def, par, att, off, &x, &y, &g_bld.gFlip)) return;
+    const Craft *held = bld_held();
+    blueprint_place_like(held ? &held->parts[0] : NULL);   // a resized tank keeps its size
+    int found = blueprint_find_attach(bp, def, lx, ly, radius, &par, &att, &off) &&
+                bl_snap_pos(bp, def, par, att, off, &x, &y, &g_bld.gFlip);
+    blueprint_place_like(NULL);
+    if (!found) return;
     g_bld.gValid = 1;
     g_bld.gParent = par;
     g_bld.gAttach = att;
@@ -314,81 +320,4 @@ void bld_stage_tap(int part) {
     g_bld.manualStages = 1;
     bld_after_edit();
     log_printf("builder: part %d %s stage %d (twin %d)", part, r < 0 ? "out of" : "into", s + 1, m);
-}
-
-// ---- dragging a placed part ----
-
-static Craft s_snap;   // the design before the drag (put back when the part has nowhere to go)
-static Craft s_held;   // the dragged part (+ any part that had to come with it)
-static int s_carryPushed;   // the drag took an undo snapshot
-
-void bld_carry_start(int part) {
-    Craft *bp = &g_game.blueprint;
-    if (part < 0 || part >= bp->nparts) return;
-    s_snap = *bp;
-    g_bld.sel = -1;
-    g_bld.hover = -1;
-    g_bld.overDel = 0;
-    g_bld.ghostOn = 0;
-    g_bld.carrying = 1;
-    if (!bpe_can_detach(bp, part)) {   // the root alone: the design stays until released
-        g_bld.carryWhole = 1;
-        g_bld.picked = bp->parts[part].def;
-        g_bld.gFlip = bp->parts[part].flip;
-        log_printf("builder: drag root (whole design)");
-        return;
-    }
-    s_carryPushed = bld_undo_push();
-    int n = bpe_detach(bp, part, g_bld.sym, &s_held, NULL);
-    if (n <= 0) {
-        if (s_carryPushed) bld_undo_discard();
-        s_carryPushed = 0;
-        g_bld.carrying = 0;
-        return;
-    }
-    g_bld.carryWhole = 0;
-    g_bld.picked = s_held.parts[0].def;
-    blueprint_layout(bp);
-    recompute_stats();   // the camera holds still (bld_update_cameras) while carrying
-    log_printf("builder: drag part %d %s (%d parts off) -> %d parts", part,
-               g_parts[g_bld.picked].sprite, n, bp->nparts);
-}
-
-void bld_carry_end(int release) {
-    Craft *bp = &g_game.blueprint;
-    if (!g_bld.carrying) return;
-    int whole = g_bld.carryWhole, del = g_bld.overDel, ok = 0, pushed = s_carryPushed;
-    s_carryPushed = 0;
-    int valid = g_bld.ghostOn && g_bld.gValid;
-    g_bld.carrying = g_bld.carryWhole = g_bld.overDel = 0;
-    g_bld.picked = -1;
-    g_bld.ghostOn = 0;
-    if (release && del) {   // let go over the part picker: delete it
-        if (whole) {        // the root takes the whole rocket: ask first, like CLEAR
-            g_bld.modal = BM_CLEAR;
-            log_printf("builder: drag delete root -> clear?");
-            return;
-        }
-        bld_after_edit();
-        log_printf("builder: drag delete -> %d parts", bp->nparts);
-        return;
-    }
-    if (release && !whole && valid) {
-        int n0 = bp->nparts;
-        int idx = bpe_graft(bp, &s_held, g_bld.gParent, g_bld.gAttach, g_bld.gOff, g_bld.sym);
-        if (idx >= 0) {
-            ok = 1;
-            bld_after_edit();
-            if (g_bld.sym && (g_bld.gAttach == ATT_SIDE_L || g_bld.gAttach == ATT_SIDE_R) &&
-                fabsf(bp->parts[idx].x) > 0.01f && bp->nparts - n0 == s_held.nparts)
-                bld_toast("NO ROOM FOR THE TWIN", 1);
-            log_printf("builder: drag drop -> part %d, %d parts", idx, bp->nparts);
-        }
-    }
-    if (ok) return;
-    if (!whole) *bp = s_snap;   // nowhere to go: it goes back where it was
-    if (pushed) bld_undo_discard();   // nothing changed: no undo step
-    bld_after_edit();
-    if (release) bld_toast("NO FREE NODE THERE", 1);
-    log_printf("builder: drag returned");
 }

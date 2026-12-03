@@ -11,7 +11,7 @@
 // Is `ver` a version I know, so that nobody changed the craft since I had it?
 static int known_version(const NetSync *s, const NsTrack *t, uint32_t ver) {
     if (ver == t->version || ver == t->seenVer) return 1;
-    return (int)(ver & 3) == s->player && (int32_t)(ver - t->version) <= 0;
+    return (int)(ver & 7) == s->player && (int32_t)(ver - t->version) <= 0;
 }
 
 static void pose_of(const Craft *c, double t, RemotePose *p) {
@@ -29,8 +29,9 @@ static void pose_of(const Craft *c, double t, RemotePose *p) {
 
 // New shape for a craft shown here: where it is and how it moves stays.
 static void reshape(Craft *o, const Craft *c) {
-    Craft keep = *o;
+    static Craft keep;   // large: not on the small 3DS stack
     Vec2d d = v2d_rot(v2d((double)(c->com.x - o->com.x), (double)(c->com.y - o->com.y)), o->rot);
+    keep = *o;
     *o = *c;
     o->alive = 1;
     o->pos = v2d_add(keep.pos, d);
@@ -109,6 +110,8 @@ int ns_apply_craft(NetSync *s, uint32_t uid, uint32_t ver, const uint8_t *d, siz
         slot = world_find_uid(w, (int)uid);
     }
     if ((tr = ns_track(s, uid, 1)) == NULL) { s->bad++; return -1; }
+    // One of my own from before a restart of the game: the next one I make must not get its uid again.
+    if (uid / NET_UID_STRIDE == (uint32_t)s->player && w->nextUid <= (int)uid) w->nextUid = (int)uid + 1;
     tr->version = tr->seenVer = ver;
     tr->inRelay = tr->sure = 1;
     tr->dead = 0;
@@ -123,6 +126,13 @@ int ns_apply_craft(NetSync *s, uint32_t uid, uint32_t ver, const uint8_t *d, siz
     }
     remote_pose(w, slot, &p);
     return slot;
+}
+
+// Nobody has told whose it is yet: the one in whose uid range it is (never me: mine would be here).
+static int maker(const NetSync *s, uint32_t uid) {
+    uint32_t p = uid / NET_UID_STRIDE;
+    if (p >= 1 && p <= NET_PLAYERS && (int)p != s->player) return (int)p;
+    return ns_other(s) ? ns_other(s) : s->player == 1 ? 2 : 1;
 }
 
 static void on_craft(NetSync *s, const uint8_t *d, size_t n) {
@@ -144,7 +154,7 @@ static void on_craft(NetSync *s, const uint8_t *d, size_t n) {
     }
     slot = world_find_uid(s->w, (int)uid);
     owner = slot >= 0 && s->w->crafts[slot].remote ? s->w->crafts[slot].remote
-          : t && t->owner && t->owner != s->player ? t->owner : 3 - s->player;
+          : t && t->owner && t->owner != s->player ? t->owner : maker(s, uid);
     if (slot >= 0 && ns_mine(s->w, slot)) {
         int i, grp = s->w->crafts[slot].uid;
         if (!s->syncing) return;              // it is mine: what was said about it before is old

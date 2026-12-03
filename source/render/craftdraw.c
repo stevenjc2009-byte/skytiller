@@ -9,6 +9,7 @@
 #include "../gfx/sprites.h"
 #include "../sim/bodies.h"
 #include "../sim/dock.h"
+#include "../sim/wheel.h"
 
 static int s_hiPart = -1, s_hiStage = -1;
 
@@ -136,6 +137,18 @@ static float cd_surface_tilt(const CdCtx *x, const Part *p) {
     return a * d->gimbal * (arm >= 0.0f ? 1.0f : -1.0f);
 }
 
+// The tyre turns with the way gone along the ground (near it), so it never slips or jumps.
+static void draw_tyre(const CdCtx *x, const Part *p, uint32_t tint) {
+    const Craft *c = x->c;
+    Vec2f h = wheel_hub(p);
+    double turn = 0.0;
+    if (!(x->flags & CD_LOCAL) && c->altitude < c->halfExtent + 3.0f) {
+        Vec2d r = v2d_sub(c->pos, body_pos(c->soi, x->t));
+        turn = fmod(-atan2(r.y, r.x) * v2d_len(r) / (double)wheel_radius(p), 2.0 * SKY_PI);
+    }
+    cd_box(x, cd_sprite("wheel_tyre"), h.x, h.y, g_parts[p->def].h, g_parts[p->def].h, 0.5f, 0.5f, 0, tint, (float)turn);
+}
+
 // One part's body (not the canopy / shell / flames). Placement comes from the
 // part's g_parts w x h in metres; the sprite draws at its native resolution.
 static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
@@ -204,7 +217,8 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
         break;
     }
     cd_native(x, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint);
-    if (d->kind == PK_LIGHT) cd_draw_lamp(x, p);
+    if (d->kind == PK_WHEEL) draw_tyre(x, p, tint);
+    else if (d->kind == PK_LIGHT) cd_draw_lamp(x, p);
     else if (d->kind == PK_FLAG) cd_draw_flag(x, p, tint);
 }
 

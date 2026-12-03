@@ -11,6 +11,7 @@
 #include "resources.h"
 #include "eva.h"
 #include "goals.h"
+#include "flightlog.h"
 #include "dock.h"
 #include "debris.h"
 #include "collide_craft.h"
@@ -312,6 +313,7 @@ void world_step(World *w, double dt) {
     }
     world_cull(w);
     goals_check_orbit(w);
+    flightrec_step(w);
 }
 
 void world_stage(World *w) {

@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include "flight_fmt.h"
 #include "../sim/bodies.h"
+#include "../sim/goals.h"
+#include "../sim/collide.h"
 #include "../sim/parts.h"
 #include "../sim/resources.h"
 
@@ -143,15 +145,14 @@ static const char *body_name_up(int id) {
 }
 
 int flight_event_text(const World *w, const WorldEvent *e, int stagedNum, char *buf, int n) {
+    (void)stagedNum;   // staging has no notice any more (ASK-2); the callers still pass it
     int mine = e->craft == w->active;
     int body = (e->craft >= 0 && e->craft < WORLD_MAX_CRAFTS) ? w->crafts[e->craft].soi : -1;
     switch (e->type) {
-    case EV_SEPARATE:
-        if (e->part >= 0 && e->part < P_COUNT &&
-            (g_parts[e->part].kind == PK_FAIRING || g_parts[e->part].kind == PK_SHELL))
-            snprintf(buf, (size_t)n, "FAIRING JETTISONED");
-        else if (stagedNum >= 0) snprintf(buf, (size_t)n, "STAGE %d SEPARATED", stagedNum + 1);
-        else snprintf(buf, (size_t)n, "SEPARATION");
+    case EV_SEPARATE:   // a stage letting go is seen, not announced (ASK-2); a fairing is
+        if (e->part < 0 || e->part >= P_COUNT ||
+            (g_parts[e->part].kind != PK_FAIRING && g_parts[e->part].kind != PK_SHELL)) return 0;
+        snprintf(buf, (size_t)n, "FAIRING JETTISONED");
         return 1;
     // Dropped stages burning up or opening chutes are not the player's warnings.
     case EV_CHUTE_OPEN:
@@ -186,10 +187,14 @@ int flight_event_text(const World *w, const WorldEvent *e, int stagedNum, char *
                  body_name_up(body));
         return 1;
     case EV_FLAG: snprintf(buf, (size_t)n, "FLAG ON %s", body_name_up(body)); return 1;
-    case EV_GOAL:   // part = body, size = GoalKind (0 orbit, 1 land, 2 flag)
-        snprintf(buf, (size_t)n, "GOAL DONE: %s%s", (int)e->size == 0 ? "ORBIT " : (int)e->size == 1 ? "LAND ON " : "FLAG ON ",
-                 body_name_up(e->part));
+    case EV_GOAL: {   // part = body, size = GoalKind
+        // Short, so "GOAL: <kind> <body>" stays on one line of the message gap (20 letters).
+        static const char *const what[GOAL_KINDS] = { "ORBIT ", "LAND ", "FLAG ", "SEND ", "HOME ",
+                                                      "SPLASH ", "DOCK ", "SPACE " };
+        int k = (int)e->size;
+        snprintf(buf, (size_t)n, "GOAL: %s%s", k >= 0 && k < GOAL_KINDS ? what[k] : "", body_name_up(e->part));
         return 1;
+    }
     case EV_SOI_CHANGE:
         if (!mine) return 0;
         snprintf(buf, (size_t)n, "ENTERING %s SOI", body_name_up(e->part));
@@ -276,6 +281,19 @@ void ffmt_ec_rate(char *buf, int n, double rate) {
 }
 
 #define SPEED_SURFACE_AIRLESS_ALT 5000.0   // m: no air - "near the ground" below this
+
+double ffmt_hud_alt(double ground, double sea) {
+    double k = (ground - HUD_ALT_LOW) / (HUD_ALT_HIGH - HUD_ALT_LOW), a;
+    k = k < 0.0 ? 0.0 : k > 1.0 ? 1.0 : k;
+    k = k * k * (3.0 - 2.0 * k);
+    a = ground + (sea - ground) * k;
+    return a > 0.0 ? a : 0.0;
+}
+
+double ffmt_hud_alt_at(int body, Vec2d r) {
+    double sea = v2d_len(r) - g_bodies[body].radius;
+    return ffmt_hud_alt(g_bodies[body].hasSurface ? collide_altitude(body, r) : sea, sea);
+}
 
 double ffmt_hud_speed(double vBody, double alt, double atmoHeight, int onGround, int *surface) {
     // Bodies do not spin (resources.h), so the speed relative to the ground and the orbital

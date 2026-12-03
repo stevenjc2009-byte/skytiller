@@ -25,6 +25,10 @@
 #define NS_EARLY 4              // crafts whose first POSEs are kept until their CRAFT comes
 #define NS_EARLY_MS 3000        // such a POSE is too old after this
 #define NS_POSES 10             // per frame (the link keeps 12 unreliable messages)
+#define NS_SAID 6               // quick messages waiting to be shown
+#define NS_SAY_MS 2000         // between two of mine
+#define NS_RACE_BAD 48
+#define NS_FINISH_MS 1000
 #define NS_DGRAMS 6             // datagrams per frame
 
 typedef struct {
@@ -72,7 +76,8 @@ struct NetSync {
     double sentStop, gameStop, evStop;
     int warpSent;
     // who
-    struct { char name[NET_NAME_LEN]; uint8_t connected, scene; } who[NET_PLAYERS + 1];
+    struct { char name[NET_NAME_LEN]; uint8_t connected, scene, pad, want; } who[NET_PLAYERS + 1];
+    uint8_t heldBy, refuseVer;  // who the relay says holds the warp down; the number of a relay that refused me
     NsTrack tr[NS_TRACKS];
     uint32_t activeUid;         // what I flew last
     int evMark;
@@ -84,16 +89,28 @@ struct NetSync {
     uint32_t dockMs, dockA, dockB;
     uint32_t tagMs;
     uint32_t bad;               // messages refused
+    // quick messages and races (net_sync_race.c)
+    struct { uint8_t from, what; } said[NS_SAID];
+    int nsaid;
+    uint32_t sayMs, finishMs;
+    NetRace race;
+    double raceStart;
+    int raceEarly, raceMarked;  // heard of before its start; the crafts that can not win are marked
+    uint32_t raceBad[NS_RACE_BAD];      // uids that were already away from Earth's ground at the start
+    int nraceBad;
+    int share;                     // crafts I may have at the moment, without those kept for players who left
+    uint32_t handUid;           // the ship of my HAND OVER, until the relay answers
+    int giveFail;               // a HAND OVER was not confirmed: the player is told
     int holdTx;                 // tests: nothing of the world is sent
     uint8_t buf[NET_MSG_MAX], buf2[NET_MSG_MAX];
 };
 
 // net_sync.c
 NsTrack *ns_track(NetSync *s, uint32_t uid, int make);
-int ns_other(const NetSync *s);             // the other connected player's id, 0 = nobody
+int ns_other(const NetSync *s);             // another connected player's id (the lowest), 0 = nobody
 int ns_mine(const World *w, int i);         // slot i is a live craft of mine
-// Version of a craft: a counter and, in the low two bits, the player who wrote it.
-#define NS_VER_NEXT(v, player) ((((v) >> 2) + 1) << 2 | (uint32_t)(player))
+// Version of a craft: a counter and, in the low three bits, the player who wrote it.
+#define NS_VER_NEXT(v, player) ((((v) >> 3) + 1) << 3 | (uint32_t)(player))
 // net_sync_clock.c
 void ns_clock_reset(NetSync *s);
 void ns_clock_seen(NetSync *s, uint32_t relayMs, double t, uint32_t sentMs);
@@ -106,6 +123,7 @@ void ns_measure(NetSync *s);                // acceleration of each craft of min
 void ns_tx(NetSync *s);
 int ns_put_craft(NetSync *s, int slot, NsTrack *t);   // one CRAFT now. 0 = queued
 // net_sync_rx.c
+void ns_dispatch(NetSync *s, uint8_t type, const uint8_t *d, size_t n);   // any message of the relay
 void ns_rx(NetSync *s, uint8_t type, const uint8_t *d, size_t n);
 void ns_synced(NetSync *s);                 // the relay sent everything it has
 int ns_apply_craft(NetSync *s, uint32_t uid, uint32_t ver, const uint8_t *d, size_t n, int owner, int force);
@@ -115,6 +133,10 @@ void ns_dock_tx(NetSync *s);
 int ns_give(NetSync *s, uint32_t uid, int player);
 void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n);
 void ns_dock_gained(NetSync *s, uint32_t uid);
+// net_sync_race.c
+void ns_say_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_race_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_race_tx(NetSync *s);                // every frame with a world: has my craft reached the goal?
 // net_sync_hit.c
 void ns_hit_tx(NetSync *s);
 void ns_hit_rx(NetSync *s, const uint8_t *d, size_t n);

@@ -20,6 +20,7 @@ void npl_end(GameState *g, NplStash *s);
 enum { NPL_PAD_FREE = 0, NPL_PAD_MINE, NPL_PAD_TAKEN };
 // Who is in the way of a craft about to stand at `c`: my own craft, another player's, nobody.
 int npl_pad_state(const World *w, const Craft *c);
+int npl_pad_taker(const World *w, const Craft *c);   // that other player, 0 = nobody
 void npl_pad_clear(World *w, const Craft *c);   // takes my own crafts (and debris) off it
 
 // ---- crafts ----

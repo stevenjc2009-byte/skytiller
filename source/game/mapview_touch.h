@@ -49,6 +49,23 @@ static inline int mvg_gizmo_over(Vec2f q, float pull, float x0, float y0, float 
     return hypotf(q.x - clampf(q.x, x0, x1), q.y - clampf(q.y, y0, y1)) < r;
 }
 
+// Where the handles go for a node at q: moved in from the screen's edges so that each can be
+// touched whole. top: y under the chips; bottom: y of the button bar.
+static inline Vec2f mvg_anchor(Vec2f q, float top, float w, float bottom) {
+    const float m = MVG_REST + MVG_HIT;
+    return v2f(clampf(q.x, m, w - m), clampf(q.y, top + m, bottom - m));
+}
+
+// How much a finger at (x, y) counts for when it pulls along unit d: more than 1 where the
+// edge of the w x h screen is nearer than MVG_PULL_WANT px.
+#define MVG_PULL_WANT 60.0f
+static inline float mvg_gain(float x, float y, Vec2f d, float w, float h) {
+    float a = d.x > 1e-3f ? (w - 2.0f - x) / d.x : d.x < -1e-3f ? (2.0f - x) / d.x : 1e6f;
+    float b = d.y > 1e-3f ? (h - 2.0f - y) / d.y : d.y < -1e-3f ? (2.0f - y) / d.y : 1e6f;
+    float room = a < b ? a : b;
+    return room >= MVG_PULL_WANT ? 1.0f : MVG_PULL_WANT / (room > 12.0f ? room : 12.0f);
+}
+
 // Pull of a handle whose finger moved by (mx, my) px since it was touched.
 static inline float mvg_pull(int handle, float mx, float my, Vec2f pro, Vec2f rad) {
     Vec2f d = mvg_dir(handle, pro, rad);
@@ -82,7 +99,7 @@ static inline Vec2f mvg_popup_at(float px, float py, float w, float h, float sw,
 
 // Zoom limits, px per metre: the whole Sun system .. right up to the craft (its parts at the
 // size they have in flight).
-#define MV_SCALE_MIN 2e-9
+#define MV_SCALE_MIN 1.2e-9
 #define MV_SCALE_TOP 16.0
 #define MV_GROUND_PX 100.0    // furthest the surface may be over the view centre (px)
 

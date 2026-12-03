@@ -6,6 +6,7 @@
 #include "../gfx/draw.h"
 #include "../render/planetdraw_int.h"
 #include "../render/planettex.h"
+#include "../render/rings.h"
 #include "../sim/atmo.h"
 #include "../sim/bodies.h"
 #include "../sim/terrain.h"
@@ -96,9 +97,10 @@ static void draw_body(const MvFrame *f, const PdView *v, int id, float skyT) {
     Vec2d rel = v2d_sub(f->body[id], f->cam.pos), sunDir = v2d_norm(v2d_sub(f->body[BODY_SUN], f->body[id]));
     double mid, half, reach = 0.5 * hypot((double)MV_W, (double)MV_H) / (double)f->sc;
     float rpx = (float)(b->radius * (double)f->sc), arcT = 0.0f;
+    rings_draw(v, id, rel, sunDir, 0);   // the half behind the planet
     if (id != BODY_SUN && rpx > 140.0f) {   // close up: the ground itself, like in flight
         int vis = pd_visible_arc(rel, b->radius, reach + b->terrainAmp + b->atmoHeight * 0.7, &mid, &half);
-        if (vis == 0) return;
+        if (vis == 0) { rings_draw(v, id, rel, sunDir, 1); return; }
         arcT = vis == 2 ? 0.0f : (float)smoothstepd(140.0, 180.0, (double)rpx);
     }
     if (arcT > 0.0f) {
@@ -113,6 +115,7 @@ static void draw_body(const MvFrame *f, const PdView *v, int id, float skyT) {
         if (id == BODY_EARTH) pd_sea_begin();   // disc over the ground: no sea over the crafts
     }
     if (id == BODY_EARTH && arcT > 0.0f) pd_draw_pad(v, rel);
+    rings_draw(v, id, rel, sunDir, 1);
 }
 
 // Far to near (seen from the view centre), so nothing far covers the ground in view.
@@ -125,9 +128,9 @@ void mv_draw_bodies(const MvFrame *f) {
     pd_view(&v, &f->cam, MV_W, MV_H);
     pd_sea_begin();
     for (i = 0; i < BODY_COUNT; i++) {
-        double r = 1.4 * (g_bodies[i].radius + g_bodies[i].atmoHeight) * (double)f->sc;
+        double r = 1.4 * (g_bodies[i].radius + g_bodies[i].atmoHeight) * (double)f->sc, m = fmax(0.4 * r, rings_margin(i) * (double)f->sc);
         d[i] = v2d_len(v2d_sub(f->body[i], f->cam.pos)) - g_bodies[i].radius;
-        if (!mv_body_shown(i, f) || d[i] * (double)f->sc > 0.4 * r + 300.0) continue;
+        if (!mv_body_shown(i, f) || d[i] * (double)f->sc > m + 300.0) continue;
         for (k = n++; k > 0 && d[order[k - 1]] < d[i]; k--) order[k] = order[k - 1];
         order[k] = i;
     }

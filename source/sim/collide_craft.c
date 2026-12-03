@@ -12,8 +12,14 @@
 
 #define REACH_EXTRA 10.0f    // m: what an open wing / mast can reach beyond halfExtent (deployLen <= 6)
 
-typedef struct { CcBox b[CC_MAX_BOX]; int n; float rad; } Boxes;
+typedef struct { CcBox *b; int n; float rad; } Boxes;
 typedef CcHit Hit;
+
+// Boxes built this step (CRAFT-local, so they stay right while crafts move). Two blocks are shared by
+// the crafts that fit, the last two are scratch for one pair when a step needs more than that.
+static CcBox s_pool[CC_MAX_BOX * 4];
+static Boxes s_bx[WORLD_MAX_CRAFTS];   // b NULL = not built yet
+static int s_used;
 
 static void add_box(Boxes *bx, const Craft *c, float cx, float cy, float w, float h, int part) {
     CcBox *b;
@@ -31,8 +37,9 @@ static void add_box(Boxes *bx, const Craft *c, float cx, float cy, float w, floa
     }
 }
 
-static void build(const Craft *c, Boxes *bx) {
+static void build(const Craft *c, Boxes *bx, CcBox *mem) {
     int i, k;
+    bx->b = mem;
     bx->n = 0;
     bx->rad = 0.0f;
     for (i = 0; i < c->nparts; i++) {
@@ -57,16 +64,44 @@ static void build(const Craft *c, Boxes *bx) {
             Vec2f hg = part_leg_hinge(p), ft = part_leg_foot(p);
             add_box(bx, c, (hg.x + ft.x) * 0.5f, (hg.y + ft.y) * 0.5f, fabsf(ft.x - hg.x) + 0.3f,
                     fabsf(ft.y - hg.y) + 0.3f, i);
+        } else if (d->kind == PK_DRILL && d->deployLen > 0.0f && p->anim > 0.0f) {   // as cd_draw_drill
+            float L = d->deployLen * leg_ext(p->anim), dir = p->flip ? -1.0f : 1.0f;
+            if (L >= 0.03f) add_box(bx, c, p->x + dir * 0.027f, p->y - (d->h + L) * 0.5f, (d->w - 0.072f) * 0.714f, L, i);
         }
     }
 }
 
 int collide_craft_boxes(const Craft *c, CcBox *out, float *radius) {
-    static Boxes bx;
-    build(c, &bx);
-    memcpy(out, bx.b, (size_t)bx.n * sizeof(CcBox));
+    Boxes bx;
+    build(c, &bx, out);
     if (radius) *radius = bx.rad;
     return bx.n;
+}
+
+// Boxes of craft ci, built once per step. A craft that lost a part this step is built again.
+static const Boxes *boxes_of(const World *w, int ci, int scratch) {
+    static Boxes tmp[2];
+    const Craft *c = &w->crafts[ci];
+    if (s_bx[ci].b && !c->needSplit) return &s_bx[ci];
+    if (c->needSplit || s_used > CC_MAX_BOX) {
+        build(c, &tmp[scratch], s_pool + CC_MAX_BOX * (2 + scratch));
+        return &tmp[scratch];
+    }
+    build(c, &s_bx[ci], s_pool + s_used);
+    s_used += s_bx[ci].n;
+    return &s_bx[ci];
+}
+
+const CcBox *collide_craft_shared_boxes(const World *w, int ci, int *n, float *rad) {
+    const Boxes *bx = boxes_of(w, ci, 0);
+    *n = bx->n;
+    *rad = bx->rad;
+    return bx->b;
+}
+
+double collide_craft_share(int def, int other) {
+    double t = (double)g_parts[def].crashTol, o = (double)g_parts[other].crashTol;
+    return o < t ? (o / t) * (o / t) : 1.0;
 }
 
 // SAT of box b (offset t and turned by (cs, sn) in A's frame) against box a. Normal points A -> B.
@@ -190,9 +225,11 @@ static int resolve(World *w, int ia, int ib, const Hit *h, double dt, double f, 
             else { iB = 1.0 / (double)B->mass; jB = 1.0 / (double)B->inertia; }
         }
     }
-    if (!soft && vin > 0.0) {   // damage: the same rule as the ground
-        collide_craft_smash(w, ia, h->ia, pc, vin, fabs(vt), v2d_scale(n, -1.0));
-        collide_craft_smash(w, ib, h->ib, pc, vin, fabs(vt), n);
+    if (!soft && vin > 0.0) {   // damage: the same rule as the ground, the weaker part takes most of it
+        int da = A->parts[h->ia].def, db = B->parts[h->ib].def;
+        double ka = collide_craft_share(da, db), kb = collide_craft_share(db, da);
+        collide_craft_smash(w, ia, h->ia, pc, vin * ka, fabs(vt) * ka, v2d_scale(n, -1.0));
+        collide_craft_smash(w, ib, h->ib, pc, vin * kb, fabs(vt) * kb, n);
     }
     cA = v2d_cross(rA, n);
     cB = v2d_cross(rB, n);
@@ -261,9 +298,12 @@ int collide_craft_keep_physics(const World *w, int i) {
 }
 
 int collide_craft_step(World *w, double dt) {
-    static Boxes ba, bb;
+    const Boxes *ba, *bb;
     int i, j, nres = 0;
     tick_groups(w, dt);
+    memset(s_bx, 0, sizeof s_bx);
+    s_used = 0;
+    debris_hit_step(w, dt);
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         Craft *A = &w->crafts[i];
         if (!can_touch(A)) continue;
@@ -283,16 +323,16 @@ int collide_craft_step(World *w, double dt) {
             reach = (double)(A->halfExtent + B->halfExtent + REACH_EXTRA) + v2d_len(rv) * dt + 0.5;
             dist = v2d_len(v2d_sub(B->pos, A->pos));
             if (dist > reach) continue;
-            build(A, &ba);
-            build(B, &bb);
-            reach = (double)(ba.rad + bb.rad) + v2d_len(rv) * dt + (double)(A->halfExtent) * fabs(A->angv) * dt + 0.2;
+            ba = boxes_of(w, i, 0);
+            bb = boxes_of(w, j, 1);
+            reach = (double)(ba->rad + bb->rad) + v2d_len(rv) * dt + (double)(A->halfExtent) * fabs(A->angv) * dt + 0.2;
             if (dist > reach) continue;
-            steps = (int)ceil((v2d_len(rv) * dt + (double)(ba.rad > bb.rad ? ba.rad : bb.rad) * (fabs(A->angv) + fabs(B->angv)) * dt) / NC_SUBSTEP_M);
+            steps = (int)ceil((v2d_len(rv) * dt + (double)(ba->rad > bb->rad ? ba->rad : bb->rad) * (fabs(A->angv) + fabs(B->angv)) * dt) / NC_SUBSTEP_M);
             if (steps < 1) steps = 1;
             if (steps > NC_SUBSTEP_MAX) steps = NC_SUBSTEP_MAX;
             for (s = 1; s <= steps && !hit; s++) {
                 f = (double)s / (double)steps;
-                hit = pair_hit(A, B, &ba, &bb, dt, f, &h);
+                hit = pair_hit(A, B, ba, bb, dt, f, &h);
             }
             if (!hit) continue;
             soft = grp || A->kind == CRAFT_ASTRONAUT || B->kind == CRAFT_ASTRONAUT;

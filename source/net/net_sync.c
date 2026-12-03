@@ -55,12 +55,22 @@ int ns_mine(const World *w, int i) {
 }
 
 #define PAD_CLEAR 40.0    // m around a fresh craft
+// My share of the 24 slots: 12 alone or with one other, 8 with two, 6 with three (the relay's own rule).
+// The crafts I look after for those who left come on top of it.
 static void set_cap(NetSync *s) {
-    int i, kept = 0;         // alone: the crafts of the one who left come on top of my own share
+    int i, p, kept = 0, here = 1;
+    uint32_t m;
     if (!s->w || !s->player) return;
-    for (i = 0; i < WORLD_MAX_CRAFTS && !ns_other(s); i++)
-        kept += ns_mine(s->w, i) && s->w->crafts[i].uid / NET_UID_STRIDE != s->player;
-    s->w->net.cap = REMOTE_CAP + kept;
+    for (p = 1; p <= NET_PLAYERS; p++) here += p != s->player && s->who[p].connected;
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        if (!ns_mine(s->w, i)) continue;
+        m = (uint32_t)s->w->crafts[i].uid / NET_UID_STRIDE;
+        kept += m >= 1 && m <= NET_PLAYERS && (int)m != s->player && !s->who[m].connected;
+    }
+    here = here <= 2 ? REMOTE_CAP : WORLD_MAX_CRAFTS / here;
+    s->w->net.cap = here + kept;
+    if (here < s->share) world_trim_mine(s->w);    // somebody joined: my junk makes room for his crafts
+    s->share = here;
 }
 
 // The world takes my player id, and hands out uids of my range from now on.
@@ -144,8 +154,11 @@ static void on_welcome(NetSync *s, const uint8_t *d, size_t n) {
     s->lastT = t;
     if (s->everOn && player != s->player) memset(s->tr, 0, sizeof s->tr);
     s->player = player;
-    s->pad = pad & 1;
+    s->pad = pad % NET_PLAYERS;
     s->state = NS_ON;
+    memset(&s->race, 0, sizeof s->race);                    // the relay tells it again, if there is one
+    s->heldBy = 0;
+    s->share = WORLD_MAX_CRAFTS;
     s->everOn = 1;
     s->syncing = 1;
     s->warpSent = 0;
@@ -167,22 +180,29 @@ static void on_players(NetSync *s, const uint8_t *d, size_t n) {
     for (k = 1; k <= NET_PLAYERS; k++) s->who[k].connected = 0;
     for (k = 0; k < cnt && !r.err; k++) {
         char nm[NET_NAME_LEN];
-        uint8_t id = nr_u8(&r), con, sc;
+        uint8_t id = nr_u8(&r), con, sc, pad;
         nr_str(&r, nm, sizeof nm);
         con = nr_u8(&r);
         sc = nr_u8(&r);
-        if (r.err || id < 1 || id > NET_PLAYERS) { s->bad++; return; }
+        pad = nr_u8(&r);
+        if (r.err || id < 1 || id > NET_PLAYERS || pad >= NET_PLAYERS) { s->bad++; return; }
         memcpy(s->who[id].name, nm, sizeof nm);
         s->who[id].connected = con != 0;
         s->who[id].scene = sc;
+        s->who[id].pad = pad;
+        if (!con) s->who[id].want = 255;
     }
     set_cap(s);
 }
 
-static void dispatch(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
+void ns_dispatch(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
     if (s->state != NS_ON) {
         if (type == NM_WELCOME) on_welcome(s, d, n);
-        else if (type == NM_REFUSE && n >= 1) { s->state = NS_REFUSED; s->refuse = d[0]; }
+        else if (type == NM_REFUSE && n >= 1) {
+            s->state = NS_REFUSED;
+            s->refuse = d[0];
+            s->refuseVer = n >= 2 ? d[1] : 1;
+        }
         return;
     }
     switch (type) {
@@ -190,6 +210,8 @@ static void dispatch(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
     case NM_PLAYERS: on_players(s, d, n); break;
     case NM_PONG: ns_on_pong(s, d, n); break;
     case NM_CLOCK: ns_on_clock(s, d, n); break;
+    case NM_SAY: ns_say_rx(s, d, n); break;
+    case NM_RACE: ns_race_rx(s, d, n); break;
     case NM_SYNCED:
         s->syncing = 0;
         if (s->w) ns_synced(s);
@@ -207,7 +229,7 @@ void netsync_pre(NetSync *s, uint32_t nowMs) {
     size_t n;
     s->now = nowMs;
     if (s->state == NS_OFF || s->state == NS_REFUSED) return;
-    while (netlink_next(s->link, &type, &d, &n)) dispatch(s, type, d, n);
+    while (netlink_next(s->link, &type, &d, &n)) ns_dispatch(s, type, d, n);
     if (s->state == NS_ON && netlink_dead(s->link, nowMs)) start_hello(s, NS_LOST);
     if (s->w) s->evMark = s->w->nevents;
 }
@@ -220,7 +242,7 @@ static void send_hello(NetSync *s) {
     nw_str(&w, s->name, NET_NAME_LEN - 1);
     nw_str(&w, s->code, NET_CODE_LEN - 1);
     nw_u32(&w, s->clientId);
-    nw_u8(&w, (uint8_t)(s->wantPad & 1));
+    nw_u8(&w, (uint8_t)s->wantPad);
     netlink_reset(s->link, 0, s->now);     // any number of old datagrams may still be under way
     netlink_put(s->link, NM_HELLO, b, w.n, 0);
 }
@@ -238,7 +260,9 @@ void netsync_post(NetSync *s, uint32_t nowMs, NetSend send, void *user) {
         ns_warp_tx(s);
         if (s->w) {
             ns_measure(s);
+            set_cap(s);
             if (!s->syncing && !s->holdTx) ns_tx(s);
+            ns_race_tx(s);
         }
     } else if (nowMs - s->helloMs >= HELLO_MS) {   // unsigned: the clock may start anywhere
         s->helloMs = nowMs;
@@ -271,20 +295,24 @@ void netsync_status(const NetSync *s, NetStatus *o) {
     memset(o, 0, sizeof *o);
     o->state = s->state;
     o->refuse = s->refuse;
+    o->refuseVer = s->refuseVer;
     o->player = s->player;
     o->pad = s->pad;
     o->rttMs = s->rttMin ? s->rttMin : netlink_rtt(s->link);
     o->warpNow = s->warpNow;
     if (s->state == NS_ON && s->warpNow < s->want)
-        o->warpHeldBy = s->sentCan < s->want && s->sentCan <= s->warpNow ? s->player : ns_other(s) ? ns_other(s) : s->player;
+        o->warpHeldBy = s->sentCan < s->want && s->sentCan <= s->warpNow ? s->player
+                      : s->heldBy && s->who[s->heldBy].connected ? s->heldBy : ns_other(s) ? ns_other(s) : s->player;
     for (p = 1; p <= NET_PLAYERS; p++) {
         memcpy(o->who[p].name, s->who[p].name, NET_NAME_LEN);
         o->who[p].connected = s->who[p].connected;
         o->who[p].scene = s->who[p].scene;
+        o->who[p].pad = s->who[p].pad;
+        o->who[p].want = s->who[p].want;
     }
 }
 
-void netsync_want_pad(NetSync *s, int pad) { s->wantPad = pad & 1; }
+void netsync_want_pad(NetSync *s, int pad) { s->wantPad = pad >= 0 && pad < NET_PLAYERS ? pad : 0; }
 
 int netsync_is_remote(const NetSync *s, const Craft *c) { (void)s; return c->remote != 0; }
 

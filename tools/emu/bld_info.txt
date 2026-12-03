@@ -1,0 +1,95 @@
+# bld_info.txt - ASK-4 custom tank size, BUG-1 jet plane, BUG-7 leg warning, BUILD-1 stage delta-v,
+# BUILD-2 names, BUILD-3 marks, GAME-2 built-in designs in LOAD.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+# a built-in design: menu, LOAD, tap LANDER
+touch 307 13
+wait 6
+touch 160 89
+wait 6
+shot info_load
+touch 240 51
+wait 10
+shot info_lander
+cmd bp_stats
+touch 249 226
+wait 8
+shot info_lander_stages
+touch 249 226
+wait 6
+# SAVE shows no built-ins
+touch 307 13
+wait 6
+touch 160 64
+wait 6
+shot info_save
+press B
+wait 6
+# an edit, then LOAD the orbiter: asks first
+cmd bp_select 0 0
+drag 227 120 60 161 20
+wait 8
+touch 307 13
+wait 6
+touch 160 89
+wait 6
+touch 160 51
+wait 6
+shot info_ask
+press A
+wait 10
+shot info_orbiter
+touch 249 226
+wait 8
+shot info_orbiter_stages
+touch 249 226
+wait 6
+touch 307 13
+wait 6
+touch 160 89
+wait 6
+touch 80 51
+wait 10
+shot info_hopper
+# resized tank card
+cmd bp_select 0 -4
+wait 4
+cmd bp_size_step 0 1
+cmd bp_size_step 1 -1
+wait 6
+shot info_custom
+cmd bp_clear
+# jet plane
+cmd bp_pick thimble pod
+cmd bp_drop 0 0
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -3
+cmd bp_pick jet_small
+cmd bp_drop 0 -6.5
+wait 8
+shot info_jet
+touch 249 226
+wait 8
+shot info_jet_stages
+touch 249 226
+wait 4
+cmd bp_clear
+# legs high above a tall engine
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick legs
+cmd bp_drop 1.4 -1.6
+cmd bp_pick lumen
+cmd bp_drop 0 -6.3
+wait 8
+shot info_legs
+cmd bp_stats
+cmd bp_pick Adapter 1-0
+wait 4
+shot info_adapter
+quit

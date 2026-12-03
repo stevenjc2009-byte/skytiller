@@ -31,6 +31,15 @@ static inline void mv_fmt_time(char *b, int n, double s) {
     else snprintf(b, (size_t)n, "%lldd %lldh", t / 86400, (t / 3600) % 24);
 }
 
+// Number shown for burn k of a plan with `done` burns flown and `count` left: 0 (just "NODE")
+// when the plan only ever had one. The map and the autopilot (MnvBurn.no) both use it.
+static inline int mv_node_no(int count, int done, int k) { return count + done > 1 ? done + k + 1 : 0; }
+
+static inline void mv_fmt_node(char *b, int n, int no) {
+    if (no > 0) snprintf(b, (size_t)n, "NODE %d", no);
+    else snprintf(b, (size_t)n, "NODE");
+}
+
 // Largest 1/2/5 x 10^k that is <= v (scale-bar lengths). 0 for v <= 0.
 static inline double mv_nice_step(double v) {
     double p, m;
@@ -50,7 +59,7 @@ static inline double mv_fit_radius(int body) {
             double e = g_bodies[i].orbitRadius + g_bodies[i].soi;
             if (e > k) k = e;
         }
-    if (body == BODY_SUN) return 5.0e10;
+    if (body == BODY_SUN) return 8.6e10;   // Saturn's whole orbit
     return 1.2 * k > r ? 1.2 * k : r;
 }
 

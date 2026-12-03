@@ -267,11 +267,11 @@ static bool flight_cmd(const char *t) {
     if (strcmp(t, "goals") == 0) {   // log the goal list: one line, per body the ticked kinds
         const World *w = &g_game.world;
         int b, d, n;
-        char line[160];
+        char line[200];
         int len = 0;
         goals_count(w, &d, &n);
         len += snprintf(line, sizeof line, "goals: %d/%d", d, n);
-        for (b = 0; b < BODY_COUNT && len < 140; b++)
+        for (b = 0; b < BODY_COUNT && len < 180; b++)
             if (w->goals[b]) len += snprintf(line + len, sizeof line - (size_t)len, " %s=%d", g_bodies[b].name, w->goals[b]);
         log_printf("%s", line);
         return true;

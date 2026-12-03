@@ -13,7 +13,7 @@ import struct
 import sys
 import time
 
-MAGIC, PROTO = 0x5354, 1
+MAGIC, PROTO, GAME = 0x5354, 1, 2     # PROTO: net_proto.h NET_WIRE_VER; GAME: NET_PROTO_VER
 NM_HELLO, NM_WELCOME, NM_REFUSE, NM_CLOCK, NM_BYE = 1, 2, 3, 7, 19
 
 
@@ -23,7 +23,7 @@ def s8(text):
 
 
 def hello_datagram(name, code, cid):
-    body = struct.pack("<H", PROTO) + s8(name) + s8(code) + struct.pack("<IB", cid, 0)
+    body = struct.pack("<H", GAME) + s8(name) + s8(code) + struct.pack("<IB", cid, 0)
     msg = bytes([NM_HELLO | 0x80]) + struct.pack("<H", 4 + len(body)) + struct.pack("<HBB", 0, 0, 1) + body
     return struct.pack("<HBBIHHI", MAGIC, PROTO, 0, 0, 1, 0, 0) + msg
 

@@ -111,12 +111,12 @@ int bl_snap_pos(const Craft *bp, int def, int parent, int attach, float off,
     case ATT_TOP:
     case ATT_BOTTOM:
         *x = P->x;
-        *y = P->y + (attach == ATT_TOP ? 0.5f : -0.5f) * (part_h(P) + nd->h);
+        *y = P->y + (attach == ATT_TOP ? 0.5f : -0.5f) * (part_h(P) + blueprint_new_h(def));
         return 1;
     case ATT_SIDE_L:
     case ATT_SIDE_R:
         off = blueprint_leg_off(def, P, off);
-        *x = P->x + (attach == ATT_SIDE_R ? 1.0f : -1.0f) * (blueprint_side_hw_for(P, def, off) + nd->w * 0.5f);
+        *x = P->x + (attach == ATT_SIDE_R ? 1.0f : -1.0f) * (blueprint_side_hw_for(P, def, off) + blueprint_new_w(def) * 0.5f);
         *y = P->y + off;
         *flip = (nd->nodes & NODE_RADIAL) && attach == ATT_SIDE_L;
         return 1;

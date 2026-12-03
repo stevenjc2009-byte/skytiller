@@ -1,0 +1,34 @@
+# FLY-3 + LOOK-2 + ASK-2: buttons, staging (no STAGE SEPARATED notice), shake at liftoff, abort.
+cmd demo twostage
+wait 60
+shot ab_ready
+touch 258 24 2
+wait 10
+shot ab_confirm
+wait 200
+shot ab_timed_out
+cmd throttle 1
+wait 1
+press A
+wait 8
+shot ab_liftoff1
+wait 4
+shot ab_liftoff2
+wait 400
+cmd fstate
+press A
+wait 20
+shot ab_staged
+touch 258 24 2
+wait 10
+touch 258 24 2
+wait 30
+shot ab_fired
+cmd fstate
+wait 600
+shot ab_chute
+cmd fstate
+wait 700
+cmd fstate
+shot ab_down
+quit

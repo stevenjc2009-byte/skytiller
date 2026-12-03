@@ -3,6 +3,7 @@
 #ifndef SKY_BLUEPRINT_H
 #define SKY_BLUEPRINT_H
 
+#include <stddef.h>
 #include "craft.h"
 #include "world.h"
 
@@ -39,6 +40,12 @@ int blueprint_find_attach(const Craft *bp, int def, float px, float py, float ra
 // New parts get stage -1; call blueprint_autostage afterwards.
 int blueprint_attach(Craft *bp, int def, int parent, int attach, float offset, int symmetry);
 
+// Place / search with this part's own size (a resized tank being carried) instead of the
+// catalogue size; NULL = catalogue again. Set it right around the call.
+void blueprint_place_like(const Part *p);
+float blueprint_new_w(int def);   // size the part being placed has
+float blueprint_new_h(int def);
+
 // Remove part i and everything attached below it in the tree (children, recursively),
 // and its symmetry twin's subtree when `symmetry`. Root removal clears everything.
 void blueprint_remove(Craft *bp, int i, int symmetry);
@@ -57,7 +64,7 @@ int blueprint_pick_min(const Craft *bp, float px, float py, float minHalf);
 // the chute stages up. Existing stages keep their order.
 void blueprint_stage_new(Craft *bp);
 
-// Recompute every part's local x,y from the tree (parents first) — call after edits.
+// Recompute every part's local x,y from the tree (parents first; roots stay where they are) — call after edits.
 void blueprint_layout(Craft *bp);
 // Re-stack a flying craft's parts on their nodes after part sizes changed (old saves, e.g. the
 // 2026-12-02 taller engines). Roots stay put, then everything shifts so the lowest point stays
@@ -73,12 +80,16 @@ void blueprint_autostage(Craft *bp);
 void blueprint_set_stage(Craft *bp, int i, int stage);
 
 // Validate for launch. Returns 1 if OK, else 0 and writes a short reason into msg
-// (e.g. "NEEDS A COMMAND POD", "NO PARTS").
+// (e.g. "NEEDS A COMMAND POD", "NO PARTS", "PARTS NOT CONNECTED").
 int blueprint_validate(const Craft *bp, char *msg, int msgLen);
 
 // Save / load as a small text file. Return 0 on success.
 int blueprint_save(const Craft *bp, const char *path);
 int blueprint_load(Craft *bp, const char *path);
+// The same text for a writer of its own (the builder's background save): file version of this
+// design (3 when it is in several pieces) and one part's line, snprintf style.
+int blueprint_text_ver(const Craft *bp);
+int blueprint_part_line(char *buf, size_t cap, const Part *p, int ver);
 
 // Turn a blueprint into a live craft standing on the Earth launch pad at time t
 // (fuel full, temps ambient, crew = sum of seats, throttle 0, sas on).

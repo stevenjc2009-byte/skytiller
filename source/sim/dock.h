@@ -6,7 +6,8 @@
 // already docked (Part.dockWith) is not free. The joined craft keeps the active craft's frame:
 // the other craft's parts are copied in, turned 180 deg (Part.inv) when the two ports met
 // nose to nose. Mass, centre of mass and inertia are recomputed; linear and angular momentum
-// are conserved. Fuel does not flow across a docked pair (sim_label mode 1 ignores the link).
+// are conserved. Engines do not draw fuel across a docked pair (sim_label mode 1 ignores the link);
+// the player can move fuel over it (dock_fuel.h).
 #ifndef SKY_DOCK_H
 #define SKY_DOCK_H
 

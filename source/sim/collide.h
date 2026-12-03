@@ -16,6 +16,7 @@ typedef struct {
     double lo, hi;   // where the points touch along the ground, measured from the com (m, CCW +)
     Vec2d imp;       // world-frame impulse (N*s) taken by the parts that broke just now ...
     double impT;     // ... and its turn about the com (N*m*s)
+    Vec2d push;      // world-frame move (m) that lifts over-hit parts back out of the ground
 } ContactOut;
 
 // Contacts of craft ci in the state given RELATIVE to its SOI body (r, v), with
@@ -29,6 +30,10 @@ void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double ang
 // ADDED to out (collide_contacts calls it last).
 void collide_water(World *w, int ci, Vec2d r, Vec2d v, double rot, double angv, int checkImpacts,
                    ContactOut *out);
+
+// Crash budget: a hit of v m/s (its speed into the ground or sea plus its share of the skid) with nhard
+// parts over their tolerance. Returns how many of them may still break in this crash.
+int collide_crash_left(const World *w, Craft *c, double v, int nhard);
 
 // Static sink (m) of a craft resting on n hard contact points (for spawning at rest).
 double collide_rest_sink(int npoints);

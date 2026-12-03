@@ -8,6 +8,7 @@
 #include <string.h>
 #include "flight.h"
 #include "flight_fmt.h"
+#include "hud_aoa.h"
 #include "hud_layout.h"
 #include "worldsave_fmt.h"
 #include "../gfx/draw.h"
@@ -97,11 +98,10 @@ static void draw_dial(const Craft *c, Vec2d vrel) {
 
 static void panel_alt(const Craft *c, Vec2d r, Vec2d v) {
     char buf[24], nm[16];
-    double rl = v2d_len(r), alt, sp;
+    double alt, sp;   // the same rule at 1x and in warp: no jump (BUG-ALT)
     const Body *b = &g_bodies[c->soi];
     const float x = (float)HUD_LX + (float)HUD_PAD, xr = (float)(HUD_LX + HUD_LW - HUD_PAD);
-    alt = c->onRails ? rl - b->radius : (double)c->altitude;
-    if (alt < 0.0) alt = 0.0;
+    alt = ffmt_hud_alt_at(c->soi, r);
     ui_panel((float)HUD_LX, (float)HUD_ALT_Y, (float)HUD_LW, (float)HUD_ALT_H);
     font_draw(x, 6.0f, 1.0f, UI_DIM, FONT_LEFT, "ALTITUDE");
     upper(nm, (int)sizeof nm, b->name);
@@ -171,6 +171,21 @@ static void power_warning(const Craft *c) {
     } else if (t.ec < 0.1f * t.ecMax) {
         font_draw((float)HUD_MSG_CX, (float)HUD_WARN_Y, 1.0f, UI_ACCENT, FONT_CENTER | FONT_SHADOW, "LOW POWER");
     }
+}
+
+// Angle of attack of a plane in the air; flashes red when the wings stall.
+static void panel_aoa(const Craft *c, Vec2d r, Vec2d v) {
+    const float cx = (float)HUD_AOA_X + HUD_AOA_W * 0.5f, y = (float)HUD_AOA_Y;
+    char buf[16];
+    double deg;
+    int stall;
+    if (!hud_aoa(c, r, v, &deg, &stall)) return;
+    ui_panel((float)HUD_AOA_X, y, (float)HUD_AOA_W, (float)HUD_AOA_H);
+    if (stall && (g_fl.frames / 15u) % 2u == 0u)
+        font_draw(cx, y + 3.0f, 1.0f, UI_BAD, FONT_CENTER, "STALL");
+    else if (!stall) font_draw(cx, y + 3.0f, 1.0f, UI_DIM, FONT_CENTER, "AOA");
+    snprintf(buf, sizeof buf, "%d DEG", (int)(deg + 0.5));
+    font_draw(cx, y + 12.0f, 1.0f, stall ? UI_BAD : UI_TEXT, FONT_CENTER, buf);
 }
 
 static void orb_row(float y, const char *label, uint32_t col, const char *value) {
@@ -276,6 +291,7 @@ void hud_draw_top(void) {
     panel_thrust(c);
     hud_draw_rendezvous(w);
     panel_orbit(c, r, v);
+    panel_aoa(c, r, v);
     draw_dial(c, v);
     power_warning(c);
     hud_draw_messages();

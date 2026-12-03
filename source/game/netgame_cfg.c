@@ -43,10 +43,10 @@ static void console_name(void) {
 }
 
 void netgame_cfg_save(void) {
-    char *buf = (char *)malloc(256);
+    char *buf = (char *)malloc(NGCFG_TEXT_MAX);
     size_t n;
     if (!buf) return;
-    n = ngcfg_write(&s_cfg, buf, 256);
+    n = ngcfg_write(&s_cfg, buf, NGCFG_TEXT_MAX);
     if (!n) { free(buf); return; }
     save_write_async(CFG_PATH, buf, n, NULL, 0);    // owns buf
 }

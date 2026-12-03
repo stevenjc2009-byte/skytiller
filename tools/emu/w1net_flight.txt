@@ -1,0 +1,67 @@
+# w1net_flight.txt - four players in flight: TEAM pages, messages, race, the warp question, map, pause menu.
+# Needs a local server (27300, code abc) and three bots (build/pics.py starts them).
+wait 40
+cmd scene menu
+wait 10
+cmd net_set name
+cmd net_status
+cmd net_join 127.0.0.1:27300 abc
+cmd net_wait 20
+wait 60
+cmd dockcraft
+wait 60
+shot fl_pads
+cmd tp Earth orbit
+wait 60
+shot fl_orbit
+# TEAM tab
+touch 67 185 3
+wait 10
+shot fl_systems
+touch 67 219 3
+wait 10
+shot team_main
+touch 80 171 3
+wait 10
+shot team_messages
+# READY
+touch 160 49 3
+wait 20
+shot team_message_sent
+touch 160 217 3
+wait 10
+touch 236 171 3
+wait 10
+shot team_race
+# first goal
+touch 80 67 3
+wait 60
+shot team_race_open
+wait 400
+shot team_race_started
+touch 160 217 3
+wait 15
+touch 160 217 3
+wait 15
+shot fl_race_hud
+# the bots ask for warp from here on
+wait 600
+shot fl_warp_question
+cmd net_status
+wait 60
+press SELECT
+wait 40
+shot map_warp_question
+press SELECT
+wait 30
+press START
+wait 20
+shot fl_pause
+press B
+wait 20
+cmd scene builder
+wait 40
+press START
+wait 20
+shot builder_menu
+quit

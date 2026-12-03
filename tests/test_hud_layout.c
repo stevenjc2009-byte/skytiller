@@ -18,6 +18,7 @@ static const LRect k_panels[] = {
     { "craft", HUD_RX, HUD_CRAFT_Y, HUD_RW, HUD_CRAFT_H },
     { "orbit", HUD_RX, HUD_ORB_Y, HUD_RW, HUD_ORB_H },
     { "land", HUD_RX, HUD_LAND_Y, HUD_RW, HUD_LAND_H },
+    { "aoa", HUD_AOA_X, HUD_AOA_Y, HUD_AOA_W, HUD_AOA_H },
     { "dial", HUD_DIAL_X, HUD_DIAL_Y, HUD_DIAL_W, HUD_DIAL_H },
 };
 #define NPAN ((int)(sizeof k_panels / sizeof k_panels[0]))
@@ -55,6 +56,10 @@ TEST(hudlayout_centre_gap_is_clear) {
     float mw = HUD_MSG_W + 6.0f;   // message text + its backing
     for (i = 0; i < NPAN; i++) {   // the gap really is the space between the two columns
         const LRect *p = &k_panels[i];
+        if (strcmp(p->name, "aoa") == 0) {   // below the messages and the warning line
+            CHECK(p->y > HUD_WARN_Y + 8 && 6 * (int)strlen("180 DEG") <= p->w - 4);
+            continue;
+        }
         if (strcmp(p->name, "dial") == 0 || strcmp(p->name, "autopilot") == 0) continue;   // autopilot: below the messages
         CHECK_MSG(p->x + p->w <= gap.x || p->x >= gap.x + gap.w, "panel %s inside the gap", p->name);
     }

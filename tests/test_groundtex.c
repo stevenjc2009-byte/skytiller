@@ -52,3 +52,40 @@ TEST(groundtex_body_never_plain) {
     }
     for (int b = 0; b < BODY_COUNT; b++) CHECK(gt_kind(b) >= 0 && gt_kind(b) <= 4);
 }
+
+// Neighbouring strips, their corners rounded to the GPU's 1/16 px, leave no gap anywhere down
+// their shared edge: all bodies, zooms, pieces as long as groundtex.c draws, any view turn.
+TEST(groundtex_strips_no_gap) {
+    int bad = 0, n = 0;
+    for (int b = 0; b < BODY_COUNT; b++)
+        for (double s = 0.002; s < 60.0; s *= 1.37) {
+            double t, R = g_bodies[b].radius;
+            float f;
+            gt_level((float)s, &t, &f);
+            if (R * s < 300.0) continue;
+            double dA = SKY_TAU / (double)gt_columns(R, t), most = floor(R * 0.12 / t);
+            double cnt = most < 4.0 ? 4.0 : most > GT_N ? GT_N : most, h = cnt * t * s;
+            for (int q = 0; q < 24; q++) {
+                // left neighbour and this one, middles at turn -+ dA / 2; the shared edge is a radial line
+                double turn = 0.11 * (double)q, w = (double)gt_strip_w(dA, R, s) * 0.5, gap = -1e9;
+                for (int e = 0; e < 2; e++) {   // top, bottom of the piece
+                    double rr = R * s - (e ? h : 0.0), x[2];
+                    for (int k = 0; k < 2; k++) {
+                        double sg = k ? 1.0 : -1.0, a = sg * dA * 0.5, ex, ey, px, py;
+                        ex = rr * sin(a) - sg * w * cos(a);          // corner on the shared side, relative to
+                        ey = rr * (cos(a) - 1.0) + sg * w * sin(a);  // the edge's own point
+                        px = ex * cos(turn) - ey * sin(turn) + 0.37;
+                        py = ex * sin(turn) + ey * cos(turn) + 0.61;
+                        px = floor(px * 16.0) / 16.0 - 0.37;
+                        py = floor(py * 16.0) / 16.0 - 0.61;
+                        x[k] = px * cos(turn) + py * sin(turn);
+                    }
+                    if (x[1] - x[0] > gap) gap = x[1] - x[0];
+                }
+                n++;
+                if (gap > 0.0) bad++;
+            }
+        }
+    CHECK(n > 1000);
+    CHECK_MSG(bad == 0, "%d of %d strip edges leave a gap", bad, n);
+}

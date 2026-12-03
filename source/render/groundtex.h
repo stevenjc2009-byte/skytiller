@@ -22,6 +22,11 @@ int gt_kind(int body);
 // Opacity on a body whose disc radius is rpx px on screen: 0 while the planet disc texture
 // shows, 1 close up.
 float gt_alpha(float rpx);
+// Width (px) of a strip whose top is at radius r, columns dA apart: as wide as its top needs (it
+// closes in going down) and GT_OVER more, so that neighbours whose corners are rounded to the
+// GPU's 1/16 px grid never leave a gap. The depth test keeps the overlap from showing twice.
+#define GT_OVER 0.25f
+float gt_strip_w(double dA, double r, double scale);
 // Lowest of n samples g (spacing 1) over the span f0..f1 (sample numbers, linear between).
 double gt_low(const float *g, int n, double f0, double f1);
 

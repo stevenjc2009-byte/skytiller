@@ -1,10 +1,11 @@
 // netplay_ride.c - bottom screen while my craft is docked to the other player's craft and he flies it:
-// UNDOCK (asks his game to let me go), MAP, MENU, VIEW, ZOOM. The camera follows the ship.
+// UNDOCK (asks his game to let me go), TEAM, MAP, MENU, VIEW, ZOOM. The camera follows the ship.
 #include <stdio.h>
 #include "flight.h"
 #include "flight_fmt.h"
 #include "netgame.h"
 #include "netplay.h"
+#include "netteam.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
@@ -16,7 +17,8 @@
 
 typedef struct { float x, y, w, h; } Rect;
 
-static const Rect R_UNDOCK = { 60.0f, 84.0f, 200.0f, 44.0f };
+static const Rect R_UNDOCK = { 60.0f, 64.0f, 200.0f, 44.0f };
+static const Rect R_TEAM = { 60.0f, 114.0f, 200.0f, 40.0f };
 static const Rect R_MAP = { 4.0f, 188.0f, 60.0f, 48.0f };
 static const Rect R_MENU = { 67.0f, 188.0f, 60.0f, 48.0f };
 static const Rect R_VIEW = { 130.0f, 188.0f, 60.0f, 48.0f };
@@ -36,7 +38,7 @@ static void ask_undock(void) {
     if (i < 0 || !s) return;
     if (netgame_engines_locked()) {   // the pilot warps, and a rider cannot stop it
         char b[40];
-        snprintf(b, sizeof b, "WAIT: %s IS WARPING", netplay_other());
+        snprintf(b, sizeof b, "WAIT: %s IS WARPING", netplay_name(g_game.world.crafts[i].remote));
         flight_msg(b, UI_ACCENT);
         return;
     }
@@ -55,6 +57,7 @@ void netplay_ride_update(void) {
         g_fl.pauseSel = 0;
         return;
     }
+    if (tap(&R_TEAM)) { netteam_show(NTM_MAIN); return; }
     if (s_rest <= 0.0f && tap(&R_UNDOCK)) ask_undock();
     if (tap(&R_VIEW)) flight_cycle_target();
     if (held(&R_ZOUT)) g_fl.zoomTarget /= 1.0f + 2.0f / 60.0f;
@@ -66,12 +69,14 @@ void netplay_ride_draw(void) {
     const World *w = &g_game.world;
     char b[40];
     ui_panel(4.0f, 4.0f, 312.0f, 176.0f);
-    snprintf(b, sizeof b, "%s IS FLYING", netplay_other());
+    int ship = netplay_riding();
+    snprintf(b, sizeof b, "%s IS FLYING", netplay_name(ship >= 0 ? w->crafts[ship].remote : 0));
     font_draw(160.0f, 22.0f, 1.0f, UI_ACCENT, FONT_CENTER | FONT_BIG, b);
     font_draw(160.0f, 48.0f, 1.0f, UI_TEXT, FONT_CENTER, "YOUR CRAFT IS DOCKED TO THIS ONE");
     button(&R_UNDOCK, SPR_UI_STAGE, s_rest > 0.0f ? "ASKED..." : "UNDOCK", UI_ROW | (s_rest > 0.0f ? UI_DISABLED : 0));
     ffmt_warp(b, (int)sizeof b, w->warpIndex);
-    font_draw(160.0f, 144.0f, 1.0f, w->warpIndex ? UI_ACCENT : UI_DIM, FONT_CENTER, w->warpIndex ? b : "WARP 1x");
+    button(&R_TEAM, -1, "TEAM", 0);
+    font_draw(160.0f, 163.0f, 1.0f, w->warpIndex ? UI_ACCENT : UI_DIM, FONT_CENTER, w->warpIndex ? b : "WARP 1x");
     button(&R_MAP, SPR_UI_MAP, "MAP", g_fl.mapOpen ? UI_ON : 0);
     button(&R_MENU, SPR_UI_PAUSE, "MENU", 0);
     button(&R_VIEW, SPR_UI_ARROW_RIGHT, "VIEW", 0);

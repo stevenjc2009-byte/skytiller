@@ -111,7 +111,7 @@ int relay_load(NetRelay *r, const void *buf, size_t n) {
         sl[i].cid = nr_u32(&rd);
         sl[i].pad = nr_u8(&rd);
         sl[i].scene = nr_u8(&rd);
-        if (rd.err || sl[i].id < 1 || sl[i].id > NET_PLAYERS || !has_nul(sl[i].name, NET_NAME_LEN) || sl[i].pad > 1) return -1;
+        if (rd.err || sl[i].id < 1 || sl[i].id > NET_PLAYERS || !has_nul(sl[i].name, NET_NAME_LEN) || sl[i].pad >= NET_PLAYERS) return -1;
         if (sl[i].scene > NET_SCENE_FLY || !sl[i].name[0]) return -1;
         if (i && sl[i].id == sl[i - 1].id) return -1;
     }

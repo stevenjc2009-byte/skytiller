@@ -1,9 +1,12 @@
 // aero.c - drag with 1D occlusion, fin lift, wing lift (aero_wing.c), parachute drag (see PLAN "Aero").
-// Parts are sorted by how far upstream their leading edge is; each part's interval
+// Parts are sorted by how far upstream their leading edge is (from the last step's order, which is
+// still right until the air comes from another side); each part's interval
 // across the flow is reduced by the intervals already covered by upstream parts.
 #include <math.h>
+#include <string.h>
 #include "aero.h"
 #include "aero_wing.h"
+#include "aero_pod.h"
 #include "simint.h"
 
 #define FIN_CL 1.0
@@ -32,12 +35,14 @@ static void cd_faces(const Part *p, double *top, double *bot, double *side) {
 }
 
 void aero_compute(Craft *c, Vec2d vAir, double rho, AeroOut *out) {
-    int order[CRAFT_MAX_PARTS];
     float front[CRAFT_MAX_PARTS];
+    static struct { float cx, cy, w, h; } rc[CRAFT_MAX_PARTS];
+    int order[CRAFT_MAX_PARTS];
+    uint8_t skip[CRAFT_MAX_PARTS];
     double lo[CRAFT_MAX_PARTS + 1], hi[CRAFT_MAX_PARTS + 1];
     double speed = v2d_len(vAir), cs = cos(c->rot), sn = sin(c->rot);
     double vlx, vly, plx, ply, q, fx = 0.0, fy = 0.0, tq = 0.0, damp = 0.0;
-    int i, j, n = 0, m = 0;
+    int i, j, k, n = 0, ns = 0, m = 0;
     out->force = v2d(0.0, 0.0);
     out->torque = 0.0;
     out->damp = 0.0;
@@ -50,29 +55,36 @@ void aero_compute(Craft *c, Vec2d vAir, double rho, AeroOut *out) {
     plx = -vly;
     ply = vlx;
     q = 0.5 * rho * speed * speed;
-    for (i = 0; i < c->nparts; i++) { // insertion sort by leading edge, most upstream first
-        Part *p = &c->parts[i];
-        float cx, cy, w, h, fr;
+    if (c->aeroN != c->nparts) { // parts came or went: start from the list order
+        for (i = 0; i < c->nparts; i++) c->aeroOrd[i] = (uint8_t)i;
+        c->aeroN = c->nparts;
+    }
+    for (k = 0; k < c->nparts; k++) { // insertion sort by leading edge, most upstream first
+        float fr;
+        Part *p;
+        i = c->aeroOrd[k];
+        p = &c->parts[i];
         p->exposed = 0.0f;
-        if (!part_alive(p) || (p->state & PS_SHIELDED)) continue;
-        part_rect(p, &cx, &cy, &w, &h);
-        fr = (float)((double)(cx - c->com.x) * vlx + (double)(cy - c->com.y) * vly +
-                     fabs((double)w * 0.5 * vlx) + fabs((double)h * 0.5 * vly));
-        for (j = n; j > 0 && front[j - 1] < fr; j--) {
+        if (!part_alive(p) || (p->state & PS_SHIELDED)) { skip[ns++] = (uint8_t)i; continue; }
+        part_rect(p, &rc[i].cx, &rc[i].cy, &rc[i].w, &rc[i].h);
+        fr = (float)((double)(rc[i].cx - c->com.x) * vlx + (double)(rc[i].cy - c->com.y) * vly +
+                     fabs((double)rc[i].w * 0.5 * vlx) + fabs((double)rc[i].h * 0.5 * vly));
+        for (j = n; j > 0 && (front[j - 1] < fr || (front[j - 1] == fr && order[j - 1] > i)); j--) {
             front[j] = front[j - 1];
-            order[j] = order[j - 1];
+            order[j] = order[j - 1];   // same edge: the lower part number goes first
         }
         front[j] = fr;
         order[j] = i;
         n++;
     }
+    for (i = 0; i < n; i++) c->aeroOrd[i] = (uint8_t)order[i];
+    memcpy(c->aeroOrd + n, skip, (size_t)ns);
     for (i = 0; i < n; i++) {
         Part *p = &c->parts[order[i]];
         const PartDef *d = &g_parts[p->def];
-        float cx, cy, w, h;
+        float cx = rc[order[i]].cx, cy = rc[order[i]].cy, w = rc[order[i]].w, h = rc[order[i]].h;
         double dx, dy, cp, hw, a, b, cov = 0.0, ew, ct, cb, csd, cdx, f, r2;
-        int k, ins;
-        part_rect(p, &cx, &cy, &w, &h);
+        int ins;
         dx = cx - c->com.x;
         dy = cy - c->com.y;
         cp = dx * plx + dy * ply;
@@ -138,6 +150,7 @@ void aero_compute(Craft *c, Vec2d vAir, double rho, AeroOut *out) {
         tq += dx * (-vly * f) - dy * (-vlx * f);
         damp += rho * speed * A * (dx * dx + dy * dy);
     }
+    tq += aero_pod_torque(c, vlx, vly, q, rho, speed, &damp);   // a lone capsule turns its shield forward
     out->force = v2d(fx * cs - fy * sn, fx * sn + fy * cs);
     out->torque = tq;
     out->damp = damp;

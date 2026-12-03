@@ -48,8 +48,10 @@ static void stats_keep_main(Craft *c) {
 // Fuel lines (crossfeed.h): when donor tanks that a later side clamp drops feed lit engines, the burn
 // has two phases: ph2 = 1, burn1 = the donors' fuel (all lit engines, mass m0), then the donors are
 // gone and the rest (burn2) burns from mass m02 with the engines left (fsum2 / fisp2 / fispSl2).
+// Jets (jetMach > 0) breathe air: no rocket delta-v, no propellant counted. Their thrust (fjet) only
+// counts for the TWR.
 typedef struct {
-    double m0, burn, fsum, fisp, fispSl, fsl;
+    double m0, burn, fsum, fisp, fispSl, fsl, fjet;
     int ph2;
     double burn1, m02, burn2, fsum2, fisp2, fispSl2;
 } StageSums;
@@ -127,6 +129,10 @@ static void stats_stage_sums(Craft *cp, int s, StageSums *o) {
             float f, cap;
             craft_fuel_group(cp, i, &f, &cap);
             if (f <= 0.0f) continue;
+            if (d->jetMach > 0.0f) {
+                o->fjet += (double)d->thrust;
+                continue;
+            }
             lit[lab[i]] = 1;
         }
         o->fsum += (double)d->thrust;
@@ -168,12 +174,12 @@ int craft_stage_stats2(const Craft *c, float g, float *dv, float *dvSl, float *t
         if (q.fsum > 0.0 && q.m0 > (q.ph2 ? q.burn1 : q.burn) && q.m0 > 0.0) {
             dv[s] = (float)sums_dv(&q, 0);
             if (dvSl) dvSl[s] = (float)sums_dv(&q, 1);
-            twr[s] = (float)((s == 0 ? q.fsl : q.fsum) / (q.m0 * (double)(g > 0.0f ? g : 9.81f)));
         } else {
             dv[s] = 0.0f;
             if (dvSl) dvSl[s] = 0.0f;
-            twr[s] = 0.0f;
         }
+        twr[s] = q.m0 > 0.0 ? (float)(((s == 0 ? q.fsl : q.fsum) + q.fjet) /
+                                      (q.m0 * (double)(g > 0.0f ? g : 9.81f))) : 0.0f;
     }
     return nst;
 }

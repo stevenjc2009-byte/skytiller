@@ -27,7 +27,7 @@ int nlt_msg_ok(const uint8_t *b, size_t n, uint32_t i, int salt, uint8_t type) {
 size_t nlt_mk(uint8_t *b, uint32_t token, uint16_t seq, uint16_t ack, uint32_t bits) {
     NetW w;
     nw_init(&w, b, NET_MTU);
-    nw_u16(&w, NET_MAGIC); nw_u8(&w, NET_PROTO_VER); nw_u8(&w, 0);
+    nw_u16(&w, NET_MAGIC); nw_u8(&w, NET_WIRE_VER); nw_u8(&w, 0);
     nw_u32(&w, token); nw_u16(&w, seq); nw_u16(&w, ack); nw_u32(&w, bits);
     return w.n;
 }

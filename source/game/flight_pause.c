@@ -268,7 +268,7 @@ void flight_pause_draw_bottom(void) {
         font_draw(160.0f, 36.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "LEAVE SESSION?");
         font_draw(160.0f, 66.0f, 1.0f, UI_TEXT, FONT_CENTER, "YOU GO BACK TO YOUR OWN GAME.");
         if (netgame_mode() == NG_HOST)
-            font_draw(160.0f, 82.0f, 1.0f, UI_TEXT, FONT_CENTER, "IT ENDS FOR BOTH PLAYERS.");
+            font_draw(160.0f, 82.0f, 1.0f, UI_TEXT, FONT_CENTER, "IT ENDS FOR ALL PLAYERS.");
     }
     for (i = 0; i < n; i++)
         ui_button(BTN_X, y0 + (float)i * pitch(n), BTN_W, btn_h(n), it[i].icon, it[i].label,

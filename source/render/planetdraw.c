@@ -4,6 +4,7 @@
 #include "planetdraw.h"
 #include "planetdraw_int.h"
 #include "planettex.h"
+#include "rings.h"
 #include "skydetail.h"
 #include "fx_int.h"
 #include "../gfx/draw.h"
@@ -256,7 +257,7 @@ void planetdraw_world(const Camera *cam, double t, int focus, float sw, float sh
     sk_draw_clouds(&v, focus, v2d_scale(rel[focus], -1.0), cam->rot - upRot, night, t);
     // Visible bodies, farthest first.
     for (i = 1; i < BODY_COUNT; i++) {
-        double margin = g_bodies[i].terrainAmp + g_bodies[i].atmoHeight;
+        double margin = fmax(g_bodies[i].terrainAmp + g_bodies[i].atmoHeight, rings_margin(i));
         if (dist[i] - g_bodies[i].radius - margin > reach) continue;
         int k = n++;
         while (k > 0 && dist[order[k - 1]] < dist[i]) { order[k] = order[k - 1]; k--; }
@@ -270,7 +271,8 @@ void planetdraw_world(const Camera *cam, double t, int focus, float sw, float sh
         float rpx = (float)bd->radius * cam->scale;
         int vis = pd_visible_arc(rel[b], bd->radius, reach + bd->terrainAmp + bd->atmoHeight * 0.7,
                                  &mid, &half);
-        if (vis == 0) continue;
+        rings_draw(&v, b, rel[b], sunDir, 0);   // the half behind the planet
+        if (vis == 0) { rings_draw(&v, b, rel[b], sunDir, 1); continue; }
         // Lit disc -> terrain arc: cross-fade (disc drawn over the arc) instead of a pop.
         float arcT = vis == 2 ? 0.0f : (float)smoothstepd(140.0, 180.0, (double)rpx);
         if (arcT > 0.0f) pd_draw_body_arc(&v, b, rel[b], sunDir, skyT);
@@ -283,5 +285,6 @@ void planetdraw_world(const Camera *cam, double t, int focus, float sw, float sh
             if (b == BODY_EARTH) pd_sea_begin();   // disc over the arc: no sea over the crafts
         }
         if (b == BODY_EARTH) pd_draw_pad(&v, rel[b]);
+        rings_draw(&v, b, rel[b], sunDir, 1);
     }
 }

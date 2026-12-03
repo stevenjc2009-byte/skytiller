@@ -43,6 +43,10 @@ static float stage_fuel(const Craft *c) {
     return -1.0f;
 }
 
+float hud_fuel_frac(const Craft *c) {
+    return c->kind == CRAFT_ASTRONAUT ? c->evaFuel / EVA_FUEL_S : stage_fuel(c);
+}
+
 void hud_draw_gauges(const Craft *c, float gx, float gy, float gw, float gh) {
     const float x0 = gx + 4.0f, x1 = x0 + 89.0f, x2 = x1 + 89.0f, w = 86.0f;
     const float y0 = gy + 4.0f, y1 = gy + 23.0f;

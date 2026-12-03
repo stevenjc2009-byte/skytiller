@@ -1,0 +1,12 @@
+cmd demo lander_top
+wait 20
+cmd tp Venus view
+wait 40
+shot venus_view
+cmd tp Earth view
+wait 40
+shot earth_view
+cmd tp Jupiter view
+wait 40
+shot jup_view
+quit

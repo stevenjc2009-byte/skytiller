@@ -11,6 +11,7 @@ seeded noise and features:
   deimos    smooth tan dust, a few soft craters          jupiter   belts and zones, red oval
   io        sulphur yellow, red / black volcano spots    europa    white ice, red-brown cracks
   ganymede  dark old ground + pale grooved bands         callisto  dark, bright pits, ringed basin
+  saturn    soft cream bands, tipped with its rings  titan     orange haze, dark dune belt
 
 The average colour of each face is pulled onto the body's map colour (source/sim/bodies.c)
 so the texture fades into the flat disc colour without a jump when zooming in.
@@ -39,9 +40,10 @@ MAP = {
     "moon": (190, 190, 186), "mars": (200, 100, 60), "phobos": (130, 116, 104),
     "deimos": (160, 146, 130), "jupiter": (210, 176, 134), "io": (232, 214, 96),
     "europa": (222, 228, 238), "ganymede": (156, 144, 128), "callisto": (100, 92, 84),
+    "saturn": (222, 200, 150), "titan": (212, 158, 78),
 }
 ORDER = ["sun", "mercury", "venus", "moon", "mars", "phobos", "deimos", "jupiter", "io", "europa",
-         "ganymede", "callisto"]   # atlas index = 1 + position (earth.png is 0)
+         "ganymede", "callisto", "saturn", "titan"]   # atlas index = 1 + position (earth.png is 0)
 
 
 def face():
@@ -260,9 +262,39 @@ def callisto():
     return col, inside, 1.0
 
 
+def saturn():
+    u, v, lat, lon, inside, xyz = face()
+    # The view is tipped by pe.LAT0, the same as the rings (source/render/rings.h RING_TILT is
+    # its sine), so the bands bow the same way as the near side of the rings.
+    y = lat + (pe.fbm(lat * 3.0, lon, 3.0, 1801, 3) - 0.5) * 3.0
+    bands = [(-90, -52, (176, 152, 112)), (-52, -38, (206, 180, 130)), (-38, -26, (222, 200, 150)),
+             (-26, -14, (204, 172, 118)), (-14, -6, (236, 218, 174)), (-6, 7, (246, 232, 192)),
+             (7, 16, (234, 212, 164)), (16, 25, (208, 176, 122)), (25, 37, (226, 204, 154)),
+             (37, 48, (206, 182, 132)), (48, 60, (216, 198, 154)), (60, 74, (190, 170, 128)),
+             (74, 90, (164, 150, 122))]
+    col = np.zeros(lat.shape + (3,), np.float32)
+    for lo_, hi_, c in bands:
+        col[(y >= lo_) & (y < hi_)] = c
+    return col, inside, 1.0
+
+
+def titan():
+    u, v, lat, lon, inside, xyz = face()
+    n = pe.fbm(lat, lon, 1.5, 1901, 4)
+    det = pe.fbm(lat * 2.0, lon, 5.0, 1903, 2)
+    dune = (np.abs(lat + (det - 0.5) * 18.0) < 24.0) & (n > float(np.quantile(n[inside], 0.45)))
+    col = pal([(pe.clean(det > 0.60), (226, 172, 90)), (pe.clean(det < 0.40), (198, 144, 68)),
+               (pe.clean(dune), (156, 104, 50)), (pe.clean(dune & (det > 0.55)), (136, 90, 44)),
+               (pe.clean((n < float(np.quantile(n[inside], 0.14))) & ~dune), (238, 192, 116))], (212, 158, 78))
+    col[pe.clean(lat + (det - 0.5) * 16.0 > 66.0)] = (170, 114, 54)      # north polar hood
+    r = np.sqrt(u * u + v * v)
+    col[r > 0.92] = col[r > 0.92] * 0.55 + np.array([236, 182, 96]) * 0.45   # bright haze rim
+    return col, inside, 1.0
+
+
 MAKERS = {"sun": sun, "mercury": mercury, "venus": venus, "moon": moon, "mars": mars, "phobos": phobos,
           "deimos": deimos, "jupiter": jupiter, "io": io, "europa": europa, "ganymede": ganymede,
-          "callisto": callisto}
+          "callisto": callisto, "saturn": saturn, "titan": titan}
 
 
 def main():
@@ -276,7 +308,7 @@ def main():
         img.save(OUT / f"{name}.png")
         tiles.append(img.resize((SIZE * 3, SIZE * 3), Image.NEAREST))
         print(f"wrote {OUT / (name + '.png')} ({SIZE}x{SIZE}), mean {np.round(col[inside].mean(axis=0))}")
-    sheet = Image.new("RGBA", (SIZE * 3 * 6, SIZE * 3 * 2), (16, 18, 26, 255))
+    sheet = Image.new("RGBA", (SIZE * 3 * 6, SIZE * 3 * ((len(tiles) + 5) // 6)), (16, 18, 26, 255))
     for i, t in enumerate(tiles):
         sheet.alpha_composite(t, ((i % 6) * SIZE * 3, (i // 6) * SIZE * 3))
     sheet.save(PREVIEW / "bodies_x3.png")

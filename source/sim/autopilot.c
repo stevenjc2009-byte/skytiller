@@ -6,6 +6,8 @@
 #include "autopilot_int.h"
 #include "bodies.h"
 #include "resources.h"
+#include "simint.h"
+#include "staging.h"
 
 static char s_name[16];
 
@@ -223,6 +225,7 @@ void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k) {
     if (ap_running(ap)) {
         if (w->active >= 0) c = &w->crafts[w->active];
         if (!c || !c->alive || c->uid != ap->craftUid || c->destroyedFlag) ap_abort(ap, "CRAFT LOST");
+        else if (ap->phase == AP_LAND && (ap->la.sub == LD_REST || (ap->la.capsule && ap->la.sub >= LD_ENTRY))) {}   // down, or the air and the chutes do it
         else if (!res_can_steer(c)) ap_abort(ap, "CAN'T STEER");
         // flat batteries and no RCS: nothing turns the craft, so it could never point for a
         // burn (it sat in CAPTURE BURN at throttle 0 until it flew past the Moon)
@@ -250,6 +253,7 @@ void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k) {
         case AP_CAPTURE: ap_capture(ap, w, c, dt, k); break;
         case AP_NODE: ap_node(ap, w, c, dt, k); break;
         case AP_DOCK: ap_dock(ap, w, c, dt, k); break;
+        case AP_LAND: ap_land(ap, w, c, dt, k); break;
         default: break;
         }
     }
@@ -267,6 +271,7 @@ void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k) {
     if (ap->phase == AP_DONE) {
         k->done = 1;
         if (ap->dk.bUid) snprintf(k->status, sizeof k->status, "DOCKED");
+        else if (ap->la.on) snprintf(k->status, sizeof k->status, "LANDED ON %s", ap_body_name(ap->target));
         else if (ap->nodeMode) snprintf(k->status, sizeof k->status, "NODE BURN DONE");
         else snprintf(k->status, sizeof k->status, "IN ORBIT AROUND %s", ap_body_name(ap->target));
     }
@@ -301,6 +306,15 @@ void ap_apply(World *w, const ApControl *k) {
         c->rcsOn = 0;
         c->rcsX = c->rcsY = 0.0f;
     }
+    if (k->legs) {   // landing: legs out (the toggle puts every leg out while one is still in)
+        int i;
+        for (i = 0; i < c->nparts; i++)
+            if (part_alive(&c->parts[i]) && g_parts[c->parts[i].def].kind == PK_LEGS && !(c->parts[i].state & PS_ACTIVE)) {
+                staging_toggle_legs(w, w->active);
+                break;
+            }
+    }
+    if (k->chutes) staging_arm_chutes(w, w->active);
     if (k->stage) {
         if (w->warpIndex > WORLD_PHYS_WARP_MAX) w->warpIndex = 0;
         world_stage(w);

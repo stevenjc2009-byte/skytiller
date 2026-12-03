@@ -4,13 +4,15 @@
 //   cmd net_find                           local play: start a scan (result: net_status)
 //   cmd net_guest INDEX [NAME]             local play: join found game INDEX
 //   cmd net_leave                          stop the session
-//   cmd net_status                         one NETSTATUS line in the log
+//   cmd net_status                         one NETSTATUS line and one NETMEM line in the log
 //   cmd net_set addr|name|code VALUE       change a saved lobby value (VALUE - means empty)
 //   cmd net_wait SECONDS                   hold the script until joined (or the time is up)
 #include "game/netgame_int.h"
 
 #ifdef AUTOTEST
 
+#include <3ds.h>
+#include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +20,14 @@
 #include "platform/autotest.h"
 #include "platform/log.h"
 #include "platform/net_uds.h"
+
+extern u32 __ctru_heap_size;
+
+static void mem_line(void) {              // what is left for the game: heap never used plus heap given back
+    unsigned used = (unsigned)mallinfo().uordblks;
+    log_printf("NETMEM heap=%uK used=%uK free=%uK lin=%uK", (unsigned)(__ctru_heap_size / 1024), used / 1024,
+               ((unsigned)__ctru_heap_size - used) / 1024, (unsigned)(linearSpaceFree() / 1024));
+}
 
 static uint32_t s_waitStart, s_waitMs;
 static int s_waiting;
@@ -72,14 +82,15 @@ static bool net_cmd(const char *t) {
         return true;
     }
     if (strcasecmp(t, "net_leave") == 0) { netgame_stop(); return true; }
-    if (strcasecmp(t, "net_status") == 0) { status_line(); return true; }
+    if (strcasecmp(t, "net_status") == 0) { status_line(); mem_line(); return true; }
     if (strncasecmp(t, "net_set ", 8) == 0) {
-        char key[8] = "", val[NGCFG_ADDR_LEN + 1] = "";
+        char key[8] = "", val[NGCFG_ADDR_LEN + 1] = "";   // (net_set add -: a new empty server in the list)
         sscanf(t + 8, "%7s %48s", key, val);
         if (!strcmp(val, "-")) val[0] = 0;
-        if (!strcmp(key, "addr")) { snprintf(c->addr, sizeof c->addr, "%s", val); ngcfg_clean_addr(c->addr, sizeof c->addr); }
+        if (!strcmp(key, "addr")) { ngcfg_clean_addr(val, sizeof val); ngcfg_srv_edit(c, val, c->code); }
         else if (!strcmp(key, "name")) { snprintf(c->name, sizeof c->name, "%s", val); ngcfg_clean_name(c->name, sizeof c->name); }
-        else if (!strcmp(key, "code")) { snprintf(c->code, sizeof c->code, "%s", val); ngcfg_clean_code(c->code, sizeof c->code); }
+        else if (!strcmp(key, "code")) { ngcfg_clean_code(val, sizeof val); ngcfg_srv_edit(c, c->addr, val); }
+        else if (!strcmp(key, "add")) ngcfg_srv_add(c);
         else return false;
         netgame_cfg_save();
         return true;

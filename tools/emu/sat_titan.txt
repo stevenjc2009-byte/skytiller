@@ -1,0 +1,51 @@
+# sat_titan.txt - Titan's ground by day and by night, close and wide; Titan from a low orbit
+cmd demo lander_top
+wait 20
+cmd tp Titan view
+wait 40
+shot titan_view
+cmd tp Titan orbit
+wait 60
+cmd zoom 0.5
+wait 60
+shot titan_orbit_wide
+cmd tp Titan land
+wait 200
+shot titan_land
+cmd tpcheck
+cmd zoom 2
+wait 60
+shot titan_land_2
+cmd zoom 14
+wait 60
+shot titan_land_14
+cmd zoom 0.5
+wait 60
+shot titan_land_05
+cmd alt 5000 Titan
+wait 6
+shot titan_alt5
+cmd alt 25000 Titan
+wait 6
+shot titan_alt25
+cmd land Titan 0.01
+wait 200
+cmd zoom 4
+wait 60
+shot titan_a0
+cmd land Titan 1.57
+wait 200
+cmd zoom 4
+wait 60
+shot titan_a1
+cmd land Titan 3.14
+wait 200
+cmd zoom 4
+wait 60
+shot titan_a2
+cmd land Titan 4.71
+wait 200
+cmd zoom 4
+wait 60
+shot titan_a3
+quit
