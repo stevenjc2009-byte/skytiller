@@ -215,7 +215,7 @@ static void put_ground(World *w, int i, int body) {
     w->crafts[i].grounded = 1; w->crafts[i].parked = 1;
 }
 
-static const char *k_names[] = { "", "STEVE", "ANNA" };
+static const char *k_names[] = { "", "PILOT", "ANNA" };
 
 TEST(nethud_notice_orbit_once_and_silent_at_join) {
     static World w;

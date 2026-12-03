@@ -6,7 +6,7 @@
 static void fill(NgCfg *c) {
     ngcfg_defaults(c);
     strcpy(c->addr, "play.example.org:25580");
-    strcpy(c->name, "STEVE B");
+    strcpy(c->name, "PILOT B");
     strcpy(c->code, "ABC123");
     c->clientId = 0xDEADBEEFu;
 }

@@ -1,0 +1,16 @@
+# upd_tls: servers with a wrong certificate must be refused
+wait 60
+cmd upd_base https://self-signed.badssl.com
+cmd scene update
+wait 600
+cmd upd_status
+cmd upd_base https://wrong.host.badssl.com
+cmd upd_check
+wait 600
+cmd upd_status
+cmd upd_base https://expired.badssl.com
+cmd upd_check
+wait 600
+cmd upd_status
+shot tls
+quit

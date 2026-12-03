@@ -1,0 +1,5 @@
+# upd_cfg: opens the lobby so net.cfg is read and, in a private build, filled in
+wait 60
+cmd scene netlobby
+wait 120
+quit
