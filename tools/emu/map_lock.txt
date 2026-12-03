@@ -1,0 +1,34 @@
+# Map open: the ship takes no input (stage, throttle, steering, warp, SAS); a key held while
+# the map closes does nothing until let go. Circle pad moves the camera instead.
+cmd demo twostage
+wait 20
+cmd orbit Earth 80000
+wait 40
+cmd fstate
+press SELECT
+wait 20
+shot lk_open
+press A
+wait 5
+hold X 30
+release X
+press DUP
+press DRIGHT
+press DRIGHT
+wait 5
+hold CPAD_LEFT 40
+wait 5
+shot lk_panned
+cmd fstate
+hold X 5
+hold CPAD_LEFT 5
+press SELECT
+wait 30
+cmd fstate
+release ALL
+wait 5
+hold X 20
+release X
+wait 5
+cmd fstate
+quit

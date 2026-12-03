@@ -1,0 +1,46 @@
+# upd_flow: the updater. Needs build/feed on 127.0.0.1:8780 and the bad-hash one on 8781.
+wait 60
+shot title
+press A
+wait 60
+shot menu0
+cmd upd_base http://127.0.0.1:8781
+cmd scene update
+wait 20
+shot checking
+wait 200
+cmd upd_status
+shot found
+press B
+wait 30
+shot menu_found
+press DDOWN
+wait 20
+cmd scene update
+wait 30
+press A
+wait 10
+shot loading
+wait 900
+cmd upd_status
+shot badhash
+cmd upd_base http://127.0.0.1:8789
+cmd scene menu
+wait 20
+cmd scene update
+wait 60
+cmd upd_check
+wait 400
+cmd upd_status
+shot nonet
+cmd upd_base http://127.0.0.1:8780
+cmd upd_check
+wait 200
+cmd upd_status
+press A
+wait 5
+shot load2
+wait 900
+cmd upd_status
+shot done
+quit

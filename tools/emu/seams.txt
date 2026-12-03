@@ -1,0 +1,65 @@
+# seams.txt - joints looked at from several distances: no sky may show between parts.
+cmd fps 30
+wait 40
+cmd nohud 1
+cmd demo fairing
+wait 60
+cmd zoom 6
+wait 15
+shot sm_fairing_6
+cmd zoom 7.3
+wait 15
+shot sm_fairing_7_3
+cmd zoom 9
+wait 15
+shot sm_fairing_9
+cmd zoom 11.7
+wait 15
+shot sm_fairing_11_7
+cmd zoom 13
+wait 15
+shot sm_fairing_13
+cmd zoom 18
+wait 15
+shot sm_fairing_18
+cmd demo show9
+wait 60
+cmd zoom 6
+wait 15
+shot sm_show9_6
+cmd zoom 7.3
+wait 15
+shot sm_show9_7_3
+cmd zoom 9
+wait 15
+shot sm_show9_9
+cmd zoom 11.7
+wait 15
+shot sm_show9_11_7
+cmd zoom 13
+wait 15
+shot sm_show9_13
+cmd zoom 18
+wait 15
+shot sm_show9_18
+cmd demo show8
+wait 60
+cmd zoom 6
+wait 15
+shot sm_show8_6
+cmd zoom 7.3
+wait 15
+shot sm_show8_7_3
+cmd zoom 9
+wait 15
+shot sm_show8_9
+cmd zoom 11.7
+wait 15
+shot sm_show8_11_7
+cmd zoom 13
+wait 15
+shot sm_show8_13
+cmd zoom 18
+wait 15
+shot sm_show8_18
+quit

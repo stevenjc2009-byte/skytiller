@@ -22,13 +22,15 @@ typedef struct {
     UndoSnap snap[UNDO_CAP];
     int base;                   // ring slot of S[0]
     int n, cur;
+    int pn, pcur;               // n, cur before the last push (undo_discard_last puts them back)
 } UndoRing;
 
 void undo_clear(UndoRing *u);
 // Call BEFORE an edit with the live design. Drops any redo states. Returns 1 if a snapshot was
 // taken, 0 if it equals the one already on top (an edit that changed nothing).
 int undo_push(UndoRing *u, const Craft *live, int ex0, int ex1);
-// Forget the snapshot the last undo_push took (the edit turned out to change nothing).
+// Forget the snapshot the last undo_push took (the edit turned out to change nothing): the REDO
+// steps that push dropped come back too. Only straight after the push.
 void undo_discard_last(UndoRing *u);
 int undo_can_undo(const UndoRing *u);
 int undo_can_redo(const UndoRing *u);

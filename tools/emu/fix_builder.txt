@@ -34,7 +34,7 @@ wait 4
 # FLIP (info tool 3)
 touch 307 13
 wait 6
-touch 160 189
+touch 160 164
 wait 4
 log after-flip
 cmd bp_stats

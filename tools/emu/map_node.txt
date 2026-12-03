@@ -1,116 +1,129 @@
-# Map HUD-8 + GAME-2: crowded craft list (22 crafts) scrolled by NEXT, NEAREST and a drag;
-# then a maneuver node through the editor buttons: NEW NODE (at the next Ap), burn step
-# 100 m/s, PROGRADE held (repeats), radial out, slide along the orbit, DONE; then big burns
-# that leave Earth's SOI and that fall into the ground; then a node on the Moon-bound
-# craft whose small burn changes the Moon encounter. nodestate logs each step.
+# Map touches: tap the orbit (pop-up), ADD NODE, pull / push / tap the handles, drag the
+# middle, delete, TIME WARP HERE (B stops it; and stops by itself), then nodes that escape,
+# hit the ground and change a Moon encounter, and a crowded craft list.
 cmd mapdemo
 wait 30
-cmd mapcrowd 18
+touch 94 148 3
+wait 6
+shot mn_popup
+touch 160 141 3
 wait 10
-shot mn_list_crowd
-cmd mapstats
-touch 291 127 3
-wait 4
-touch 291 127 3
-wait 4
-touch 291 127 3
-wait 4
-touch 291 127 3
-wait 4
-touch 291 127 3
-wait 4
-touch 291 127 3
-wait 4
-touch 291 127 3
-wait 8
-shot mn_list_next7
-touch 238 127 3
-wait 8
-shot mn_list_nearest
-touch 238 127 3
-wait 8
-shot mn_list_nearest2
-drag 230 60 230 115 20
-wait 8
-shot mn_list_dragged
-touch 278 41 3
-wait 8
-shot mn_list_bodies
-touch 199 41 3
-wait 4
-# NEW NODE on the active craft (ORBITER), editor opens
-touch 279 162 3
-wait 10
-shot mn_node_new
+shot mn_new
 cmd nodestate
-# burn step 1 -> 10 -> 100 m/s, PROGRADE held 40 frames (12 presses = 1200 m/s)
-touch 238 116 3
-wait 3
-touch 238 116 3
-wait 3
-touch 41 162 40
-wait 12
-shot mn_node_pro
+pull 82 181 76 198 10 120
+wait 30
+shot mn_pull_pro
+wait 120
 cmd nodestate
-cmd mapstats
-# radial out x3, slide on (coarse) x2
-touch 278 162 3
-wait 3
-touch 278 162 3
-wait 3
-touch 278 162 3
-wait 3
-touch 296 85 3
-wait 3
-touch 296 85 3
-wait 12
-shot mn_node_radial
+touch 106 115 4
+wait 6
 cmd nodestate
-hold L 40
-release L
+pull 60 136 40 130 10 90
+wait 40
+shot mn_pull_out
+wait 80
+cmd nodestate
+pull 82 181 88 165 10 60
+wait 30
+shot mn_push_pro
+wait 60
+cmd nodestate
+drag 94 148 100 166 20
+wait 8
+shot mn_slid
+cmd nodestate
+press B
+wait 8
+shot mn_idle
+cmd node clear
+touch 94 148 3
+wait 6
+touch 160 141 3
+wait 6
+touch 62 163 4
+wait 6
+shot mn_deleted
+cmd nodestate
+# TIME WARP HERE: B stops it
+touch 94 148 3
+wait 6
+touch 160 163 3
+wait 40
+shot mn_warp
+cmd fstate
+press B
+wait 20
+shot mn_warp_stopped
+cmd fstate
+# close to the craft: warps there and stops by itself
+cmd mapfollow
+cmd mapscale -4
 wait 10
-shot mn_node_radial_far
-# DONE: back to the normal panel, node still drawn
-touch 239 201 3
+shot mn_near
+touch 138 170 3
+wait 6
+shot mn_near_popup
+cmd fstate
+touch 204 185 3
 wait 10
-shot mn_node_done
-# escape: a big prograde burn leaves Earth's SOI (orbit around the Sun drawn)
+shot mn_near_warp
+wait 400
+shot mn_near_arrived
+cmd fstate
+# escape, impact, Moon
+cmd mapfocus Earth
+cmd mapscale -4.7
+cmd node new
 cmd node pro 3200
-cmd node rad 0
+cmd mapscale -6.3
 wait 12
-hold L 60
-release L
-wait 10
-shot mn_node_escape
+shot mn_escape
 cmd nodestate
 cmd mapstats
-# impact: node back to the Ap, a 150 m/s retrograde burn brings Pe under the ground
-cmd node ap
+cmd mapscale -4.7
 cmd node pro -150
 wait 12
-touch 270 201 3
-wait 10
-shot mn_node_impact
+shot mn_impact
 cmd nodestate
-# Moon-bound craft: control it, new node early on the transfer, small prograde burn
 cmd node clear
-cmd mapsel 1
-wait 4
-touch 203 162 3
-wait 6
-touch 279 162 3
-wait 4
-cmd node slide -0.45
+cmd mapact 1
+cmd node new
 cmd node pro 12
+cmd mapscale -5.7
 wait 14
-touch 239 201 3
-wait 6
-touch 270 201 3
-wait 6
-hold L 30
-release L
-wait 10
-shot mn_node_moon
+shot mn_moon
 cmd nodestate
 cmd mapstats
+cmd node clear
+cmd mapact 0
+cmd mapcrowd 18
+wait 10
+touch 28 228 3
+wait 8
+shot mn_list_crowd
+cmd mapstats
+touch 140 205 3
+wait 4
+touch 140 205 3
+wait 4
+touch 140 205 3
+wait 4
+touch 140 205 3
+wait 4
+touch 140 205 3
+wait 4
+touch 140 205 3
+wait 4
+touch 140 205 3
+wait 8
+shot mn_list_next7
+touch 87 205 3
+wait 8
+shot mn_list_nearest
+drag 60 180 60 120 20
+wait 8
+shot mn_list_dragged
+touch 250 100 3
+wait 8
+shot mn_list_closed
 quit

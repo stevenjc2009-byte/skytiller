@@ -1,0 +1,49 @@
+# hud_over: fps overlay ON (settings), flight with long messages, zoom in/out pictures, pause button
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+press A
+wait 8
+press B
+wait 10
+cmd demo twostage
+wait 60
+shot hud_over_pad
+touch 194 160 2
+wait 4
+touch 194 160 2
+touch 194 160 2
+touch 194 160 2
+touch 194 160 2
+wait 6
+shot hud_over_msgs
+touch 112 160 2
+touch 112 160 2
+touch 112 160 2
+touch 112 160 2
+touch 112 160 2
+touch 112 160 2
+touch 112 160 2
+wait 6
+cmd zoom 3
+wait 30
+shot hud_zoom_far
+touch 293 212 70
+wait 10
+shot hud_zoom_in
+touch 245 212 70
+wait 10
+shot hud_zoom_out
+touch 291 160 2
+wait 10
+shot hud_pause
+cmd fstate
+press START
+wait 10
+shot hud_unpause
+quit

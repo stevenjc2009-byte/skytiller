@@ -216,3 +216,65 @@ TEST(ladder_bottom_steps_off_when_landed) {
     CHECK_MSG(a->evaHost == 0, "still on the ladder at the bottom");
     CHECK_MSG(grounded, "did not end up standing on the ground");
 }
+
+// Losing a part that comes before the ladder in the part list renumbers the ladder: the
+// astronaut keeps holding the same ladder at the same height.
+TEST(ladder_hold_survives_another_part_breaking) {
+    static World w;
+    LadRig g;
+    Craft *r, *a;
+    Vec2d l0, l1;
+    int eng;
+    if (!rig(&w, &g, P_LADDER, 1, 0.0)) { CHECK_MSG(0, "rig failed"); return; }
+    r = &w.crafts[g.rocket];
+    a = &w.crafts[g.astro];
+    put_on_ladder(&w, &g, 0.0, 0.1);
+    a->evaClimb = 1.0f;
+    world_step(&w, TF_DT);
+    CHECK(a->evaHost != 0);
+    a->evaClimb = 0.0f;
+    world_step(&w, TF_DT);
+    l0 = local_of(r, a->pos);
+    eng = tf_find(r, P_ENG_LUMEN);
+    CHECK(eng >= 0 && eng < g.lad);
+    r->parts[eng].state |= PS_DESTROYED;
+    r->needSplit = 1;
+    for (int i = 0; i < 5; i++) world_step(&w, TF_DT);
+    l1 = local_of(r, a->pos);
+    CHECK(tf_find(r, P_LADDER) == g.lad - 1);
+    CHECK_MSG(a->evaHost != 0, "let go");
+    CHECK(a->evaPart == g.lad - 1);
+    CHECK_MSG(v2d_len(v2d_sub(l1, l0)) < 0.05, "moved %.3f m on the ship", v2d_len(v2d_sub(l1, l0)));
+}
+
+// Two ladders: the renumbered slot of the held one is the other ladder. No jump across.
+TEST(ladder_hold_does_not_jump_to_another_ladder) {
+    static World w;
+    LadRig g;
+    Craft *r, *a;
+    Vec2d l0, l1;
+    int eng, far;
+    if (!rig(&w, &g, P_LADDER, 1, 0.0)) { CHECK_MSG(0, "rig failed"); return; }
+    r = &w.crafts[g.rocket];
+    a = &w.crafts[g.astro];
+    far = r->nparts++;                       // a second ladder on the other side, next in the list
+    r->parts[far] = r->parts[g.lad];
+    r->parts[far].x = -r->parts[g.lad].x;
+    r->parts[far].attach = ATT_SIDE_L;
+    r->parts[far].flip ^= 1;
+    craft_recompute(r);
+    put_on_ladder(&w, &g, 0.0, 0.1);
+    a->evaClimb = 1.0f;
+    world_step(&w, TF_DT);
+    CHECK(a->evaHost != 0 && a->evaPart == g.lad && far == g.lad + 1);
+    a->evaClimb = 0.0f;
+    world_step(&w, TF_DT);
+    l0 = local_of(r, a->pos);
+    eng = tf_find(r, P_ENG_LUMEN);
+    r->parts[eng].state |= PS_DESTROYED;
+    r->needSplit = 1;
+    for (int i = 0; i < 5; i++) world_step(&w, TF_DT);
+    l1 = local_of(r, a->pos);
+    CHECK(a->evaHost != 0 && a->evaPart == g.lad - 1);
+    CHECK_MSG(v2d_len(v2d_sub(l1, l0)) < 0.05, "moved %.3f m on the ship", v2d_len(v2d_sub(l1, l0)));
+}

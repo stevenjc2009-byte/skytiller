@@ -14,6 +14,8 @@ void ui_update(void) {
     if (input_touch_down()) { s_down_x = input_touch_x(); s_down_y = input_touch_y(); }
 }
 
+void ui_drop_touch(void) { s_down_x = s_down_y = -1000; }
+
 bool ui_tap(float x, float y, float w, float h) {
     return input_touch_up() && inside(s_down_x, s_down_y, x, y, w, h) &&
            inside(input_touch_x(), input_touch_y(), x, y, w, h);

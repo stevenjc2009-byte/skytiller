@@ -16,7 +16,6 @@ typedef struct {
 
 // Texture of texW x texH (powers of two, >= 8). False = out of GPU memory.
 bool greytex_init(GreyTex *t, int texW, int texH, bool nearest);
-void greytex_free(GreyTex *t);
 // Picture w x h (<= the texture), row stride `stride` bytes, 0 = black.
 void greytex_upload(GreyTex *t, const uint8_t *grey, int w, int h, int stride);
 // Draw it with its top-left at (x,y), scaled. One draw object.

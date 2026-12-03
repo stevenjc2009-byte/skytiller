@@ -3,6 +3,7 @@
 #include <string.h>
 #include "t.h"
 #include "../source/game/mapview_fmt.h"
+#include "../source/game/mapview_touch.h"
 
 static const char *D(double m) { static char b[32]; mv_fmt_dist(b, sizeof b, m); return b; }
 static const char *T(double s) { static char b[32]; mv_fmt_time(b, sizeof b, s); return b; }
@@ -59,15 +60,12 @@ TEST(mapview_nice_step) {
 
 TEST(mapview_scale_limits) {
     bodies_init();
-    CHECK(mv_scale_clamp(1e-12f, BODY_EARTH) >= MV_SCALE_MIN);
-    CHECK(mv_scale_clamp(1e9f, BODY_EARTH) <= mv_scale_max(BODY_EARTH));
-    CHECK(mv_scale_max(BODY_PHOBOS) <= 1.0f);
     // fitting Earth with its Moon system puts the Moon's orbit inside ~110 px
     {
         double fit = mv_fit_radius(BODY_EARTH);
         CHECK(fit >= g_bodies[BODY_MOON].orbitRadius + g_bodies[BODY_MOON].soi);
         CHECK(mv_fit_radius(BODY_MOON) >= 6.0 * g_bodies[BODY_MOON].radius);
-        CHECK(110.0 / fit >= (double)MV_SCALE_MIN);
+        CHECK(110.0 / fit >= MV_SCALE_MIN);
     }
 }
 

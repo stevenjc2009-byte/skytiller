@@ -25,8 +25,6 @@
 static const char *s_names[RT_VIEWS] = { "pad",  "ascent", "vacuum", "reentry", "moon",
                                          "mars", "venus",  "orbit",  "chutes",  "explosion" };
 
-const char *rt_view_name(int v) { return (v >= 0 && v < RT_VIEWS) ? s_names[v] : "?"; }
-
 static Vec2d tangent(double ang) { return v2d(-sin(ang), cos(ang)); }   // CCW along the surface
 static Vec2d upv(double ang) { return v2d(cos(ang), sin(ang)); }
 

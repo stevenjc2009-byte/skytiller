@@ -44,9 +44,6 @@ int mnv_predict(const Orbit *o, double t, double pro, double rad, MnvPredict *p)
 // true anomaly (smooth at periapsis). t1 = INFINITY: one whole revolution of a closed orbit
 // (open orbits: up to the SOI radius maxR). Returns the count.
 int mnv_path(const Orbit *o, double t0, double t1, double maxR, Vec2d *out, int n);
-// Seconds a slide by `frac` of the orbit moves the node: frac of a period on a closed
-// orbit; on an open one frac of `span` (the caller's time to the SOI exit).
-double mnv_slide_dt(const Orbit *o, double frac, double span);
 // Delta-v still to burn: the node's burn minus what the craft has already gained over the
 // orbit it was on (vNow - velocity of `base` at tNow). Valid near the node.
 Vec2d mnv_left(const Orbit *base, Vec2d dvVec, double tNow, Vec2d vNow);

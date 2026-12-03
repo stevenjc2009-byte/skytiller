@@ -23,6 +23,7 @@ typedef struct {
     Craft launched;         // the design this flight was launched with (REVERT uses it)
     Settings settings;
     double savedTime;       // world.time when the flight was last saved / loaded; -1 = never
+    int online;             // 1 = world is the shared one of a multiplayer session (netplay.h)
 } GameState;   // in memory only: never written to the SD card
 
 extern GameState g_game;

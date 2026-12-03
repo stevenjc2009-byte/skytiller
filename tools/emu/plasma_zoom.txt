@@ -1,0 +1,53 @@
+# plasma_zoom.txt - re-entry glow close up, on two capsules
+cmd nohud 1
+cmd demo basic
+wait 40
+cmd alt 23000 Earth
+cmd vel 2600 -250
+cmd point retro
+wait 30
+cmd zoom 14
+wait 45
+shot pz_basic_a
+wait 45
+shot pz_basic_b
+cmd zoom 24
+wait 100
+shot pz_basic_c
+cmd fstate
+cmd nohud 1
+cmd demo show6
+wait 40
+cmd alt 23000 Earth
+cmd vel 2600 -250
+cmd point retro
+wait 30
+cmd zoom 14
+wait 45
+shot pz_show6_a
+wait 45
+shot pz_show6_b
+cmd zoom 24
+wait 100
+shot pz_show6_c
+cmd fstate
+cmd nohud 1
+cmd demo show2
+wait 40
+cmd alt 1100 Earth
+cmd vel 0 -70
+wait 40
+touch 67 212 2
+touch 121 160 2
+wait 60
+cmd zoom 10
+wait 60
+shot tc_a
+cmd vel 30 -10
+wait 60
+shot tc_b
+cmd zoom 5
+wait 60
+shot tc_c
+cmd fstate
+quit

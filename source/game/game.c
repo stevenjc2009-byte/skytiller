@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "game.h"
+#include "netplay.h"
 #include "scene.h"
 #include "../sim/bodies.h"
 #include "../sim/blueprint.h"
@@ -20,11 +21,13 @@ extern const Scene scene_builder;
 extern const Scene scene_flight;
 extern const Scene scene_settings;
 extern const Scene scene_saves;
+extern const Scene scene_netlobby;
+extern const Scene scene_updater;
 extern const Scene scene_rendertest;
 
 void game_register_scenes(void) {
     const Scene *list[] = { &scene_menu, &scene_builder, &scene_flight,
-                            &scene_settings, &scene_saves, &scene_rendertest };
+                            &scene_settings, &scene_saves, &scene_netlobby, &scene_updater, &scene_rendertest };
     for (unsigned i = 0; i < sizeof list / sizeof list[0]; i++)
         scene_register(list[i]);
     game_init();
@@ -46,9 +49,10 @@ void game_init(void) {
 
 int game_launch(char *msg, int msgLen) {
     if (!blueprint_validate(&g_game.blueprint, msg, msgLen)) return -1;
+    if (g_game.online) return netplay_launch(msg, msgLen);   // into the running shared world
     world_init(&g_game.world);
     Craft c;
-    blueprint_spawn(&g_game.blueprint, &c, g_game.world.time, g_game.world.nextUid++);
+    blueprint_spawn(&g_game.blueprint, &c, g_game.world.time, g_game.world.nextUid++, 0);
     int idx = world_add_craft(&g_game.world, &c);
     if (idx < 0) { snprintf(msg, (size_t)msgLen, "WORLD FULL"); return -1; }
     world_set_active(&g_game.world, idx);

@@ -1,0 +1,40 @@
+# rocks_view.txt - loose rocks at a middle zoom on the rocky worlds
+cmd nohud 1
+cmd demo lander_top
+wait 60
+cmd land Moon
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Moon_7
+cmd land Mars
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Mars_7
+cmd land Mercury
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Mercury_7
+cmd land Venus
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Venus_7
+cmd land Phobos
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Phobos_7
+cmd land Io
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Io_7
+cmd land Callisto
+wait 240
+cmd zoom 7
+wait 60
+shot rk_Callisto_7
+quit

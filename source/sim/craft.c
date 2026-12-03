@@ -90,16 +90,16 @@ static Vec2f leg_foot_up(const Part *p) {   // part_leg_foot of the part standin
     const PartDef *d = &g_parts[p->def];
     if (d->kind == PK_LEGS) {
         float dir = p->flip ? -1.0f : 1.0f, a = LEG_SWING * leg_ext(p->anim);
-        float L = d->h * (1.0f - LEG_HINGE - LEG_TIP);
+        float L = d->h * (1.0f - LEG_HINGE - LEG_TIP) * (1.0f + part_leg_trim(p));
         Vec2f h = leg_hinge_up(p);
         return v2f(h.x + dir * L * sinf(a), h.y + L * cosf(a));
     }
     return v2f(p->x, p->y - d->h * 0.5f);
 }
 
-float part_leg_drop(const Part *p) {
-    float d = (p->y - g_parts[p->def].h * 0.5f) - part_leg_foot(p).y;
-    return d > 0.0f ? d : 0.0f;
+// Saves from before 2026-12-03 kept the foot's reach in metres here: out of range = no trim.
+float part_leg_trim(const Part *p) {
+    return p->aux >= LEG_TRIM_MIN && p->aux <= LEG_TRIM_MAX ? p->aux : 0.0f;
 }
 
 void craft_compact(Craft *c) {

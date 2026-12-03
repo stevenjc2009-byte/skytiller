@@ -1,0 +1,40 @@
+wait 40
+cmd net_join 127.0.0.1:25592 SECRET
+cmd net_wait 15
+cmd net_status
+cmd scene netlobby
+wait 60
+shot mpa_lobby
+cmd demo basic
+wait 120
+shot mpa_pad
+cmd zoom 0.3
+wait 60
+shot mpa_pad_wide
+cmd zoom 1
+press SELECT
+wait 30
+shot mpa_map
+press SELECT
+wait 30
+cmd net_status
+wait 900
+cmd zoom 0.3
+wait 60
+shot mpa_bot_up
+cmd zoom 1
+cmd orbit Earth 100000
+wait 120
+shot mpa_orbit
+press SELECT
+wait 60
+shot mpa_map2
+touch 300 20
+wait 30
+press SELECT
+wait 30
+cmd warp 3
+wait 120
+shot mpa_warp
+cmd net_status
+quit

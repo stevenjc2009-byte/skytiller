@@ -215,7 +215,8 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
     set_why(c, RES_WHY_DRILL_SHIFT, nDrill ? drillWhy : RES_WHY_OK);
     set_why(c, RES_WHY_CONV_SHIFT, convOn ? convWhy : RES_WHY_OK);
     set_why(c, RES_WHY_CELL_SHIFT, cellOn ? cellWhy : RES_WHY_OK);
-    if (drillKgs > 0.0 || convOn || fc > 0.0) craft_recompute(c);   // ore / fuel mass moved
+    // ore / fuel mass moved; a craft waiting to be split keeps its broken parts until world_split
+    if ((drillKgs > 0.0 || convOn || fc > 0.0) && !c->needSplit) craft_recompute(c);
 }
 
 void res_step(World *w, int ci, double t, double dt, double q, int landed) {

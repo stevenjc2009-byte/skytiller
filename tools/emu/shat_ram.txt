@@ -1,0 +1,25 @@
+# Craft smashes into a craft with open solar panels, in Earth orbit: before / at / after shots.
+cmd shatcraft
+wait 20
+cmd tp Earth orbit
+wait 30
+cmd shatopen
+wait 20
+cmd zoom 12
+cmd shatram 14 0
+wait 10
+cmd shatstate
+shot shat_before
+wait 14
+shot shat_at
+wait 6
+cmd shatstate
+wait 20
+shot shat_after1
+wait 60
+cmd shatstate
+shot shat_after2
+wait 240
+cmd shatstate
+shot shat_after3
+quit

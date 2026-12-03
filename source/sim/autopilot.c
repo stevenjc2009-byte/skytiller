@@ -249,6 +249,7 @@ void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k) {
         case AP_MCC_BURN: ap_mcc_burn(ap, w, c, dt, k); break;
         case AP_CAPTURE: ap_capture(ap, w, c, dt, k); break;
         case AP_NODE: ap_node(ap, w, c, dt, k); break;
+        case AP_DOCK: ap_dock(ap, w, c, dt, k); break;
         default: break;
         }
     }
@@ -265,7 +266,8 @@ void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k) {
     ap->tLast = w->time;
     if (ap->phase == AP_DONE) {
         k->done = 1;
-        if (ap->nodeMode) snprintf(k->status, sizeof k->status, "NODE BURN DONE");
+        if (ap->dk.bUid) snprintf(k->status, sizeof k->status, "DOCKED");
+        else if (ap->nodeMode) snprintf(k->status, sizeof k->status, "NODE BURN DONE");
         else snprintf(k->status, sizeof k->status, "IN ORBIT AROUND %s", ap_body_name(ap->target));
     }
     if (ap->phase == AP_ABORT) {
@@ -277,6 +279,8 @@ void ap_update(Autopilot *ap, const World *w, double dt, ApControl *k) {
         k->rotInput = 0.0f;
         k->warp = 0;
         k->stage = 0;
+        k->rcsX = k->rcsY = 0.0f;
+        if (ap->dk.bUid) k->rcs = 2;   // a docking run ends with the RCS armed, not pushing
     }
 }
 
@@ -289,6 +293,14 @@ void ap_apply(World *w, const ApControl *k) {
     c->rotInput = k->rotInput;
     c->sas = k->sas;
     c->sasMode = k->sasMode;
+    if (k->rcs == 1 || k->rcs == 2) {   // docking: RCS armed, translate as asked
+        c->rcsOn = 1;
+        c->rcsX = k->rcs == 1 ? k->rcsX : 0.0f;
+        c->rcsY = k->rcs == 1 ? k->rcsY : 0.0f;
+    } else if (k->rcs == 3) {
+        c->rcsOn = 0;
+        c->rcsX = c->rcsY = 0.0f;
+    }
     if (k->stage) {
         if (w->warpIndex > WORLD_PHYS_WARP_MAX) w->warpIndex = 0;
         world_stage(w);

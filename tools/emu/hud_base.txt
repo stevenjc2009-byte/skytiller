@@ -1,0 +1,21 @@
+# baseline: fps overlay on + flight pad, zoomed
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+press A
+wait 8
+press B
+wait 10
+cmd demo twostage
+wait 60
+shot base_pad
+press A
+cmd throttle 1
+wait 60
+shot base_ascent
+quit

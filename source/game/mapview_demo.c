@@ -1,9 +1,10 @@
 // mapview_demo.c - emulator test hook for the orbital map (AUTOTEST builds only).
 // `cmd mapdemo` builds a small world (craft in an Earth orbit, a transfer to the
 // Moon, debris, a flag) and switches to the internal scene "maptest" that only
-// shows the map. Extra debug commands: mapfocus NAME, mapscale EXP10, mapsel N,
-// mapcrowd N (N more crafts), node new|ap|pe|done|clear|exec, node slide F, node pro|rad M/S,
-// nodestate (one log line).
+// shows the map. Extra debug commands: mapfocus NAME, mapscale EXP10, mapsel N, mapact N
+// (control craft N), mapfollow, taporbit F (tap the orbit F of a period ahead; hyperbola: F h),
+// mapcrowd N (N more crafts), node new|done|clear|exec, node t S (in S s), node pro|rad M/S,
+// mapenc (node a third of the way along the encounter path), nodestate (one log line).
 #ifdef AUTOTEST
 
 #include <math.h>
@@ -31,7 +32,7 @@ static int add_craft(World *w, const char *name, CraftKind kind, int body, doubl
     blueprint_attach(&bp, P_TANK_1x1, 0, ATT_BOTTOM, 0.0f, 0);
     blueprint_layout(&bp);
     blueprint_autostage(&bp);
-    blueprint_spawn(&bp, &c, w->time, w->nextUid++);
+    blueprint_spawn(&bp, &c, w->time, w->nextUid++, 0);
     snprintf(c.name, sizeof c.name, "%s", name);
     c.kind = kind;
     c.soi = body;
@@ -91,13 +92,13 @@ static void crowd(int n) {
 static bool node_cmd(const char *t) {
     World *w = &g_game.world;
     MvNode *n = &g_node;
-    if (strcmp(t, "new") == 0) return mv_node_edit(w) != 0;
-    if (strcmp(t, "ap") == 0) { mv_node_place(w, 0); return true; }
-    if (strcmp(t, "pe") == 0) { mv_node_place(w, 1); return true; }
+    Orbit o;
+    if (strcmp(t, "new") == 0)
+        return mv_orbit_of(w, w->active, &o) && mv_node_add(w, &o, NULL, w->time + 0.25 * (isfinite(o.period) ? o.period : 2400.0));
+    if (strncmp(t, "t ", 2) == 0) { mv_node_set_t(w, w->time + atof(t + 2)); return true; }
     if (strcmp(t, "done") == 0) { n->editing = 0; return true; }
     if (strcmp(t, "clear") == 0) { mv_node_clear("cmd"); return true; }
     if (strcmp(t, "exec") == 0) { n->execReq = 1; return true; }
-    if (strncmp(t, "slide ", 6) == 0) { mv_node_slide(w, atof(t + 6)); return true; }
     if (strncmp(t, "pro ", 4) == 0) { n->pro = atof(t + 4); n->dirty = 1; return true; }
     if (strncmp(t, "rad ", 4) == 0) { n->rad = atof(t + 4); n->dirty = 1; return true; }
     return false;
@@ -115,14 +116,42 @@ static bool map_cmd(const char *t) {
     if (strncmp(t, "mapfocus ", 9) == 0) {
         int i;
         for (i = 0; i < BODY_COUNT; i++)
-            if (strcasecmp(t + 9, g_bodies[i].name) == 0) { mv_set_focus(i, 0); return true; }
+            if (strcasecmp(t + 9, g_bodies[i].name) == 0) { mv_set_focus(i); return true; }
         return false;
     }
     if (strncmp(t, "mapscale ", 9) == 0) {   // log10 of pixels per metre
-        g_map.scale = mv_scale_clamp(powf(10.0f, (float)atof(t + 9)), g_map.focus);
+        g_map.scale = powf(10.0f, (float)atof(t + 9));
+        mv_clamp_zoom(&g_game.world);
         return true;
     }
     if (strncmp(t, "mapsel ", 7) == 0) { mv_select_craft(&g_game.world, atoi(t + 7)); return true; }
+    if (strncmp(t, "mapact ", 7) == 0) {
+        world_set_active(&g_game.world, atoi(t + 7));
+        mv_select_craft(&g_game.world, atoi(t + 7));
+        return true;
+    }
+    if (strncmp(t, "taporbit ", 9) == 0) {
+        World *w = &g_game.world;
+        MvFrame f;
+        Orbit o;
+        Vec2d r, v;
+        Vec2f q;
+        if (!mv_orbit_of(w, w->active, &o)) return false;
+        mv_frame(&f, w);
+        orbit_state_at(&o, w->time + atof(t + 9) * (isfinite(o.period) ? o.period : 3600.0), &r, &v);
+        q = camera_to_screen(&f.cam, v2d_add(f.body[o.body], r));
+        log_printf("taporbit: %.0f %.0f -> %d", (double)q.x, (double)q.y, mv_popup_tap_map(w, (int)q.x, (int)q.y));
+        return true;
+    }
+    if (strcmp(t, "mapfollow") == 0) { mv_follow_craft(&g_game.world, g_map.sel); return true; }
+    if (strcmp(t, "mapenc") == 0) {
+        World *w = &g_game.world;
+        Orbit o;
+        const Encounter *e = mv_orbit_of(w, w->active, &o) ? mv_encounter(w, w->active, &o) : NULL;
+        if (!e || !e->inOk) return false;
+        return mv_node_add(w, &e->in, e, e->tEnter + (orbit__tau_from_chi(&e->in, e->path.c0 * 0.4) -
+                                                     orbit__tau_from_chi(&e->in, e->path.c0))) != 0;
+    }
     if (strncmp(t, "mapwarp ", 8) == 0) { g_game.world.warpIndex = atoi(t + 8); return true; }
     if (strncmp(t, "mapcrowd ", 9) == 0) { crowd(atoi(t + 9)); return true; }
     if (strncmp(t, "node ", 5) == 0) return node_cmd(t + 5);
@@ -133,8 +162,8 @@ static bool map_cmd(const char *t) {
                    "ok=%d new_ap=%.0f new_pe=%.0f enc=%d child=%s pe_alt=%.0f exits=%d impact=%d n=%d/%d/%d",
                    g_node.has, g_node.editing, g_node.t - g_game.world.time, g_node.pro, g_node.rad, p->dv,
                    g_node.left, g_node.frozen, g_node.burnTime, p->ok, p->after.ra - R, p->after.rp - R, p->enc,
-                   p->enc ? g_bodies[p->child].name : "-", p->peAlt, p->exits, p->impact, g_node.nPath,
-                   g_node.nInner, g_node.nOuter);
+                   p->enc ? g_bodies[p->child].name : "-", p->peAlt, p->exits, p->impact, g_node.path.n,
+                   g_node.inner.n, g_node.outer.n);
         return true;
     }
     if (strcmp(t, "mapstats") == 0) {

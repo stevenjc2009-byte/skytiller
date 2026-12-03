@@ -48,6 +48,9 @@ int blueprint_pick(const Craft *bp, float px, float py);
 
 // Same, but a miss falls back to the closest part within `slop` metres of the point.
 int blueprint_pick_slop(const Craft *bp, float px, float py, float slop);
+// Forgiving touch pick (blueprint_pick.c): each part counts as at least 2*minHalf m wide and tall,
+// the smallest box under the point wins (a lamp on a tank beats the tank), shell halves last.
+int blueprint_pick_min(const Craft *bp, float px, float py, float minHalf);
 
 // Hand-staged design: give every unstaged stageable part (stage -1) one new stage placed
 // before the first stage holding a parachute (after everything if no parachute), shifting
@@ -79,6 +82,6 @@ int blueprint_load(Craft *bp, const char *path);
 
 // Turn a blueprint into a live craft standing on the Earth launch pad at time t
 // (fuel full, temps ambient, crew = sum of seats, throttle 0, sas on).
-void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid);
+void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid, int pad);   // pad 0 = the first launch pad, 1 = the multiplayer one
 
 #endif

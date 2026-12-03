@@ -97,3 +97,18 @@ TEST(undo_clear_empties) {
 TEST(undo_memory_size) {
     CHECK(sizeof(UndoRing) < 128 * 1024);
 }
+
+TEST(undo_discard_brings_redo_back) {
+    int e0, e1;
+    undo_clear(&s_u);
+    set_design(1);
+    edit_to(2, 0);
+    edit_to(3, 0);
+    CHECK(undo_undo(&s_u, &s_c, 0, 0, &e0, &e1) == 1 && undo_undo(&s_u, &s_c, 0, 0, &e0, &e1) == 1);
+    CHECK(s_c.nparts == 1);
+    CHECK(undo_push(&s_u, &s_c, 0, 0) == 1);   // a part is picked up ...
+    CHECK(!undo_can_redo(&s_u));
+    undo_discard_last(&s_u);                   // ... and put back where it was
+    CHECK(undo_redo(&s_u, &s_c, &e0, &e1) == 1 && s_c.nparts == 2);
+    CHECK(undo_redo(&s_u, &s_c, &e0, &e1) == 1 && s_c.nparts == 3);
+}

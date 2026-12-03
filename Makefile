@@ -4,6 +4,7 @@
 #   make                    release build  -> build-out/skytiller.3dsx
 #   make AUTOTEST=1         autotest build -> build-out/skytiller-autotest.3dsx
 #   make PLATFORM_ONLY=1    only core/gfx/game/platform + main (no source/sim)
+#   make PRIVATE=1          server filled in from private/server.h -> skytiller-private.3dsx
 #   make TAG=-x ...         private object dir build/<variant>-x, output <name>-x
 #   make clean
 # Each variant has its own object dir under build/ so objects never mix.
@@ -29,7 +30,7 @@ GFXDIR   := gfx
 
 VARIANT  := release
 OUTNAME  := skytiller
-DEFS     :=
+DEFS     := -DCURL_STATICLIB
 SRCDIRS  := source source/core source/gfx source/game source/platform
 
 ifeq ($(AUTOTEST),1)
@@ -43,7 +44,14 @@ VARIANT  := $(VARIANT)-platonly
 OUTNAME  := $(OUTNAME)-platonly
 DEFS     += -DPLATFORM_ONLY
 else
-SRCDIRS  += source/sim source/render source/ui
+SRCDIRS  += source/sim source/render source/ui source/net
+endif
+
+# PRIVATE=1: server address + join code from private/server.h built in (never published)
+ifeq ($(PRIVATE),1)
+VARIANT  := $(VARIANT)-private
+OUTNAME  := $(OUTNAME)-private
+DEFS     += -DBAKED_SERVER -I$(CURDIR)/private
 endif
 
 # TAG=name gives a private object dir + output name (parallel agents never share objects)
@@ -60,7 +68,7 @@ CFLAGS   := -g -O2 -mword-relocations -ffunction-sections $(ARCH) \
             -I$(CURDIR)/source -isystem $(CTRULIB)/include -isystem $(PORTLIBS)/include
 
 LDFLAGS  := -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(BUILD)/$(OUTNAME).map
-LIBS     := -lcitro2d -lcitro3d -lctru -lm
+LIBS     := -lcitro2d -lcitro3d -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm
 LIBPATHS := -L$(CTRULIB)/lib -L$(PORTLIBS)/lib
 
 #---------------------------------------------------------------------------------

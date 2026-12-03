@@ -141,6 +141,7 @@ AccessControlInfo:
 
   ServiceAccessControl:
     - APT:U
+    - am:net
     - ac:u
     - cam:u
     - cfg:u
@@ -155,10 +156,12 @@ AccessControlInfo:
     - ir:USER
     - mic:u
     - ndm:u
+    - nwm::UDS
     - ptm:sysm
     - ptm:u
     - y2r:u
     - soc:U
+    - ssl:C
 
 SystemControlInfo:
   SaveDataSize: 0KB

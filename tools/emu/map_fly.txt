@@ -1,0 +1,84 @@
+# AUTOPILOT to the Moon through the real UI: Settings > DEBUG MENU ON, NAVTEST craft (RTG) in
+# an 80 km Earth orbit, pause > DEBUG > AUTOPILOT ON, map, tap the Moon (NAVIGATE TO), tap
+# FLY HERE AUTOMATICALLY, then hands off: it waits for the window, burns, time-warps, fixes
+# the course, captures. apstate + a picture every 600 frames. Checked by tools/emu/ap_check.py
+# (DONE in Moon orbit). Turns the setting back OFF at the end.
+wait 90
+press A
+wait 20
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+press B
+wait 10
+cmd navcraft
+wait 20
+cmd orbit Earth 80000
+wait 30
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 10
+touch 194 128 3
+wait 10
+shot ap_moon_debug_on
+press START
+wait 20
+press SELECT
+wait 30
+# BODIES list, the Moon row
+touch 78 228 3
+wait 4
+touch 60 136 3
+wait 120
+shot ap_moon_panel
+touch 225 228 3
+wait 30
+shot ap_moon_started
+cmd apstate
+wait 60
+shot fl_map_running
+press A
+wait 5
+hold X 20
+release X
+cmd apstate
+press B
+wait 10
+press SELECT
+wait 60
+shot fl_flight
+cmd apstate
+cmd apstop
+wait 10
+# a node with fuel: AUTO BURN shown, tapped
+press SELECT
+wait 20
+cmd node new
+cmd node pro 60
+wait 20
+shot fl_node_auto
+cmd nodestate
+touch 225 228 3
+wait 60
+shot fl_node_auto_on
+cmd nodestate
+cmd apstate
+quit

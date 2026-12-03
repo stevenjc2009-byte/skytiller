@@ -16,15 +16,15 @@
 #define BLD_SLOT_DAMAGED (-2)
 enum { BM_NONE = 0, BM_CLEAR, BM_SAVE, BM_LOAD, BM_OVERWRITE, BM_REPLACE, BM_MENU };   // modal dialogs
 // menu rows (BM_MENU, bld_menu_rect)
-enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_SYM, BMI_FLIP, BMI_QUIT, BMI_COUNT };
+enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_COUNT };
 #define BLD_STAGE_ROWS_MAX 30   // "+" stops here
 #define BLD_HOLD_S 0.4f         // stage row press-and-hold before it drags
 
 typedef struct {
     int cat;                 // open category tab
     float scroll;            // grid scroll (px)
-    int picked;              // part def being placed, -1 none
-    int hover;               // grid cell part shown on the top-screen part card, -1 none
+    int picked;              // part def in hand (only while it is dragged out of the list), -1 none
+    int hover;               // list row part selected (shown on the top-screen part card), -1 none
     int sel;                 // selected part index, -1 none
     int sym;                 // symmetry on
     int manualStages;        // 1 after the player edited stages (no auto-stage on attach)
@@ -37,7 +37,8 @@ typedef struct {
 
     // touch gesture in the placement view
     int viewTouch;           // 1 = current touch started in the view
-    int dragFromGrid;        // 1 = current touch started on a grid cell
+    int dragFromGrid;        // 1 = current touch started on a part-list row
+    int gridMode;            // BLG_*: what that touch turned out to be (builder_logic.h)
     int moved;               // touch moved more than a few px
     int downX, downY;
     int partTouch;           // placed part under the touch-down point (no part in hand), -1 none
@@ -104,9 +105,9 @@ void bld_carry_start(int part);               // drag a placed part off the desi
 void bld_carry_end(int release);              // 0 = cancel, 1 = released (drop / delete / return)
 void bld_carry_move(int tx, int ty);          // stylus at bottom-screen (tx,ty) while carrying
 void bld_toast(const char *text, int bad);
-int bld_pick(float lx, float ly);              // touch pick with a few px of slop
+int bld_pick(float lx, float ly);              // touch pick: >= 10 px boxes, smallest part wins
 int bld_launch(void);                         // 1 = switching to flight
-void bld_go(void);                            // GO / X: warns about unstaged parts, then launches
+void bld_go(void);                            // GO: warns about unstaged parts, then launches
 void bld_go_update(float dt);                 // the delayed launch after that warning
 
 // builder_undo.c: whole-design snapshots before every edit
@@ -133,8 +134,8 @@ int bld_import_slot(int slot, const Craft *bp);   // QR scan: bp under its own n
 void bld_register_cmds(void);
 void bld_log_stats(void);
 
-// builder.c - bottom-screen rectangles (bar k: 1 "+" / 2 "-" in STAGES mode, 5 STAGES,
-// 6 GO; view top-right: menu button, zoom 0 + / 1 -; modal 0..5 slots, 6 close/no,
+// builder_menu.c - bottom-screen rectangles (bar k: 1 "+" / 2 "-" in STAGES mode, 3 UNDO, 4 REDO,
+// 5 STAGES, 6 GO; strip k: 0 SYM OFF, 1 SYM ON, 2 FLIP under the part list; view top-right: menu button, zoom 0 + / 1 -; modal 0..5 slots, 6 close/no,
 // 7 yes; menu rows BMI_*)
 void bld_bar_rect(int k, float *x, float *y, float *w, float *h);
 void bld_menu_btn_rect(float *x, float *y, float *w, float *h);
@@ -143,11 +144,13 @@ void bld_modal_rect(int k, float *x, float *y, float *w, float *h);
 void bld_menu_rect(int k, float *x, float *y, float *w, float *h);
 int bld_menu_enabled(int k);                  // 0 = greyed (CLEAR with no parts, FLIP)
 void bld_open_modal(int m);                   // builder_menu.c
-void bld_toggle_sym(void);
+void bld_toggle_sym(void);                    // Y key
+void bld_set_sym(int on);                     // strip buttons: SYM OFF / SYM ON
+void bld_strip_rect(int k, float *x, float *y, float *w, float *h);   // under the list: 0 OFF, 1 ON, 2 FLIP
 void bld_update_modal(void);                  // menu + save / load / clear dialogs
 
 // builder_size.c: size / fill panel for the selected tank or fairing half (bottom of the picker)
-int bld_size_active(void);
+int bld_size_open(void);                      // the selected part has size rows on screen
 int bld_size_hit(int tx, int ty);             // bottom-screen point on the panel
 void bld_size_update(void);                   // SELECT row, D-pad left/right, - / + taps
 void bld_size_draw(void);
@@ -157,6 +160,7 @@ void bld_size_fill(float fill);               // autotest: 0..1
 
 // builder_top.c / builder_bot.c
 void bld_draw_top(void);
+void bld_draw_stats(void);   // right-hand stats panel + part card (builder_stats.c)
 void bld_draw_bottom(void);
 void bld_draw_ghost(const Camera *cam);
 void bld_icon_button(float x, float y, float w, float h, int icon, const char *label, int flags);

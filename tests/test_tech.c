@@ -22,7 +22,7 @@ static void probe_bp(Craft *bp) {
 
 static int add_craft(World *w, const Craft *bp) {
     Craft c;
-    blueprint_spawn(bp, &c, 0.0, 0);
+    blueprint_spawn(bp, &c, 0.0, 0, 0);
     return world_add_craft(w, &c);
 }
 

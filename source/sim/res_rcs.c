@@ -135,3 +135,23 @@ double res_sas_target(const Craft *c, double t) {
     if (v2d_len(d) <= 0.0) return NAN;
     return atan2(-d.x, d.y);
 }
+
+double res_rcs_accel(const Craft *c, Vec2d dir) {
+    double mono, cap, sum = 0.0;
+    int i, k, n;
+    Vec2d f[MAXN];
+    if (c->kind == CRAFT_ASTRONAUT || c->mass <= 0.0f) return 0.0;
+    res_pool_get(c, PC_MONO, &mono, &cap);
+    if (mono <= 0.0) return 0.0;
+    for (i = 0; i < c->nparts; i++) {
+        const Part *p = &c->parts[i];
+        const PartDef *d = &g_parts[p->def];
+        if (!part_alive(p) || d->kind != PK_RCS) continue;
+        n = nozzles(p, f);
+        for (k = 0; k < n; k++) {
+            double a = f[k].x * dir.x + f[k].y * dir.y;
+            if (a > 0.0) sum += a * (double)d->rcsThrust * isp_scale(d, 0.0);
+        }
+    }
+    return sum / (double)c->mass;
+}

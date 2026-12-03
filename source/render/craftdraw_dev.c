@@ -3,6 +3,8 @@
 // landing legs (housing, strut, foot). Fairing shells: craftdraw_shell.c.
 #include <string.h>
 #include "craftdraw_int.h"
+#include "craftdraw_chute_int.h"
+#include "chute_geom.h"
 #include "../core/mathx.h"
 #include "../platform/log.h"
 #include "../platform/timing.h"
@@ -28,38 +30,10 @@ static uint32_t a_tint(const CdCtx *x, float a) { return cd_rgba(255, 255, 255, 
 // the craft), with deterministic gusts and a breathing / fluttering edge on top.
 // On the ground it deflates and falls over to one side; a torn-off chute (staging.c
 // rips it by dynamic pressure, the part is deleted) leaves a crumpling ghost.
-#define CH_SLOTS 32
-#define CH_GHOSTS 8
 #define CH_COLLAPSE_S 1.6f   // s for a landed canopy to deflate and fall over
-#define CH_GHOST_S 2.6f      // s a torn-off canopy stays visible
-#define CH_PI 3.14159265f
 #define CH_OPEN_S 1.5f      // s per sim opening phase (CHUTE_OPEN_TIME in sim/simint.h)
 
-typedef struct {
-    int used, uid, full, drogue;
-    float lx, ly;            // part local position (key)
-    uint32_t frame;          // timing_frame() when last drawn
-    double t;                // world time when last updated
-    float dep, fullAt;       // s since first seen open; dep when full deploy began (-1 = not yet)
-    float th, om;            // canopy direction (world angle, rad) and its rate
-    float fold, side;        // 0 flying .. 1 deflated on the ground; side it falls to (+1/-1)
-    float ph;                // per-chute phase for gusts / flutter
-    Vec2d top, rel, up;      // last canopy rim centre (world), air-relative velocity, local vertical
-    float w, h;              // last canopy width / dome height (m)
-    int soi;
-} ChuteSt;
-
-typedef struct {
-    int used, uid, soi, full, drogue;
-    uint32_t frame0;
-    double t0;
-    Vec2d top, rel, up, body0;
-    float th, w, h, spin;
-} ChuteGhost;
-
-static ChuteSt s_ch[CH_SLOTS];
-static ChuteGhost s_gh[CH_GHOSTS];
-static uint32_t s_ghFrame = 0xffffffffu;
+ChuteSt s_ch[CH_SLOTS];
 
 static float ch_wrap(float a) {
     a = fmodf(a + CH_PI, 2.0f * CH_PI);
@@ -70,12 +44,12 @@ static float ch_osc(double t, double hz, float ph) {
     double c = t * hz;
     return sinf(2.0f * CH_PI * (float)(c - floor(c)) + ph);
 }
-static float ch_smooth(float e0, float e1, float v) {
+float ch_smooth(float e0, float e1, float v) {
     float u = clampf((v - e0) / (e1 - e0), 0.0f, 1.0f);
     return u * u * (3.0f - 2.0f * u);
 }
 // World angle -> unit screen direction (y down).
-static Vec2f ch_sdir(const Camera *cam, float th) {
+Vec2f ch_sdir(const Camera *cam, float th) {
     float c = cosf(th), s = sinf(th), cr = cosf(cam->rot), sr = sinf(cam->rot);
     return v2f(c * cr + s * sr, -(-c * sr + s * cr));
 }
@@ -152,7 +126,7 @@ static void ch_lines(const CdCtx *x, Vec2f anc, Vec2f rimC, Vec2f rv, float hw, 
 
 // Full canopy (gore dome sprite) with its rim centre at rimC, opening up the screen
 // direction dir; w / h in metres (dome width / height).
-static void ch_dome(const CdCtx *x, Vec2f rimC, Vec2f dir, float w, float h, float a, int drogue) {
+void ch_dome(const CdCtx *x, Vec2f rimC, Vec2f dir, float w, float h, float a, int drogue) {
     if (drogue) {   // conical ribbon canopy: 64 x 48, rim row 42
         float dx = w * x->scale / 63.0f, dy = h * x->scale / 41.0f;
         if (dx * 63.0f < 1.0f || a <= 0.02f) return;
@@ -188,7 +162,7 @@ static float ch_above_ground(const Craft *c, Vec2d pt, Vec2d up) {
 }
 
 // Semi-open streamer (sprite has its own short lines; apex at the anchor).
-static void ch_streamer(const CdCtx *x, Vec2f anc, Vec2f dir, float w, float len, float a, int drogue) {
+void ch_streamer(const CdCtx *x, Vec2f anc, Vec2f dir, float w, float len, float a, int drogue) {
     float kx = w * x->scale / 26.0f, ky = len * x->scale / 48.0f;
     if (kx * 26.0f < 0.7f || ky * 48.0f < 1.0f || a <= 0.02f) return;
     draw_sprite(SHEET_FX, drogue ? SPR_FX_DROGUE_SEMI : SPR_FX_CANOPY_SEMI, anc.x, anc.y, 0.5f, 47.2f / 48.0f, up_to(dir), kx, ky,
@@ -209,6 +183,8 @@ static void ch_update(const CdCtx *x, ChuteSt *e, int fresh, const Part *p, Vec2
     gust = 0.05f * ch_osc(x->t, 0.10, e->ph) + 0.03f * ch_osc(x->t, 0.27, 2.1f * e->ph) +
            0.015f * ch_osc(x->t, 0.65, 0.7f * e->ph);
     thT += gust * clampf(spd / 6.0f, 0.3f, 1.0f);
+    // Several canopies push each other apart once they open (half way while still streamers).
+    thT += chute_lean(c, p, cosf((float)c->rot + CH_PI * 0.5f - thT) >= 0.0f ? 1.0f : -1.0f) * (full ? 1.0f : 0.5f * clampf(p->anim, 0.0f, 1.0f));
     if (reset) {
         // Already-open chute seen for the first time (load, view change): skip the deploy.
         float a = clampf(p->anim, 0.0f, 1.0f) * CH_OPEN_S;
@@ -372,106 +348,9 @@ void cd_draw_canopy(const CdCtx *x, const Part *p) {
     }
 }
 
-// Torn-off canopy: drifts back with the air, crumples, tumbles and fades.
-static void ch_draw_ghost(const CdCtx *x, const ChuteGhost *g) {
-    const Camera *cam = x->cam;
-    float tau = (float)(x->t - g->t0), k = 1.2f, s = x->scale;
-    float a = (1.0f - ch_smooth(1.4f, CH_GHOST_S, tau)) * x->alpha, cr = ch_smooth(0.0f, 1.2f, tau);
-    float th = g->th + g->spin * tau + 0.25f * sinf(9.0f * tau), w = g->w * (1.0f - 0.55f * cr);
-    Vec2d pos = v2d_add(g->top, v2d_scale(g->rel, (double)((1.0f - expf(-k * tau)) / k)));
-    Vec2f sc, dir, rv;
-    pos = v2d_add(pos, v2d_scale(g->up, (double)(-5.0f * tau)));
-    pos = v2d_add(pos, v2d_sub(body_pos(g->soi, x->t), g->body0));
-    sc = camera_to_screen(cam, pos);
-    if (sc.x < -120.0f || sc.x > 520.0f || sc.y < -120.0f || sc.y > 360.0f || a <= 0.02f) return;
-    dir = ch_sdir(cam, th);
-    rv = v2f(-dir.y, dir.x);
-    if (g->full) {
-        float hw = 0.494f * w * s, ll = 0.35f * g->w * s;
-        uint32_t col = cd_rgba(215, 220, 226, 0.7f * a);
-        int i;
-        for (i = 0; i < 4; i++) {   // cut lines trailing loose behind the mouth
-            float f = -1.0f + 0.667f * (float)i, wv = 0.12f * ll * sinf(6.0f * tau + 1.3f * (float)i);
-            Vec2f r0 = v2f(sc.x + rv.x * hw * f, sc.y + rv.y * hw * f);
-            Vec2f e = v2f(sc.x - dir.x * ll + rv.x * (hw * f * 0.3f + wv), sc.y - dir.y * ll + rv.y * (hw * f * 0.3f + wv));
-            draw_line(r0.x, r0.y, e.x, e.y, 1.0f, col);
-        }
-        ch_dome(x, sc, dir, w, g->h * (1.0f - 0.6f * cr) + 0.1f * w * sinf(7.0f * tau), a, g->drogue);
-    } else {
-        ch_streamer(x, v2f(sc.x - dir.x * g->h * 0.6f * s, sc.y - dir.y * g->h * 0.6f * s), dir,
-                    w, g->h, a, g->drogue);
-    }
-}
-
-// A ghost near a chute another craft drew in the last 2 frames: dropped (returns 1).
-static int ch_ghost_split(ChuteGhost *g, uint32_t f) {
-    int i;
-    for (i = 0; i < CH_SLOTS; i++) {
-        const ChuteSt *s = &s_ch[i];
-        if (s->used && s->uid != g->uid && f - s->frame <= 2u && v2d_len(v2d_sub(s->top, g->top)) < 4.0) {
-            g->used = 0;
-#ifdef AUTOTEST
-            log_printf("chute: ghost dropped (chute moved to another craft)");
-#endif
-            return 1;
-        }
-    }
-    return 0;
-}
-
-void cd_chute_frame(const CdCtx *x) {
-    const Craft *c = x->c;
-    uint32_t f = timing_frame();
-    int i, j;
-    if ((x->flags & CD_LOCAL) || c->soi < 0 || c->soi >= BODY_COUNT) return;
-    // Ghosts: drawn once per frame (with whichever craft comes first). For their first
-    // 2 frames a chute of another craft at the same spot means it only moved there
-    // (split), not a rip: the ghost is dropped.
-    if (s_ghFrame != f) {
-        s_ghFrame = f;
-        for (j = 0; j < CH_GHOSTS; j++) {
-            ChuteGhost *g = &s_gh[j];
-            if (!g->used) continue;
-            if (x->t < g->t0 || x->t - g->t0 > (double)CH_GHOST_S || f - g->frame0 > 600u) { g->used = 0; continue; }
-            if (f - g->frame0 <= 2u && ch_ghost_split(g, f)) continue;
-            ch_draw_ghost(x, g);
-        }
-    }
-    // This craft's chutes not drawn this frame but drawn last frame: torn off / gone.
-    for (i = 0; i < CH_SLOTS; i++) {
-        ChuteSt *s = &s_ch[i];
-        if (!s->used || s->uid != c->uid || s->frame == f) continue;
-        if (s->frame + 1u == f && s->fold < 0.5f) {
-            ChuteGhost *g = &s_gh[0];
-            for (j = 0; j < CH_GHOSTS; j++)
-                if (!s_gh[j].used || s_gh[j].t0 < g->t0) g = &s_gh[j];
-            g->used = 1;
-            g->uid = c->uid;
-            g->soi = s->soi;
-            g->full = s->full;
-            g->drogue = s->drogue;
-            g->frame0 = f;
-            g->t0 = s->t;
-            g->top = s->top;
-            g->rel = x->airVel;   // moved with the craft until this step's rip
-            g->up = s->up;
-            g->body0 = body_pos(s->soi, s->t);
-            g->th = s->th;
-            g->w = s->w;
-            g->h = s->h;
-            g->spin = (s->uid & 1) ? 1.3f : -1.3f;
-            if (!ch_ghost_split(g, f)) ch_draw_ghost(x, g);   // no blank frame at the rip
-        }
-#ifdef AUTOTEST
-        log_printf("chute: gone uid=%d seen=%u now=%u fold=%.2f full=%d", s->uid, (unsigned)s->frame, (unsigned)f,
-                   (double)s->fold, s->full);
-#endif
-        s->used = 0;
-    }
-}
-
 // One-piece landing leg (2026-12-02): the part's own sprite, drawn upright when stowed, swung about its
-// hinge so its foot-pad contact point lands on part_leg_foot (the point the sim puts on the ground).
+// hinge and stretched to its length (legs.c) so its foot-pad contact point lands on part_leg_foot (the
+// point the sim puts on the ground).
 void cd_draw_legs(const CdCtx *x, const Part *p, uint32_t tint) {
     const PartDef *d = &g_parts[p->def];
     Vec2f a = cd_pt(x, part_leg_hinge(p).x, part_leg_hinge(p).y), f = part_leg_foot(p);
@@ -479,7 +358,8 @@ void cd_draw_legs(const CdCtx *x, const Part *p, uint32_t tint) {
     float dx = b.x - a.x, dy = b.y - a.y, k = x->scale / PARTS_PX_PER_M;
     int spr = cd_part_sprite(p->def);
     if (spr >= 0) {
-        draw_sprite(SHEET_PARTS, spr, a.x, a.y, 0.5f, 1.0f - LEG_HINGE, atan2f(dx, -dy), k, k, tint, p->flip != 0);
+        draw_sprite(SHEET_PARTS, spr, a.x, a.y, 0.5f, 1.0f - LEG_HINGE, atan2f(dx, -dy), k, k * (1.0f + part_leg_trim(p)),
+                    tint, p->flip != 0);
     } else {
         float th = 0.15f * d->w / 0.4f * x->scale;
         draw_line(a.x, a.y, b.x, b.y, th < 1.0f ? 1.0f : th, cd_mul(RGB(150, 154, 160), tint));

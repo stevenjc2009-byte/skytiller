@@ -1,0 +1,230 @@
+// net_relay_msg.c - what the relay does with each message from an established player.
+// Crafts are opaque bytes here (uid is the first u32). A craft may be written only by its owner, or
+// (unknown uid) by the player whose uid range it is in; POSE / EVENT / GONE / OWN only by the owner.
+// Everything else that is for the other player is passed on as it came.
+#include <stdlib.h>
+#include <string.h>
+#include "net/net_relay_int.h"
+
+static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+RlCraft *rl_find_craft(NetRelay *r, uint32_t uid) {
+    int i;
+    for (i = 0; i < RL_CRAFTS; i++)
+        if (r->craft[i].data && r->craft[i].uid == uid) return &r->craft[i];
+    return NULL;
+}
+
+int rl_owned(const NetRelay *r, int player) {
+    int i, n = 0;
+    for (i = 0; i < RL_CRAFTS; i++) n += r->craft[i].data && r->craft[i].owner == player;
+    return n;
+}
+
+void rl_give(NetRelay *r, RlCraft *c, int newOwner) {
+    (void)r;
+    if (c->first == newOwner) c->first = 0;
+    else if (c->first == 0) c->first = c->owner;
+    c->owner = (uint8_t)newOwner;
+}
+
+void rl_own_msg(NetRelay *r, uint32_t uid, int owner) {
+    RlCraft *c = rl_find_craft(r, uid);
+    int p;
+    (void)owner;                                     // c->owner is already set
+    for (p = 1; p <= NET_PLAYERS && c; p++) rl_put_own(r, p, c);
+}
+
+static void forward(NetRelay *r, int from, uint8_t type, const uint8_t *d, size_t n, int reliable) {
+    int p;
+    for (p = 1; p <= NET_PLAYERS; p++)
+        if (p != from) rl_put(r, p, type, d, n, reliable);
+}
+
+// Alone, a player also holds the crafts of the one who left: only the shared slots limit.
+static int own_max(const NetRelay *r, int from) {
+    int p;
+    for (p = 1; p <= NET_PLAYERS; p++) if (p != from && r->slot[p].connected) return RL_OWN_MAX;
+    return RL_CRAFTS;
+}
+
+// Alone he may hold 24, but only 12 of his own making: the other must always find room.
+static int own_made(const NetRelay *r, int from) {
+    int i, n = 0;
+    for (i = 0; i < RL_CRAFTS; i++)
+        n += r->craft[i].data && r->craft[i].owner == from && r->craft[i].uid / NET_UID_STRIDE == (uint32_t)from;
+    return n;
+}
+
+static void on_craft(NetRelay *r, int from, const uint8_t *d, size_t n) {
+    uint32_t uid;
+    RlCraft *c;
+    uint8_t *copy;
+    int p;
+    if (n < 8 || n > NET_MSG_MAX) return;
+    uid = rd32(d);
+    c = rl_find_craft(r, uid);
+    if (c) {
+        if (c->owner != from) return;
+    } else {
+        int i;
+        if (uid / NET_UID_STRIDE != (uint32_t)from) return;
+        for (i = 0; i < RL_DEAD_N; i++)              // sent before he knew that it was docked on and is gone
+            if (r->dead[i] == uid) return;
+        if (rl_owned(r, from) >= own_max(r, from) || own_made(r, from) >= RL_OWN_MAX) return;
+        for (i = 0; i < RL_CRAFTS && r->craft[i].data; i++) {}
+        if (i == RL_CRAFTS) return;
+        c = &r->craft[i];
+    }
+    copy = (uint8_t *)malloc(n);
+    if (!copy) return;
+    memcpy(copy, d, n);
+    if (c->data) free(c->data);
+    else {
+        c->uid = uid;
+        c->owner = (uint8_t)from;
+        c->first = 0;
+        rl_log(r, "craft: %s uid=%u bytes=%u crafts=%d", r->slot[from].name, (unsigned)uid, (unsigned)n, relay_crafts(r) + 1);
+    }
+    c->data = copy;
+    c->len = (uint16_t)n;
+    r->dirty = 1;
+    r->slot[from].lateCraft &= ~(1u << (c - r->craft));      // his own copy is the newest there is
+    for (p = 1; p <= NET_PLAYERS; p++) if (p != from) rl_put_craft(r, p, c);
+}
+
+static void on_gone(NetRelay *r, int from, const uint8_t *d, size_t n) {
+    RlCraft *c;
+    int p;
+    if (n != 5) return;
+    c = rl_find_craft(r, rd32(d));
+    if (!c || c->owner != from) return;
+    free(c->data);
+    c->data = NULL;
+    r->dirty = 1;
+    r->dead[r->ndead++ % RL_DEAD_N] = c->uid;
+    rl_log(r, "gone: uid=%u why=%u crafts=%d", (unsigned)rd32(d), (unsigned)d[4], relay_crafts(r));
+    for (p = 1; p <= NET_PLAYERS; p++) {
+        r->slot[p].lateCraft &= ~(1u << (c - r->craft));
+        r->slot[p].lateOwn &= ~(1u << (c - r->craft));
+        if (p != from) rl_put_gone(r, p, rd32(d), d[4]);
+    }
+}
+
+static void on_own(NetRelay *r, int from, const uint8_t *d, size_t n) {
+    RlCraft *c;
+    int to;
+    if (n != 5) return;
+    c = rl_find_craft(r, rd32(d));
+    to = d[4];
+    if (!c || c->owner != from || to < 1 || to > NET_PLAYERS || to == from) return;
+    if (!r->slot[to].connected || rl_owned(r, to) >= RL_OWN_MAX) return;
+    c->owner = (uint8_t)to;
+    c->first = 0;                                    // an explicit hand over is not "taken while away"
+    r->dirty = 1;
+    rl_own_msg(r, c->uid, to);
+}
+
+static void on_warp(NetRelay *r, int from, const uint8_t *d, size_t n) {
+    NetR rd;
+    RlSlot *s = &r->slot[from];
+    uint8_t want, can, scene;
+    double stop;
+    nr_init(&rd, d, n);
+    want = nr_u8(&rd);
+    can = nr_u8(&rd);
+    stop = nr_f64(&rd);
+    scene = nr_u8(&rd);
+    if (rd.err || nr_left(&rd) || scene > NET_SCENE_FLY) return;
+    s->want = want;
+    s->can = can;
+    s->stopAt = stop;
+    if (s->scene != scene) {
+        s->scene = scene;
+        rl_players_msg(r);
+        r->dirty = 1;
+    }
+}
+
+static void on_flag(NetRelay *r, int from, const uint8_t *d, size_t n) {
+    NetR rd;
+    RlFlag *f = NULL;
+    uint8_t body;
+    double ang;
+    char label[RL_LABEL];
+    int i;
+    memset(label, 0, sizeof label);                  // all of it is saved
+    nr_init(&rd, d, n);
+    body = nr_u8(&rd);
+    ang = nr_f64(&rd);
+    nr_str(&rd, label, sizeof label);
+    if (rd.err || nr_left(&rd) || r->slot[from].flags >= RL_FLAGS_EACH) return;
+    for (i = 0; i < RL_FLAGS && !f; i++) if (!r->flag[i].used) f = &r->flag[i];
+    if (!f) return;                                  // 32 flags at most
+    f->used = 1;
+    f->body = body;
+    f->ang = ang;
+    memcpy(f->label, label, sizeof f->label);
+    r->nflag++;
+    r->slot[from].flags++;
+    r->dirty = 1;
+    for (i = 1; i <= NET_PLAYERS; i++) if (i != from) rl_put_flag(r, i, f);
+}
+
+// Checked whole first, so a broken one changes nothing.
+static void on_group(NetRelay *r, int from, const uint8_t *d, size_t n) {
+    int pass;
+    for (pass = 0; pass < 2; pass++) {
+        size_t at = 0;
+        while (at < n) {
+            size_t len;
+            if (n - at < 3) return;
+            len = (size_t)d[at + 1] | (size_t)d[at + 2] << 8;
+            if (len > n - at - 3 || (d[at] != NM_CRAFT && d[at] != NM_GONE)) return;
+            if (!pass && len >= 4) {                 // one of them is not his (any more): none of it
+                RlCraft *c = rl_find_craft(r, rd32(d + at + 3));
+                if (c && c->owner != from) return;
+            }
+            if (pass && d[at] == NM_CRAFT) on_craft(r, from, d + at + 3, len);
+            else if (pass) on_gone(r, from, d + at + 3, len);
+            at += 3 + len;
+        }
+    }
+}
+
+void rl_dispatch(NetRelay *r, int from, uint8_t type, const uint8_t *d, size_t n, uint32_t now) {
+    RlCraft *c;
+    switch (type) {
+    case NM_PING:
+        if (n >= 4) {
+            uint8_t b[16];
+            NetW w;
+            nw_init(&w, b, sizeof b);
+            nw_u32(&w, rd32(d));
+            nw_u32(&w, now);
+            nw_f64(&w, r->time);
+            rl_put(r, from, NM_PONG, b, w.n, 0);
+        }
+        break;
+    case NM_GROUP: on_group(r, from, d, n); break;
+    case NM_WARP: on_warp(r, from, d, n); break;
+    case NM_CRAFT: on_craft(r, from, d, n); break;
+    case NM_GONE: on_gone(r, from, d, n); break;
+    case NM_OWN: on_own(r, from, d, n); break;
+    case NM_POSE:
+        // Also of a craft whose CRAFT is still on its way here: the other console keeps it until that comes.
+        if (n >= 4 && ((c = rl_find_craft(r, rd32(d))) != NULL ? c->owner == from : rd32(d) / NET_UID_STRIDE == (uint32_t)from))
+            forward(r, from, type, d, n, 0);
+        break;
+    case NM_EVENT:
+        if (n >= 5 && (c = rl_find_craft(r, rd32(d + 1))) != NULL && c->owner == from) forward(r, from, type, d, n, 0);
+        break;
+    case NM_HIT: if (rl_hit_ok(r, from, d, n)) forward(r, from, type, d, n, 1); break;
+    case NM_DOCK_REQ: case NM_DOCK_OK: case NM_UNDOCK:
+        if (rl_dock_ok(r, from, type, d, n)) forward(r, from, type, d, n, 1);
+        break;
+    case NM_FLAG: on_flag(r, from, d, n); break;
+    case NM_BYE: rl_disconnect(r, from, "bye", now); break;
+    default: break;                                  // HELLO again, relay-only types: ignored
+    }
+}

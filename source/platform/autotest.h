@@ -8,6 +8,7 @@
 //   release KEY|ALL        stop holding
 //   touch X Y [F]          touch bottom screen at X,Y for F frames (default 1) + 1 up frame
 //   drag X1 Y1 X2 Y2 N     touch moving X1,Y1 -> X2,Y2 over N frames, then lift
+//   pull X1 Y1 X2 Y2 N H   the same, then down H frames more while the script goes on
 //   shot NAME              screenshot of the next rendered frame (shot.h)
 //   cmd TEXT               run TEXT through the registered command handlers
 //   log TEXT               write TEXT to the log
@@ -37,6 +38,9 @@ bool autotest_get_input(AutotestInput *out);  // false = no script running
 void autotest_after_frame(void);    // after gfx_frame_end(): takes pending shots
 bool autotest_quit_requested(void);
 void autotest_set_cmd_handler(AutotestCmdFn fn);
+// While busy() returns true the script does not read its next line (frames, input and the app go on).
+// A long async test (netprobe) holds the script this way. NULL = no hold.
+void autotest_set_hold(bool (*busy)(void));
 void autotest_shutdown(void);
 
 #endif

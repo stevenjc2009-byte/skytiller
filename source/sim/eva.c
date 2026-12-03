@@ -9,6 +9,7 @@
 #include "simint.h"
 #include "goals.h"
 #include "dock.h"
+#include "collide_craft.h"
 
 #define UPRIGHT_RATE 3.0 // rad/s per rad of tilt
 
@@ -113,6 +114,7 @@ int world_eva_pod(World *w, int part) {
     }
     idx = world_add_craft(w, &a);
     if (idx < 0) return -1;
+    collide_craft_mark_pair(&w->crafts[w->active], &w->crafts[idx]);   // stepping out is not a bump
     world_release_controls(w);
     c = &w->crafts[w->active];
     if (c->parts[part].seated > 0) c->parts[part].seated--;
@@ -147,6 +149,7 @@ int world_board(World *w) {
             // Only a hatch counts: a pod part (it has seats). The craft needs a free seat.
             if (!part_alive(p) || g_parts[p->def].crew == 0) continue;
             if (dist_to_part(c, p, a->pos) <= EVA_BOARD_DIST) {
+                if (c->remote) { w->net.notice = NETN_BOARD; break; }   // another player's hatch stays shut
                 crew_seat_add(c, j);
                 c->crew++;
                 world_release_controls(w);
@@ -187,6 +190,7 @@ int world_plant_flag(World *w) {
 #define EVA_GRAB_DIST 0.5   // m from the astronaut to the ladder rectangle
 #define EVA_CLIMB_V 1.0     // m/s along the ladder axis
 #define EVA_CLIMB_DEAD 0.3f // |evaClimb| needed to grab / climb
+#define EVA_HOLD_DIST 0.4 // m: a held ladder this far from where it should be is another one
 #define EVA_REGRAB_S 0.6    // s after letting go before the same input grabs again
 #define EVA_STEP_OFF_ALT 2.5 // m above terrain: bottom end steps off the landed craft
 
@@ -202,7 +206,7 @@ static Craft *find_host(World *w, const Craft *a, int *hi) {
     int i;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         Craft *c = &w->crafts[i];
-        if (c->alive && c->kind != CRAFT_ASTRONAUT && c->uid == a->evaHost) {
+        if (c->alive && !c->remote && c->kind != CRAFT_ASTRONAUT && c->uid == a->evaHost) {
             *hi = i;
             return c;
         }
@@ -222,7 +226,7 @@ static int grab_search(World *w, int ai, int *host, int *part) {
     int i, j, found = 0;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *c = &w->crafts[i];
-        if (i == ai || !c->alive || c->kind == CRAFT_ASTRONAUT || c->nparts <= 0)
+        if (i == ai || !c->alive || c->remote || c->kind == CRAFT_ASTRONAUT || c->nparts <= 0)
             continue;
         for (j = 0; j < c->nparts; j++) {
             double d;
@@ -239,12 +243,26 @@ static int grab_search(World *w, int ai, int *host, int *part) {
     return found;
 }
 
+// The held ladder's place in the part list of h: breaking parts renumber the list, so check it is
+// still where the astronaut is and look for it if not. -1 = the ladder is gone.
+static int held_ladder(const Craft *h, const Craft *a, double dt) {
+    Vec2d want = v2d_add(a->pos, v2d_scale(a->vel, dt));
+    int j, k, n = h->nparts;
+    for (k = -1; k < n; k++) {
+        j = k < 0 ? a->evaPart : k;
+        if (!ladder_ok(h, j)) continue;
+        if (v2d_len(v2d_sub(craft_local_to_world(h, v2f(h->parts[j].x, h->parts[j].y + a->evaS)), want)) < EVA_HOLD_DIST)
+            return j;
+    }
+    return -1;
+}
+
 static void climb_one(World *w, int ai, double dt) {
     Craft *a = &w->crafts[ai], *h;
     const Part *p;
     double half, s;
     Vec2f lp;
-    int hi = -1, letGo;
+    int hi = -1, letGo, fresh = 0;
     float in = a->evaClimb;
     if (!isfinite(in) || fabsf(in) < EVA_CLIMB_DEAD) in = 0.0f;
     if (a->onRails || a->parked) {   // warp: let go
@@ -269,8 +287,10 @@ static void climb_one(World *w, int ai, double dt) {
         a->evaHost = h->uid;
         a->evaPart = part;
         a->evaS = (float)s;
+        fresh = 1;
     }
     h = find_host(w, a, &hi);
+    if (h && !fresh) a->evaPart = held_ladder(h, a, dt);
     if (!h || !ladder_ok(h, a->evaPart)) {   // host gone / ladder shot off: coast on
         a->pos = v2d_add(a->pos, v2d_scale(a->vel, dt));
         a->evaHost = 0;
@@ -311,5 +331,5 @@ static void climb_one(World *w, int ai, double dt) {
 void eva_climb_update(World *w, double dt) {
     int i;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++)
-        if (w->crafts[i].alive && w->crafts[i].kind == CRAFT_ASTRONAUT) climb_one(w, i, dt);
+        if (w->crafts[i].alive && !w->crafts[i].remote && w->crafts[i].kind == CRAFT_ASTRONAUT) climb_one(w, i, dt);
 }

@@ -110,7 +110,7 @@ TEST(world_eva_walk_flag_board) {
     double a0, a1, R = g_bodies[BODY_EARTH].radius;
     Vec2d r;
     // A pod with a chute standing on the pad: the hatch is within reach from the ground.
-    // (The 600 N jetpack cannot lift a 90 kg astronaut on Earth, so the pod of a tall
+    // (The 360 N jetpack cannot lift a 90 kg astronaut on Earth, so the pod of a tall
     // rocket cannot be reached from the ground.)
     blueprint_clear(&bp);
     blueprint_attach(&bp, P_CHUTE, blueprint_place_root(&bp, P_POD1), ATT_TOP, 0.0f, 0);

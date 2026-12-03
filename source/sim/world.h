@@ -5,6 +5,7 @@
 
 #include "craft.h"
 #include "bodies.h"
+#include "shard.h"
 
 #define WORLD_MAX_CRAFTS 24
 #define WORLD_MAX_FLAGS 16
@@ -35,6 +36,8 @@ typedef enum {
     EV_NO_COMMAND,    // the craft lost its last command part and is now debris
     EV_ION_STOP,      // an ion engine ran out of EC or gas: part = RES_WHY_NO_POWER / RES_WHY_NO_GAS
     EV_DOCKED,        // two crafts docked (dock.c): pos = the port faces, size = port width, part = port def
+    EV_SHATTER,       // a solar array / antenna broke into free pieces (debris.c): pos, size, part = def
+                      // (the EV_EXPLODE / EV_BURNUP the break pushed is turned into this one)
 } EventType;
 
 // EV_WARP_STOP reasons (WorldEvent.part). Encounters add the child body id to WARP_WHY_ENCOUNTER,
@@ -56,6 +59,28 @@ typedef struct {
     int part;         // part def id where relevant
 } WorldEvent;
 
+// Multiplayer notes between the sim and net_sync (uids, never slots). All 0 in single player.
+typedef struct {
+    int from, to;             // uids: the craft that hit, the craft that was hit
+    int partFrom, partTo;
+    float vin, vt;            // closing / sliding speed (m/s); vin 0 = a steady push, no damage
+    float px, py;             // contact in the hit craft's frame, from its com (m)
+    float nx, ny;             // unit, world axes: direction the hit craft is pushed
+    float impulse;            // N s
+    double t;                 // world time of the contact
+} NetHit;
+#define WORLD_NET_HITS 8
+enum { NETN_NONE = 0, NETN_BOARD };   // notices for the player: NETN_BOARD = can't board another player's craft
+typedef struct {
+    int player;               // my player id (1..), 0 = single player
+    int cap;                  // most crafts I may own (0 = no limit)
+    int refused;              // other players' crafts that found no slot
+    int notice;               // NETN_*, the game shows and clears it
+    int dockA, dockPa, dockB, dockPb;   // a port of mine (uid A) met a port of another player's craft (uid B)
+    NetHit hits[WORLD_NET_HITS];        // contacts of mine with another player's crafts, to send
+    int nhits;
+} WorldNet;
+
 typedef struct {
     double time;                       // universal time (s)
     Craft crafts[WORLD_MAX_CRAFTS];
@@ -65,8 +90,11 @@ typedef struct {
     int warpIndex;                     // index into world_warp_levels
     WorldEvent events[WORLD_MAX_EVENTS];
     int nevents;                       // cleared by the consumer each frame
+    int serial;      // another world_init: another number (what the map remembers is per world)
     int nextUid;
     uint8_t goals[BODY_COUNT];         // per body: bit GoalKind set = goal done (goals.h)
+    Shard shards[SHARD_MAX];           // broken-off panel / antenna pieces (debris.c), not saved
+    WorldNet net;                      // multiplayer (remote.c), not saved
 } World;
 
 // Warp multipliers. Index 0 = 1x. Levels 1..3 are physics warp (2x,3x,4x),
@@ -80,6 +108,7 @@ extern int g_worldFreezeFar;
 // Radius above which a craft clears the air and the hills (a stable orbit must stay above it).
 double world_safe_radius(int body);
 void world_init(World *w);
+int world_new_serial(void);   // for a world made without world_init (a loaded save)
 // Add a craft (copied). Returns its index or -1 if full.
 int world_add_craft(World *w, const Craft *c);
 void world_push_event(World *w, EventType t, Vec2d pos, Vec2d vel, float size, int craft, int part);

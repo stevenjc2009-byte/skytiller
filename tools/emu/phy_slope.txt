@@ -1,0 +1,27 @@
+# Landing legs on slopes: each foot reaches the ground (Moon 12 deg, Mars 12 deg, Earth 13 deg).
+cmd demo lander_top
+wait 20
+cmd land Moon
+wait 200
+cmd zoom 17
+wait 20
+shot phy_moon_flat
+cmd fstate
+cmd land Moon 1.23131115
+wait 400
+cmd zoom 17
+wait 20
+shot phy_moon_slope
+cmd fstate
+cmd land Mars 1.22885381
+wait 400
+cmd zoom 17
+wait 20
+shot phy_mars_slope
+cmd fstate
+cmd land Earth 1.55231518
+wait 400
+cmd zoom 17
+wait 20
+shot phy_earth_slope
+cmd fstate

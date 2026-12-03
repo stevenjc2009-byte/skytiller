@@ -35,3 +35,27 @@ int blueprint_pick_slop(const Craft *bp, float px, float py, float slop) {
     }
     return best;
 }
+
+// Forgiving touch pick: every part counts as at least 2*minHalf wide and tall (metres: the builder
+// passes ~5 px at the current zoom), so lamps, RCS, ladders and antennas can be grabbed at any
+// zoom. Of the parts under the point the smallest box wins, so a small part sitting on a big one
+// beats it; equal boxes: the later part. Fairing shell halves only when nothing else is there.
+int blueprint_pick_min(const Craft *bp, float px, float py, float minHalf) {
+    int i, pass;
+    for (pass = 0; pass < 2; pass++) {
+        int best = -1;
+        float ba = 0.0f;
+        for (i = bp->nparts - 1; i >= 0; i--) {
+            const Part *p = &bp->parts[i];
+            float hw = part_w(p) * 0.5f, hh = part_h(p) * 0.5f, a;
+            if (is_shell(p) != pass) continue;
+            if (hw < minHalf) hw = minHalf;
+            if (hh < minHalf) hh = minHalf;
+            if (fabsf(px - p->x) > hw || fabsf(py - p->y) > hh) continue;
+            a = hw * hh;
+            if (best < 0 || a < ba) { best = i; ba = a; }
+        }
+        if (best >= 0) return best;
+    }
+    return -1;
+}

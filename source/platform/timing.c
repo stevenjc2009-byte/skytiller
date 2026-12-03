@@ -114,7 +114,7 @@ void timing_draw_overlay(float x, float y)
 {
     // Narrow (15 chars x 3 lines) so it fits the flight HUD's top gap (x 140-260) and the
     // builder's middle column without covering the panels beside them.
-    draw_rect(x - 2, y - 2, TIMING_OVERLAY_W, TIMING_OVERLAY_H, RGBA(0, 0, 0, 150));
+    draw_rect(x - 2, y - 2, TIMING_OVERLAY_W, timing_overlay_h(), RGBA(0, 0, 0, 150));
     font_drawf(x, y, 1.0f, RGB(160, 255, 160), FONT_LEFT,
                "%4.1ffps %4.1fms\nmax%4.1f %dobj\n%dfps %s%s",
                (double)s_fps, (double)s_cpu, (double)s_cpu_max,

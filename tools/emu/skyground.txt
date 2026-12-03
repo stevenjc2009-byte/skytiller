@@ -1,0 +1,75 @@
+# skyground.txt - rocks, ground texture, clouds and Milky Way close up
+cmd nohud 1
+cmd demo lander_top
+wait 60
+cmd land Moon
+wait 240
+cmd zoom 4
+wait 60
+shot sg_Moon_4
+cmd zoom 14
+wait 60
+shot sg_Moon_14
+cmd land Mars
+wait 240
+cmd zoom 4
+wait 60
+shot sg_Mars_4
+cmd zoom 14
+wait 60
+shot sg_Mars_14
+cmd land Mercury
+wait 240
+cmd zoom 4
+wait 60
+shot sg_Mercury_4
+cmd zoom 14
+wait 60
+shot sg_Mercury_14
+cmd land Venus
+wait 240
+cmd zoom 4
+wait 60
+shot sg_Venus_4
+cmd zoom 14
+wait 60
+shot sg_Venus_14
+cmd land Earth
+wait 120
+cmd zoom 8
+wait 30
+shot sg_earth_ground
+cmd alt 500 Earth
+cmd vel 0 60
+wait 70
+shot sg_earth_00500
+cmd alt 2000 Earth
+cmd vel 0 60
+wait 70
+shot sg_earth_02000
+cmd alt 4000 Earth
+cmd vel 0 60
+wait 70
+shot sg_earth_04000
+cmd alt 6000 Earth
+cmd vel 0 60
+wait 70
+shot sg_earth_06000
+cmd alt 9000 Earth
+cmd vel 0 60
+wait 70
+shot sg_earth_09000
+cmd alt 14000 Earth
+cmd vel 0 60
+wait 70
+shot sg_earth_14000
+cmd alt 4000 Mars
+wait 200
+shot sg_mars_alt
+cmd alt 6000 Venus
+wait 200
+shot sg_venus_alt
+cmd alt 9000 Jupiter
+wait 200
+shot sg_jup_alt
+quit

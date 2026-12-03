@@ -1,5 +1,4 @@
-// craft_stats.c - per-stage delta-v / TWR estimate for the builder, and the same maths on the
-// live craft (current fuel) for the flight HUD.
+// craft_stats.c - per-stage delta-v / TWR estimate for the builder.
 // Walks the stages on a scratch copy: fires the couplers of each stage, keeps the
 // piece holding the command part, burns every tank that feeds a lit engine.
 #include <math.h>
@@ -177,28 +176,4 @@ int craft_stage_stats2(const Craft *c, float g, float *dv, float *dvSl, float *t
         }
     }
     return nst;
-}
-
-// The stage the craft is flying on: the last one fired (stage 0 on the pad).
-int craft_live_stage(const Craft *c) {
-    return c->nextStage > 0 ? c->nextStage - 1 : 0;
-}
-
-int craft_live_stats(const Craft *c, float g, float air, LiveStats *out) {
-    static Craft cp;   // scratch
-    StageSums q;
-    memset(out, 0, sizeof *out);
-    if (c->kind != CRAFT_ROCKET) return 0;
-    cp = *c;
-    stats_stage_sums(&cp, craft_live_stage(c), &q);
-    if (q.fsum <= 0.0 || q.m0 <= 0.0) return 0;
-    air = air < 0.0f ? 0.0f : (air > 1.0f ? 1.0f : air);
-    out->thrust = (float)(q.fsum + (q.fsl - q.fsum) * (double)air);   // vac -> sea level
-    out->twr = (float)((double)out->thrust / (q.m0 * (double)(g > 0.0f ? g : 9.81f)));
-    if (q.m0 > (q.ph2 ? q.burn1 : q.burn)) out->dv = (float)sums_dv(&q, 0);
-    if (q.ph2 && q.fisp2 > 0.0)   // propellant / mass flow (vac Isp), phase by phase
-        out->burnTime = (float)(q.burn1 * SIM_G0 / q.fisp + q.burn2 * SIM_G0 / q.fisp2);
-    else
-        out->burnTime = (float)(q.burn * SIM_G0 / q.fisp);
-    return 1;
 }

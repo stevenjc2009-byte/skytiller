@@ -115,7 +115,7 @@ TEST(physics_tank_no_legs_15ms_explodes) {
     blueprint_attach(&bp, P_TANK_2x2, pod, ATT_BOTTOM, 0.0f, 0);
     v = drop(&w, &bp, 0, 1.5, 15.0, 3.0, &ex);
     printf("  bare tank hit %.2f m/s: explosions %d\n", v, ex);
-    CHECK(v > 14.0);
+    CHECK(v > 12.5);   // 15 m/s less what the tank, broken first, took (sqrt(15^2 - 6^2) = 13.7)
     CHECK(ex >= 1);
     CHECK(tf_find(&w.crafts[w.active], P_TANK_2x2) < 0);
 }

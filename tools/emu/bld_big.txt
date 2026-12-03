@@ -1,0 +1,43 @@
+wait 40
+cmd scene builder
+wait 20
+# ---- F1: Moon lander (legs, RCS, flag, solar wing + array, drill, two lamps) ----
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick mono_1
+cmd bp_drop 0 -1.2
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -4.1
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -7.7
+cmd bp_pick wren
+cmd bp_drop 0 -9.3
+cmd bp_pick legs_small
+cmd bp_drop 0.75 -8.2
+cmd bp_pick rcs_quad
+cmd bp_drop 0.75 -1.2
+cmd bp_sym 0
+cmd bp_pick flag_mast
+cmd bp_drop 0.675 -3.0
+cmd bp_pick solar_array
+cmd bp_drop 0.8 -5.0
+cmd bp_pick solar_wing
+cmd bp_drop -0.75 -2.5
+cmd bp_pick drill_small
+cmd bp_drop -0.85 -4.3
+cmd bp_pick light_small
+cmd bp_drop -0.75 0.2
+cmd bp_pick light_flood
+wait 6
+cmd bp_stats
+shot bld_big_main
+cmd bp_select 0.8 -5.0
+wait 4
+shot bld_big_sel
+touch 250 226
+wait 6
+shot bld_big_stages
+wait 10
+quit

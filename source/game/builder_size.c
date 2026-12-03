@@ -39,7 +39,7 @@ static int rows(int *r) {
     return n;
 }
 
-int bld_size_active(void) {
+int bld_size_open(void) {
     int r[3];
     return rows(r) > 0;
 }
@@ -75,6 +75,8 @@ static void log_sel(void) {
                    (double)(part_fill_frac(p) * 100.0f), (double)p->fuel);
 }
 
+static int s_held;   // this step comes from a D-pad key held down (a repeat)
+
 // One step of row `row` (SR_*) on the selected part (and its symmetry twin): dir -1 / +1.
 void bld_size_step(int row, int dir) {
     Craft *bp = &g_game.blueprint;
@@ -82,7 +84,11 @@ void bld_size_step(int row, int dir) {
     int kind, twin;
     float w, h, fill;
     if (!p || dir == 0) return;
-    int pushed = bld_undo_push();   // held D-pad repeats: one snapshot per step
+    static int lastSel = -1, lastRow = -1;
+    // A held D-pad is one edit: one undo step, or holding it would push all the older ones out.
+    int same = s_held && g_bld.sel == lastSel && row == lastRow, pushed = same ? 0 : bld_undo_push();
+    lastSel = g_bld.sel;
+    lastRow = row;
     kind = g_parts[p->def].kind;
     w = part_w(p);
     h = part_h(p);
@@ -137,8 +143,10 @@ void bld_size_update(void) {
     if (n <= 0) { g_bld.sizeRow = 0; return; }
     if (g_bld.sizeRow >= n) g_bld.sizeRow = 0;
     if (input_pressed(KEY_SELECT)) g_bld.sizeRow = (g_bld.sizeRow + 1) % n;
+    s_held = !input_pressed(KEY_DLEFT) && !input_pressed(KEY_DRIGHT);
     if (input_repeat(KEY_DLEFT, 20, 6)) bld_size_step(r[g_bld.sizeRow], -1);
     else if (input_repeat(KEY_DRIGHT, 20, 6)) bld_size_step(r[g_bld.sizeRow], 1);
+    s_held = 0;
     for (k = 0; k < n; k++) {
         btn_rect(n, k, 0, &x, &y, &w, &h);
         if (ui_tap(x, y, w, h)) { g_bld.sizeRow = k; bld_size_step(r[k], -1); return; }

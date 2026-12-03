@@ -1,6 +1,5 @@
 // test_flightui.c - flight HUD numbers and cutting a chute loose:
-//   craft_live_stats: delta-v / TWR / burn time of the stage being flown, from the craft's
-//   fuel now (same maths as the builder's stage stats); orbit_time_to_apoapsis / periapsis
+//   orbit_time_to_apoapsis / periapsis
 //   (the map's TO AP / TO PE, shared with the flight HUD); staging_cut_chutes.
 #include <math.h>
 #include <stdio.h>
@@ -11,70 +10,6 @@
 #include "sim/simint.h"
 #include "sim/staging.h"
 #include "sim/terrain.h"
-
-TEST(live_stats_match_builder_on_the_pad) {
-    Craft bp, c;
-    LiveStats st;
-    float dv[8], dvSl[8], twr[8], f, cap;
-    int heron;
-    tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 0);
-    craft_stage_stats2(&c, 9.81f, dv, dvSl, twr, 8);
-    CHECK(craft_live_stage(&c) == 0);
-    CHECK(craft_live_stats(&c, 9.81f, 1.0f, &st) == 1);
-    printf("  builder stage 1: dv %.0f twr %.2f; live: dv %.0f twr %.2f burn %.0f s\n", (double)dv[0],
-           (double)twr[0], (double)st.dv, (double)st.twr, (double)st.burnTime);
-    CHECK_NEAR(st.dv, dv[0], 0.5);
-    CHECK_NEAR(st.twr, twr[0], 0.001);   // sea-level thrust, like the builder's first stage
-    // burn time = propellant of the lit engine's tanks / its mass flow (thrust / (Isp g0))
-    heron = tf_find(&c, P_ENG_HERON);
-    craft_fuel_group(&c, heron, &f, &cap);
-    CHECK_NEAR(st.burnTime, (double)f * SIM_G0 * (double)g_parts[P_ENG_HERON].ispVac /
-                                (double)g_parts[P_ENG_HERON].thrust, 0.5);
-    CHECK(st.burnTime > 20.0f);
-}
-
-TEST(live_stats_follow_fuel_gravity_and_air) {
-    Craft bp, c;
-    LiveStats full, half, moon, vac, sea;
-    int i;
-    tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 0);
-    craft_live_stats(&c, 9.81f, 1.0f, &full);
-    for (i = 0; i < c.nparts; i++)   // burn half of every tank
-        if (g_parts[c.parts[i].def].kind == PK_TANK) c.parts[i].fuel *= 0.5f;
-    craft_live_stats(&c, 9.81f, 1.0f, &half);
-    craft_live_stats(&c, 1.62f, 1.0f, &moon);
-    craft_live_stats(&c, 9.81f, 0.0f, &vac);
-    craft_live_stats(&c, 9.81f, 1.0f, &sea);
-    printf("  full dv %.0f burn %.0f / half dv %.0f burn %.0f; moon twr %.2f vs %.2f; vac %.2f sea %.2f\n",
-           (double)full.dv, (double)full.burnTime, (double)half.dv, (double)half.burnTime,
-           (double)moon.twr, (double)half.twr, (double)vac.twr, (double)sea.twr);
-    CHECK(half.dv < full.dv * 0.9f && half.dv > 0.0f);
-    CHECK(half.burnTime < full.burnTime * 0.6f);
-    CHECK_NEAR(moon.twr, half.twr * 9.81f / 1.62f, 0.01);   // inversely with local gravity
-    CHECK(vac.twr > sea.twr);                               // thrust at sea level is lower
-    CHECK_NEAR(vac.twr / sea.twr, g_parts[P_ENG_HERON].ispVac / g_parts[P_ENG_HERON].ispSl, 0.01);
-}
-
-TEST(live_stats_move_to_the_stage_flown) {
-    Craft bp, c;
-    LiveStats st;
-    int i;
-    tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 0);
-    for (i = 0; i < c.nparts; i++)   // the lower stage is spent: its engine has no tank left
-        if (c.parts[i].def == P_TANK_2x8) c.parts[i].fuel = 0.0f;
-    c.nextStage = craft_max_stage(&c) + 1;   // everything fired
-    CHECK(craft_live_stage(&c) == craft_max_stage(&c));
-    CHECK(craft_live_stats(&c, 9.81f, 0.0f, &st) == 1);
-    CHECK_NEAR(st.thrust, g_parts[P_ENG_LUMEN].thrust, 1.0);   // only the Lumen can burn now
-    CHECK(st.dv > 0.0f);
-    for (i = 0; i < c.nparts; i++)
-        if (g_parts[c.parts[i].def].kind == PK_TANK) c.parts[i].fuel = 0.0f;
-    CHECK(craft_live_stats(&c, 9.81f, 0.0f, &st) == 0);        // dry: nothing to show
-    CHECK(st.dv == 0.0f && st.twr == 0.0f && st.burnTime == 0.0f);
-}
 
 TEST(orbit_time_to_ap_and_pe) {
     Orbit o;

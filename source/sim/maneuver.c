@@ -105,10 +105,6 @@ int mnv_path(const Orbit *o, double t0, double t1, double maxR, Vec2d *out, int 
     return n;
 }
 
-double mnv_slide_dt(const Orbit *o, double frac, double span) {
-    return isfinite(o->period) ? frac * o->period : frac * span;
-}
-
 Vec2d mnv_left(const Orbit *base, Vec2d dvVec, double tNow, Vec2d vNow) {
     Vec2d vb;
     orbit_state_at(base, tNow, NULL, &vb);

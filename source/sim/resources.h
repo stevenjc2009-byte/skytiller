@@ -132,5 +132,8 @@ double res_rcs(Craft *c, double pfrac, double dt, double rx, double ry, double r
                Vec2d *forceLocal, double *torque);
 // Torque (N*m) the RCS gives at full turn command (0 when off / no mono).
 double res_rcs_torque_cap(const Craft *c, double pfrac);
+// Translate acceleration (m/s^2) at full command along unit direction dir (craft frame, x right,
+// y nose): 0 when the thrusters cannot push that way or the mono is gone. Ignores rcsOn.
+double res_rcs_accel(const Craft *c, Vec2d dir);
 
 #endif

@@ -1,0 +1,22 @@
+# hud_reentry: capsule re-entry (heat bar, G, plasma) then chute
+cmd demo basic
+wait 20
+cmd alt 34000 Earth
+cmd vel 1700 -400
+cmd point retro
+press A
+wait 2
+press A
+wait 30
+cmd point retro
+cmd zoom 8
+press DRIGHT
+press DRIGHT
+press DRIGHT
+wait 200
+shot hud_reentry_a
+cmd fstate
+wait 150
+shot hud_reentry_b
+cmd fstate
+quit

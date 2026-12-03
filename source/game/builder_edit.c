@@ -11,8 +11,8 @@
 
 Builder g_bld;
 
-#define TOP_AREA_X 98.0f      // craft area on the top screen (between the stage
-#define TOP_AREA_W 108.0f     // column and the stats panels, builder_top.c)
+#define TOP_AREA_X 4.0f       // craft area on the top screen (left of the stats
+#define TOP_AREA_W 224.0f     // panels, builder_stats.c)
 #define SNAP_PX 36.0f         // snap reach in screen pixels (plus half the part size)
 
 void bld_toast(const char *text, int bad) {
@@ -121,13 +121,14 @@ int bld_drop(void) {
         bld_toast(bp->nparts >= CRAFT_MAX_PARTS ? "PART LIMIT REACHED" : "NO FREE NODE THERE", 1);
         return 0;
     }
-    bld_undo_push();
+    int pushed = bld_undo_push();
     if (bp->nparts == 0) {
         idx = blueprint_place_root(bp, def);
     } else {
         idx = blueprint_attach(bp, def, g_bld.gParent, g_bld.gAttach, g_bld.gOff, g_bld.sym);
     }
     if (idx < 0) {
+        if (pushed) bld_undo_discard();   // nothing changed: no undo step
         bld_toast("NO ROOM THERE", 1);
         return 0;
     }
@@ -143,10 +144,13 @@ int bld_drop(void) {
     return 1;
 }
 
-#define PICK_SLOP_PX 8.0f     // touch slop: thin clamps, legs and fins are only a few px wide
+#define PICK_MIN_PX 10.0f     // every part counts as at least 10 px wide and tall for a touch
+#define PICK_SLOP_PX 8.0f     // else the nearest part within this many px
 
 int bld_pick(float lx, float ly) {
-    return blueprint_pick_slop(&g_game.blueprint, lx, ly, PICK_SLOP_PX / g_bld.botCam.scale);
+    float s = g_bld.botCam.scale;
+    int i = blueprint_pick_min(&g_game.blueprint, lx, ly, PICK_MIN_PX * 0.5f / s);
+    return i >= 0 ? i : blueprint_pick_slop(&g_game.blueprint, lx, ly, PICK_SLOP_PX / s);
 }
 
 void bld_select(int part) {

@@ -17,7 +17,7 @@ static void make(World *w, Craft *bp) {
     blueprint_autostage(bp);
     world_init(w);
     Craft c;
-    blueprint_spawn(bp, &c, w->time, w->nextUid++);
+    blueprint_spawn(bp, &c, w->time, w->nextUid++, 0);
     snprintf(c.name, sizeof c.name, "Falcon");
     world_set_active(w, world_add_craft(w, &c));
     w->time = 3725.0;

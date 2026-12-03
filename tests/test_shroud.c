@@ -16,7 +16,7 @@ TEST(shroud_covers_engine_above_decoupler) {
     Craft bp, c;
     int d1, d2, lumen, heron;
     tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     d1 = find_nth(&c, P_DECOUPLER_2, 0);
     d2 = find_nth(&c, P_DECOUPLER_2, 1);
     lumen = tf_find(&c, P_ENG_LUMEN);
@@ -42,7 +42,7 @@ TEST(shroud_skips_engine_wider_than_decoupler) {
     d = blueprint_attach(&bp, P_DECOUPLER_2, e, ATT_BOTTOM, 0.0f, 0);
     blueprint_attach(&bp, P_TANK_2x2, d, ATT_BOTTOM, 0.0f, 0);
     blueprint_autostage(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     d = tf_find(&c, P_DECOUPLER_2);
     g = tf_find(&c, P_ENG_GOLIATH);
     CHECK(d >= 0 && g >= 0);

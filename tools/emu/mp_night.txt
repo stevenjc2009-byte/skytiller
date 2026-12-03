@@ -1,0 +1,13 @@
+wait 40
+cmd net_join 127.0.0.1:25592 SECRET
+cmd net_wait 15
+cmd net_status
+wait 3600
+cmd net_status
+cmd demo basic
+wait 120
+shot mpn_pad2
+cmd zoom 0.2
+wait 60
+shot mpn_pads
+quit

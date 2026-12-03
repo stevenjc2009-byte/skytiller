@@ -103,14 +103,6 @@ def smoke():
     return to_img(rgb, a)
 
 
-def spark():
-    x, y = grid(8, 8)
-    r = np.hypot(x - 4, y - 4) / 4
-    a = np.clip(1 - r, 0, 1) ** 0.9
-    rgb = lerp3((255, 170, 60), (255, 250, 225), np.clip(1 - r * 1.4, 0, 1))
-    return to_img(rgb, a)
-
-
 def explosion(i):
     w = h = 64
     x, y = grid(w, h)
@@ -144,40 +136,6 @@ def explosion(i):
     ember = np.clip(dens * 1.5 - 0.9, 0, 1) * (0.7 if i == 4 else 0)
     rgb = lerp3((42, 38, 36), (100, 92, 86), n)
     rgb = rgb + ember[..., None] * np.array([200, 80, 10], np.float32)
-    return to_img(rgb, a)
-
-
-def plasma_glow():
-    """Re-entry bow shock. Leading face is the bottom edge (y max): hot white-yellow rim there,
-    orange-red shock shell wrapping upwards, translucent haze inside."""
-    w, h = 128, 64
-    x, y = grid(w, h)
-    dx = (x - w / 2) / 50.0                                # every side has faded out before the border
-    dy = (y - 6) / 44.0
-    e = np.sqrt(dx * dx + dy * dy)
-    shell = np.exp(-((e - 0.9) / 0.13) ** 2)
-    haze = (1 - sstep(0.6, 0.97, e)) * 0.75 * sstep(-0.1, 0.5, dy)
-    lead = np.exp(-((e - 0.95) / 0.06) ** 2) * sstep(0.0, 0.8, dy)
-    outer = np.exp(-((e - 1.0) / 0.14) ** 2) * 0.45 * sstep(0.0, 0.7, dy)
-    a = np.clip(shell * 0.85 + haze + outer + lead * 0.5, 0, 1) * sstep(-0.12, 0.45, dy) * (1 - sstep(1.0, 1.26, np.abs(dx))) * (1 - sstep(52.0, 63.0, y))
-    n = fbm(w, h, 77, 10)
-    a = a * (0.85 + 0.3 * n)
-    heat = np.clip(lead * 1.4 + shell * 0.5 + haze * 0.8, 0, 1)
-    rgb = lerp3((210, 55, 22), (255, 175, 65), heat)
-    rgb = np.where((lead > 0.35)[..., None], lerp3((255, 190, 80), (255, 250, 225), np.clip(lead * 1.3 - 0.3, 0, 1)), rgb)
-    return to_img(rgb, np.clip(a, 0, 1))
-
-
-def plasma_streak():
-    w, h = 32, 128
-    x, y = grid(w, h)
-    t = y / h
-    d = np.abs(x - w / 2)
-    hw = 13 * (1 - t) ** 1.3 + 0.8
-    edge = sstep(0, 1, (hw - d) / np.maximum(hw * 0.9, 1))
-    fib = 0.75 + 0.25 * np.sin(x * 1.7 + noise(w, h, 6, 9) * 2.0)
-    a = edge * (1 - sstep(0.0, 1.0, t)) ** 1.3 * fib * sstep(0.0, 0.16, t)
-    rgb = lerp3((255, 235, 170), (215, 65, 26), np.clip(t * 1.7, 0, 1))
     return to_img(rgb, a)
 
 
@@ -244,17 +202,6 @@ def soft_circle():
 def star():
     a = np.array([[0, .45, .45, 0], [.45, 1, 1, .45], [.45, 1, 1, .45], [0, .45, .45, 0]], np.float32)
     return to_img(np.full((4, 4, 3), 255.0), a)
-
-
-def sun_glow():
-    w = h = 128
-    x, y = grid(w, h)
-    r = np.hypot(x - 64, y - 64) / 64
-    core = np.exp(-(r / 0.16) ** 2)
-    halo = (1 - sstep(0, 1, r)) ** 2.2
-    a = np.clip(core + halo * 0.75, 0, 1)
-    rgb = lerp3((255, 190, 90), (255, 250, 225), np.clip(core * 1.2, 0, 1))
-    return to_img(rgb, a)
 
 
 ORANGE_C = (236, 116, 40)

@@ -11,6 +11,12 @@ void ffmt_dist(char *buf, int n, double m);
 // Speed: "85 m/s", "1.72 km/s". sign != 0 => always print + or - ("+12 m/s").
 void ffmt_speed(char *buf, int n, double v, int sign);
 // Rounds to 0 m/s without a minus sign (never "-0 m/s").
+// The HUD SPEED number: relative to the surface in the lower atmosphere (below half the air
+// height; airless: below 5 km) or when landed, orbital speed above. *surface (may be NULL) is
+// 1 for the first case. vBody = speed relative to the body, alt = height above the surface.
+double ffmt_hud_speed(double vBody, double alt, double atmoHeight, int onGround, int *surface);
+// "85 m/s" ... "99999 m/s", no km/s; larger values show as 99999 m/s.
+void ffmt_speed_big(char *buf, int n, double v);
 // "WARP 50x" for level > 0, "" for 1x.
 void ffmt_warp(char *buf, int n, int level);
 

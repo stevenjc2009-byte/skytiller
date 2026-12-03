@@ -11,7 +11,7 @@ static void shell_half(const CdCtx *x, int big, float cx, float by, float hw, fl
     if (ch > H * 0.6f) { ch = H * 0.6f; cw = ch * 0.5f; }   // short shell: keep the cap's 1:2 art aspect
     bh = H - ch;
     // Art is the LEFT half; mirror it for the right one.
-    if (bh > 0.01f) cd_box(x, body, cx, by, hw, bh, 0.5f, 1.0f, !left, tint, 0.0f);
+    if (bh > 0.01f) cd_box(x, body, cx, by, hw, bh + CD_SEAM_PX / x->scale, 0.5f, 1.0f, !left, tint, 0.0f);
     // A narrowed cap stays against the split line (centre of the fairing): the outer edge steps in.
     cd_box(x, cap, cx + (left ? 1.0f : -1.0f) * (hw - cw) * 0.5f, by + bh, cw, ch, 0.5f, 1.0f, !left, tint, 0.0f);
 }

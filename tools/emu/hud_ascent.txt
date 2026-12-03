@@ -1,0 +1,32 @@
+# hud_ascent: launch pad, ascent, orbit (fps overlay is left as saved by hud_base), warp refusal message
+cmd demo twostage
+wait 60
+shot hud_pad
+touch 194 160 2
+wait 4
+shot hud_pad_warpmsg
+press A
+cmd throttle 1
+wait 90
+shot hud_ascent
+cmd fstate
+cmd throttle 0
+cmd orbit Earth 120000
+wait 30
+shot hud_orbit
+cmd fstate
+touch 194 160 2
+touch 194 160 2
+wait 20
+shot hud_orbit_warp
+cmd warp 0
+cmd point pro
+cmd throttle 1
+wait 40
+cmd throttle 0
+wait 10
+shot hud_orbit_ecc
+cmd land Earth
+wait 80
+shot hud_landed_earth
+quit

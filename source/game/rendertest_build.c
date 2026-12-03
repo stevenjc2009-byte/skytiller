@@ -19,7 +19,7 @@ int g_rtFailLine;   // source line of the last attach that failed (0 = none)
 static int finish(Craft *bp, Craft *out, double t, const char *name) {
     blueprint_autostage(bp);
     strncpy(bp->name, name, sizeof bp->name - 1);
-    blueprint_spawn(bp, out, t, 0);
+    blueprint_spawn(bp, out, t, 0, 0);
     return 0;
 }
 
@@ -62,7 +62,8 @@ int rt_build_lander(Craft *out, double t) {
     pod = blueprint_place_root(&bp, P_POD1);
     if (pod < 0) return -1;
     ADD(ch, P_CHUTE, pod, ATT_TOP, 0.0f, 0);
-    ADD(tk, P_TANK_2x2, pod, ATT_BOTTOM, 0.0f, 0);
+    ADD(tk, P_ADAPTER_21, pod, ATT_BOTTOM, 0.0f, 0);   // cone from the 1.2 m pod to the 2 m tank
+    ADD(tk, P_TANK_2x2, tk, ATT_BOTTOM, 0.0f, 0);
     ADD(e, P_ENG_WREN, tk, ATT_BOTTOM, 0.0f, 0);
     ADD(l, P_LEGS, tk, ATT_SIDE_R, -0.6f, 1);
     (void)ch; (void)e; (void)l;
@@ -77,7 +78,7 @@ int rt_build_capsule(Craft *out, double t) {
     pod = blueprint_place_root(&bp, P_POD1);
     if (pod < 0) return -1;
     ADD(ch, P_CHUTE, pod, ATT_TOP, 0.0f, 0);
-    ADD(sh, P_HEATSHIELD_2, pod, ATT_BOTTOM, 0.0f, 0);
+    ADD(sh, P_HEATSHIELD_1, pod, ATT_BOTTOM, 0.0f, 0);
     (void)ch; (void)sh;
     return finish(&bp, out, t, "RT CAPSULE");
 }

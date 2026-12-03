@@ -1,0 +1,7 @@
+--atlas -f rgba8888 -z auto
+ground/soil.png
+ground/regolith.png
+ground/strata.png
+ground/ice.png
+ground/blotch.png
+ground/rocks.png

@@ -1,0 +1,30 @@
+# bld_dpad.txt - with a tank selected, D-pad left / right must resize it and must not undo.
+# Good log: after DRIGHT the tank is still selected and longer; after DLEFT it is back; with
+# nothing selected DLEFT undoes the last part.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick probe
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.3
+press B
+wait 3
+cmd bp_select 0 -2.3
+wait 6
+cmd bp_stats
+press DRIGHT
+wait 8
+cmd bp_stats
+press DLEFT
+wait 8
+cmd bp_stats
+shot dpad_sel
+press B
+wait 4
+press DLEFT
+wait 8
+cmd bp_stats
+quit

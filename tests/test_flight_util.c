@@ -33,7 +33,7 @@ int tf_spawn(World *w, const Craft *bp) {
     Craft c;
     int i;
     world_init(w);
-    blueprint_spawn(bp, &c, 0.0, 0);
+    blueprint_spawn(bp, &c, 0.0, 0, 0);
     i = world_add_craft(w, &c);
     w->active = i;
     return i;

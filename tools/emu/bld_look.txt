@@ -1,0 +1,34 @@
+# bld_look.txt - builder pictures + coordinates: list with size badges, symmetry strip, stats panel.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -4.7
+cmd bp_pick heron
+cmd bp_drop 0 -9.4
+cmd bp_pick lamp
+cmd bp_drop 1.25 -3
+wait 6
+cmd bp_where 1.25 -3
+cmd bp_where -1.25 -3
+cmd bp_where 0 -4.7
+cmd bp_stats
+shot bld_look_main
+touch 16 11
+wait 4
+shot bld_look_tab0
+touch 16 33
+wait 4
+shot bld_look_tab4
+touch 100 33
+wait 4
+shot bld_look_tab6
+cmd bp_select 0 -4.7
+wait 4
+shot bld_look_selected
+wait 10
+quit

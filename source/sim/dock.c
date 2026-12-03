@@ -116,7 +116,12 @@ int dock_check(World *w) {
         if (v2d_len2(v2d_sub(b->pos, a->pos)) > reach * reach) continue;
         for (pa = 0; pa < a->nparts; pa++)
             for (pb = 0; pb < b->nparts; pb++)
-                if (pair_ok(a, pa, b, pb) && dock_merge(w, ia, pa, ib, pb)) return ib;
+                if (pair_ok(a, pa, b, pb)) {
+                    if (b->remote) {   // another player's: net_sync asks its owner, one of us merges
+                        w->net.dockA = a->uid; w->net.dockPa = pa;
+                        w->net.dockB = b->uid; w->net.dockPb = pb;
+                    } else if (dock_merge(w, ia, pa, ib, pb)) return ib;
+                }
     }
     return -1;
 }
@@ -136,7 +141,7 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     Vec2d va = a->vel, vb = b->vel, oldA = a->pos, bWorld, faceW, V, ra, rb;
     double ma = (double)a->mass, mb = (double)b->mass, L, M;
     int k, n0 = a->nparts, flip180, base;
-    if (n0 + b->nparts > CRAFT_MAX_PARTS || ma <= 0.0 || mb <= 0.0) return 0;
+    if (n0 + b->nparts > CRAFT_MAX_PARTS || ma <= 0.0 || mb <= 0.0 || a->remote || b->remote) return 0;
     if (!dock_face(a, pa, &ta, &na) || !dock_face(b, pb, &tb, &nb)) return 0;
     crew_sync(a);
     crew_sync(b);
@@ -230,7 +235,7 @@ int world_undock(World *w, int ci, int port) {
     Vec2d axis;
     int q, i1, i2, k;
     double m1, m2, J;
-    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive) return -1;
+    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return -1;
     c = &w->crafts[ci];
     if (port < 0)
         for (k = 0; k < c->nparts && port < 0; k++)

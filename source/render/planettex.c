@@ -115,3 +115,9 @@ void planettex_draw(int body, float cx, float cy, float r, float sx, float sy, f
     if (idx >= 0 && ta > 0.004f) draw_tex(idx, cx, cy, r, rot, ta);
     if (body != BODY_SUN && r >= 2.5f) draw_rim(cx, cy, r, sx, sy, alpha);
 }
+
+void planettex_over(int body, float cx, float cy, float r, float rot, float alpha) {
+    int idx = body >= 0 && body < BODY_COUNT ? tex_index(body) : -1;
+    float ta = pt_tex_alpha(r) * alpha;
+    if (idx >= 0 && ta > 0.004f) draw_tex(idx, cx, cy, r, rot, ta);
+}

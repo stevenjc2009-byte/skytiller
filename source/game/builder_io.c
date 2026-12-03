@@ -210,15 +210,17 @@ int bld_load_slot(int slot) {
     char path[64];
     save_flush();   // never read a design file a queued save is still writing
     bld_slot_path(slot, path, (int)sizeof path);
-    bld_undo_clear();   // a different design: its history is gone
-    int rc = blueprint_load(&g_game.blueprint, path);
+    static Craft loaded;   // read aside: a bad file must not wipe the design on screen (big: off the stack)
+    int rc = blueprint_load(&loaded, path);
     if (rc != 0) {
-        blueprint_clear(&g_game.blueprint);
         bld_toast("LOAD FAILED", 1);
-    } else {
-        space_name(g_game.bpName, sizeof g_game.bpName, g_game.blueprint.name);
-        bld_toast("DESIGN LOADED", 0);
+        log_printf("builder: load slot %d rc=%d, design kept", slot + 1, rc);
+        return rc;
     }
+    bld_undo_clear();   // a different design: its history is gone
+    g_game.blueprint = loaded;
+    space_name(g_game.bpName, sizeof g_game.bpName, g_game.blueprint.name);
+    bld_toast("DESIGN LOADED", 0);
     g_bld.sel = -1;
     g_bld.picked = -1;        // a ghost aimed at the old design must not drop on this one
     g_bld.ghostOn = 0;

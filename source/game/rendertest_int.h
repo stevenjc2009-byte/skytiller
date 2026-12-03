@@ -38,6 +38,5 @@ int rt_place(Craft *c, int body, double ang, double alt, double rot, Vec2d vrel)
 void rt_ignite(Craft *c, float thr);
 
 void rt_setup(int view);
-const char *rt_view_name(int view);
 
 #endif

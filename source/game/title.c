@@ -8,6 +8,7 @@
 #include "../platform/input.h"
 #include "../platform/log.h"
 #include "../ui/ui.h"
+#include "../core/version.h"
 #include "menu_common.h"
 #include "scene.h"
 
@@ -60,7 +61,8 @@ static void title_draw_bottom(void)
     font_draw(BOT_W / 2, 108, 1.0f, fade_col(236, 238, 240, pulse),
               FONT_CENTER | FONT_BIG, "TAP TO START");
     font_draw(4, 226, 1.0f, UI_DIM, FONT_LEFT, "START+SELECT 1S = EXIT");
-    font_drawf(BOT_W - 4, 226, 1.0f, RGB(70, 76, 86), FONT_RIGHT, "%s", g_build_stamp);
+    font_draw(BOT_W / 2, 136, 1.0f, UI_DIM, FONT_CENTER, "VERSION " GAME_VERSION);
+    font_drawf(BOT_W - 4, 212, 1.0f, RGB(70, 76, 86), FONT_RIGHT, "%s", g_build_stamp);
 }
 
 const Scene scene_title = {

@@ -1,6 +1,6 @@
 # builder_menu.txt - the hamburger menu (top-right button / START) and each of its rows by real touch.
 # Menu button (307,13); rows at x 160: RESUME 39, SAVE 64, LOAD 89, CLEAR 114, AUTO STAGES 139,
-# SYMMETRY 164, FLIP PART 189, QUIT 214. Modal NO button (241,187).
+# FLIP PART 164, QUIT 189 (symmetry moved to the strip under the part list, 2026-12-02). Modal NO button (241,187).
 wait 40
 cmd scene builder
 wait 20
@@ -20,15 +20,9 @@ touch 307 13
 wait 6
 shot bld_menu
 log flip-greyed-tap
-touch 160 189
+touch 160 164
 wait 4
 shot bld_menu_flip_greyed
-# SYMMETRY row: toggles, menu stays open showing OFF, then back ON
-touch 160 164
-wait 6
-shot bld_menu_sym_off
-touch 160 164
-wait 4
 # RESUME closes
 log resume
 touch 160 39
@@ -47,7 +41,7 @@ touch 307 13
 wait 6
 shot bld_menu_flip_on
 log flip
-touch 160 189
+touch 160 164
 wait 6
 cmd bp_stats
 # AUTO STAGES
@@ -89,7 +83,7 @@ cmd bp_stats
 touch 307 13
 wait 6
 log quit
-touch 160 214
+touch 160 189
 wait 30
 shot bld_menu_quit
 wait 6

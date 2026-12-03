@@ -1,0 +1,59 @@
+# flames.txt - engine exhaust close up: sea level, half throttle, mid air, vacuum, solid boosters, side boosters.
+cmd fps 30
+wait 40
+cmd nohud 1
+cmd demo basic
+wait 40
+cmd zoom 10
+hold Y 2
+hold X 4
+release ALL
+press A
+wait 14
+shot fl_sea_full
+wait 60
+shot fl_sea_60
+cmd throttle 0.4
+wait 30
+shot fl_sea_40
+cmd throttle 1
+cmd alt 9000 Earth
+cmd zoom 10
+wait 40
+shot fl_mid
+cmd alt 18000 Earth
+cmd zoom 10
+wait 40
+shot fl_high
+cmd orbit Earth 300000
+cmd zoom 8
+wait 40
+shot fl_vac
+cmd demo boosters
+wait 40
+cmd zoom 6
+hold Y 2
+hold X 4
+release ALL
+touch 120 24 2
+wait 40
+shot fl_boost
+cmd demo asparagus
+wait 40
+cmd zoom 6
+hold Y 2
+hold X 4
+release ALL
+touch 120 24 2
+wait 40
+shot fl_asp
+cmd demo plane
+wait 40
+cmd zoom 10
+hold Y 2
+hold X 4
+release ALL
+touch 120 24 2
+wait 40
+shot fl_plane
+quit

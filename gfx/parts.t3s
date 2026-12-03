@@ -1,4 +1,4 @@
---atlas -f rgba8888 -z auto
+--atlas -f rgba8888 -z auto --border edge
 parts/pod1.png
 parts/pod3.png
 parts/probe.png

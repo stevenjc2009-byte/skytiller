@@ -1,0 +1,126 @@
+// net_sync_int.h - NetSync internals shared by the net_sync*.c files.
+//
+// One NsTrack per craft uid this console knows about: who owns it (as the relay says), what was sent.
+// "Mine" in the World is Craft.remote == 0. The relay is the authority on ownership: a craft I hand
+// over stays mine until the relay's own OWN message comes back.
+#ifndef SKY_NET_SYNC_INT_H
+#define SKY_NET_SYNC_INT_H
+
+#include "net/net_sync.h"
+#include "net/net_buf.h"
+#include "net/net_craft.h"
+#include "sim/world.h"
+
+#define NS_TRACKS 64
+#define NS_POSE_MS 95           // 10 a second in physics
+#define NS_POSE_NEAR_MS 45      // 20 a second within NS_NEAR of another player's craft
+#define NS_POSE_DEBRIS_MS 200
+#define NS_POSE_SLOW_MS 1000    // parked / on rails
+#define NS_NEAR 2000.0          // m
+#define NS_FULL_MS 5000         // slow values (fuel, heat) of a craft in physics
+#define NS_FULL_SLOW_MS 20000   // of a parked / railed one
+#define NS_GIVE_MS 5000         // a hand over not confirmed by then did not happen
+#define NS_DOCK_MS 2000         // a dock request is not repeated before this
+#define NS_POSE_BYTES 96        // biggest POSE message
+#define NS_EARLY 4              // crafts whose first POSEs are kept until their CRAFT comes
+#define NS_EARLY_MS 3000        // such a POSE is too old after this
+#define NS_POSES 10             // per frame (the link keeps 12 unreliable messages)
+#define NS_DGRAMS 6             // datagrams per frame
+
+typedef struct {
+    uint32_t uid, version;      // version of the newest CRAFT sent or seen
+    uint32_t sig;               // shape signature of what was last sent
+    uint32_t poseMs, fullMs;    // when last sent
+    uint32_t seenVer;           // newest version that came from the relay
+    uint8_t used, owner;
+    uint8_t inRelay;            // sent at least once, or came from the relay
+    uint8_t sure;               // the relay has it for certain (everything was acked since)
+    uint8_t seen;               // came up while the relay sent what it has
+    uint8_t dead;               // GONE is queued; the track stays until that is acked
+    uint8_t giveTo;             // handing over to this player, waiting for the relay's OWN
+    uint32_t giveMs;
+    int np;                     // parts when last sent (cheap change test)
+    Vec2d r0, v0;               // last frame, relative to the SOI body
+    int soi0, have0;
+    double t0;
+    Vec2d accRaw;               // the same for the last frame alone
+    Vec2d acc;                  // measured acceleration without gravity (world axes)
+} NsTrack;
+
+struct NetSync {
+    char name[NET_NAME_LEN], code[NET_CODE_LEN];
+    uint32_t clientId;
+    NetLink *link;
+    World *w;
+    int state, refuse, player, pad, wantPad;
+    uint32_t now, helloMs, pingMs, startMs;
+    int syncing;                // the relay is sending what it has stored
+    int keepOld;                // the relay lost what it had: keep mine
+    int everOn, needSync;
+    uint8_t scene, want, warpNow;
+    // clock
+    int haveClock, haveOff;
+    double lastT;               // newest world time the relay ever told (kept over a lost connection)
+    double clkTime;             // newest CLOCK: world time, at relay ms clkMs
+    uint32_t clkMs;
+    double offMs;               // relay ms - my ms for the fastest message seen, plus half the round trip
+    double offRaw;              // same without the round trip
+    uint32_t rttMin, rttN;
+    // warp
+    uint32_t warpMs;
+    uint8_t sentWant, sentCan, sentScene, lockThrottle;
+    double sentStop, gameStop, evStop;
+    int warpSent;
+    // who
+    struct { char name[NET_NAME_LEN]; uint8_t connected, scene; } who[NET_PLAYERS + 1];
+    NsTrack tr[NS_TRACKS];
+    uint32_t activeUid;         // what I flew last
+    int evMark;
+    uint32_t flagKnown;         // bit per World flag: the relay has it
+    struct { uint32_t uid, ms; uint8_t n, b[NS_POSE_BYTES]; } early[NS_EARLY];   // newest POSE of a craft not known here yet
+    uint32_t frame;
+    // docking
+    struct { int on; uint32_t a, b, ms; uint16_t pa, pb; } dock;   // merge b into a when b becomes mine
+    uint32_t dockMs, dockA, dockB;
+    uint32_t tagMs;
+    uint32_t bad;               // messages refused
+    int holdTx;                 // tests: nothing of the world is sent
+    uint8_t buf[NET_MSG_MAX], buf2[NET_MSG_MAX];
+};
+
+// net_sync.c
+NsTrack *ns_track(NetSync *s, uint32_t uid, int make);
+int ns_other(const NetSync *s);             // the other connected player's id, 0 = nobody
+int ns_mine(const World *w, int i);         // slot i is a live craft of mine
+// Version of a craft: a counter and, in the low two bits, the player who wrote it.
+#define NS_VER_NEXT(v, player) ((((v) >> 2) + 1) << 2 | (uint32_t)(player))
+// net_sync_clock.c
+void ns_clock_reset(NetSync *s);
+void ns_clock_seen(NetSync *s, uint32_t relayMs, double t, uint32_t sentMs);
+void ns_on_clock(NetSync *s, const uint8_t *d, size_t n);
+void ns_on_pong(NetSync *s, const uint8_t *d, size_t n);
+int ns_relay_time(const NetSync *s, double *t);   // best guess of the relay's world time now
+void ns_warp_tx(NetSync *s);
+// net_sync_tx.c
+void ns_measure(NetSync *s);                // acceleration of each craft of mine, every frame
+void ns_tx(NetSync *s);
+int ns_put_craft(NetSync *s, int slot, NsTrack *t);   // one CRAFT now. 0 = queued
+// net_sync_rx.c
+void ns_rx(NetSync *s, uint8_t type, const uint8_t *d, size_t n);
+void ns_synced(NetSync *s);                 // the relay sent everything it has
+int ns_apply_craft(NetSync *s, uint32_t uid, uint32_t ver, const uint8_t *d, size_t n, int owner, int force);
+void ns_gain(NetSync *s, int slot);         // a remote craft became mine
+// net_sync_dock.c
+void ns_dock_tx(NetSync *s);
+int ns_give(NetSync *s, uint32_t uid, int player);
+void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n);
+void ns_dock_gained(NetSync *s, uint32_t uid);
+// net_sync_hit.c
+void ns_hit_tx(NetSync *s);
+void ns_hit_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_event_tx(NetSync *s);
+void ns_event_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_flag_tx(NetSync *s);
+void ns_flag_rx(NetSync *s, const uint8_t *d, size_t n);
+
+#endif

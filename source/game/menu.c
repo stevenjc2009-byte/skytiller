@@ -8,6 +8,7 @@
 #include "../gfx/sprites.h"
 #include "../platform/input.h"
 #include "../platform/timing.h"
+#include "../platform/updater.h"
 #include "../sim/blueprint.h"
 #include "../ui/ui.h"
 #include "game.h"
@@ -15,11 +16,13 @@
 #include "scene.h"
 #include "worldsave_fmt.h"
 
-enum { M_CONTINUE, M_BUILD, M_LOAD, M_SETTINGS, M_COUNT };
+enum { M_CONTINUE, M_BUILD, M_LOAD, M_MULTI, M_SETTINGS, M_UPDATE, M_COUNT };
 
-static const char *const k_label[M_COUNT] = { "CONTINUE FLIGHT", "BUILD ROCKET", "LOAD FLIGHT", "SETTINGS" };
-static const int k_icon[M_COUNT] = { SPR_UI_PLAY, SPR_UI_LAUNCH, SPR_UI_LOAD, SPR_UI_SETTINGS };
-static const char *const k_scene[M_COUNT] = { "flight", "builder", "saves", "settings" };
+static const char *const k_label[M_COUNT] = { "CONTINUE FLIGHT", "BUILD ROCKET", "LOAD FLIGHT", "MULTIPLAYER", "SETTINGS",
+                                             "UPDATE" };
+static const int k_icon[M_COUNT] = { SPR_UI_PLAY, SPR_UI_LAUNCH, SPR_UI_LOAD, SPR_UI_CAT_COUPLING, SPR_UI_SETTINGS,
+                                     SPR_UI_ARROW_UP };
+static const char *const k_scene[M_COUNT] = { "flight", "builder", "saves", "netlobby", "settings", "update" };
 
 static const char *const k_tips[] = {
     "STAGE ENGINES WITH A. SEPARATE EARLY, NOT LATE.",
@@ -33,9 +36,9 @@ static const char *const k_tips[] = {
 
 #define BTN_X 30.0f
 #define BTN_W 260.0f
-#define BTN_H 44.0f
-#define BTN_Y0 18.0f
-#define BTN_GAP 8.0f
+#define BTN_H 31.0f
+#define BTN_Y0 9.0f
+#define BTN_GAP 5.0f
 
 static int s_sel;
 static float s_t;
@@ -122,9 +125,12 @@ static void menu_draw_bottom(void)
         int flags = !enabled(i) ? UI_DISABLED : (i == s_sel ? UI_ON : 0);
         float y = btn_y(i);
         ui_button(BTN_X, y, BTN_W, BTN_H, -1, NULL, flags);
-        uint32_t col = !enabled(i) ? UI_DIM : (i == s_sel ? UI_ACCENT : UI_TEXT);
+        bool fresh = i == M_UPDATE && updater_state() == UPD_FOUND;
+        uint32_t col = !enabled(i) ? UI_DIM : fresh ? UI_GOOD : (i == s_sel ? UI_ACCENT : UI_TEXT);
         draw_sprite(SHEET_UI, k_icon[i], BTN_X + 28, y + BTN_H * 0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, col, false);
         font_draw(BTN_X + 56, y + BTN_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, k_label[i]);
+        if (fresh) font_drawf(BTN_X + BTN_W - 12, y + BTN_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_RIGHT, "NEW: %s",
+                              updater_info()->verText);
     }
     font_draw(BOT_W / 2, 228, 1.0f, UI_DIM, FONT_CENTER, "D-PAD MOVE   A SELECT   B BACK");
 }

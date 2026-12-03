@@ -68,7 +68,7 @@ void fx_draw_back(const Camera *cam, double t) {
     for (int i = 0; i < FX_MAX; i++) {
         const Particle *p = &g_fx[i];
         float sx, sy, u, d, a;
-        if (p->type > FXT_BILLOW) continue;   // SMOKE, PUFF, BILLOW (free = 255 skipped too)
+        if (p->type > FXT_DUST) continue;   // SMOKE, PUFF, BILLOW, DUST (free = 255 skipped too)
         if (!proj(&v, p, &sx, &sy)) continue;
         u = p->age / p->life;
         d = (p->size0 + (p->size1 - p->size0) * (1.0f - (1.0f - u) * (1.0f - u))) * cam->scale;
@@ -114,14 +114,24 @@ void fx_draw_front(const Camera *cam, double t) {
                 draw_sprite(SHEET_FX, SPR_FX_SOFT_CIRCLE, sx, sy, 0.5f, 0.5f, 0.0f, d / 64.0f, d / 64.0f,
                             with_alpha(p->col, a), false);
             } else {
-                // Spark: a short hot streak along its screen velocity.
-                float vx = p->vx * v.cs - p->vy * v.sn, vy = -(p->vx * v.sn + p->vy * v.cs);
-                float sp = sqrtf(vx * vx + vy * vy), len = sp * 0.05f * cam->scale;
-                float wpx = d > 1.5f ? d : 1.5f;
-                if (len < wpx) len = wpx;
-                if (len > 36.0f) len = 36.0f;
-                draw_sprite(SHEET_FX, SPR_FX_SPARK, sx, sy, 0.5f, 0.5f, sp > 0.01f ? atan2f(vy, vx) : 0.0f,
-                            len / 8.0f, wpx / 8.0f, with_alpha(p->col, p->alpha * (1.0f - u)), false);
+                // Spark: a short glowing streak, bright at its head, thinning to nothing behind
+                // and cooling from yellow-white to red as it dies.
+                float cr = cosf(p->rot), sr = sinf(p->rot), ux = cr * v.cs - sr * v.sn, uy = -(cr * v.sn + sr * v.cs);
+                float len = 1.2f * cam->scale;
+                float w = 0.5f * (d > 1.2f ? d : 1.2f), cool = 1.0f - u, al = p->alpha * cool * cool;
+                uint32_t hc = p->col & 255u, hg = p->col >> 8 & 255u, hb = p->col >> 16 & 255u, hot, cold;
+                if (w > 2.5f) w = 2.5f;
+                if (len < 3.0f * w) len = 3.0f * w;
+                if (len > 16.0f) len = 16.0f;
+                hg = (uint32_t)((float)hg * (0.35f + 0.65f * cool));
+                hb = (uint32_t)((float)hb * cool * cool);
+                hot = with_alpha(C2D_Color32((u8)hc, (u8)hg, (u8)hb, 255), al);
+                cold = with_alpha(C2D_Color32((u8)hc, (u8)(hg / 2u), 0, 255), 0.0f);
+                if (!draw_reserve(2)) continue;
+                C2D_DrawTriangle(sx - uy * w, sy + ux * w, hot, sx + uy * w, sy - ux * w, hot,
+                                 sx - ux * len, sy - uy * len, cold, 0.5f);
+                C2D_DrawTriangle(sx - uy * w, sy + ux * w, hot, sx + uy * w, sy - ux * w, hot,
+                                 sx + ux * w * 1.5f, sy + uy * w * 1.5f, cold, 0.5f);
             }
         }
         if (any) fx_blend_add(0);

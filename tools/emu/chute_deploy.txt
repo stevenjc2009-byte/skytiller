@@ -3,6 +3,7 @@
 # air-relative motion: "chute:" log lines carry dot = cos(canopy dir, air velocity), want
 # < 0, and screen directions), landing collapse to one side, then a rip at high speed
 # (torn-off canopy ghost). Also a far and a close zoom of the open canopy.
+cmd nohud 1
 cmd demo basic
 wait 20
 # Stage the engine (throttle 0) and drop the tank: a light capsule lands softly.
@@ -104,6 +105,7 @@ wait 90
 shot chute_land_04
 cmd fstate
 # Rip: fresh capsule low down, full chute, then far too fast.
+cmd nohud 1
 cmd demo basic
 wait 20
 cmd alt 900 Earth

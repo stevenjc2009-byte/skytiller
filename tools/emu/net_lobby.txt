@@ -1,0 +1,52 @@
+# net_lobby.txt - photographs every multiplayer lobby screen, including the errors (nothing listens on
+# 127.0.0.1:25999). No keyboard is opened: values are set with `cmd net_set`.
+#   py -3 tools/emu/run_autotest.py build-out/skytiller-autotest-n5.3dsx tools/emu/net_lobby.txt 150
+wait 40
+cmd scene menu
+wait 20
+shot lobby_menu
+cmd scene netlobby
+wait 20
+shot lobby_home
+# JOIN SERVER
+touch 160 66
+wait 10
+shot lobby_server_empty
+cmd net_set addr 127.0.0.1:25999
+cmd net_set name
+cmd net_set code SECRET
+wait 5
+shot lobby_server_filled
+# CONNECT: nothing is listening
+touch 160 169
+wait 20
+shot lobby_connecting
+wait 420
+shot lobby_error
+cmd net_status
+# CANCEL, then back to the form and the home page
+touch 160 209
+wait 15
+shot lobby_after_cancel
+press B
+wait 15
+# LOCAL PLAY
+touch 160 120
+wait 10
+shot lobby_local
+# FIND A GAME
+touch 160 150
+wait 90
+shot lobby_find
+cmd net_status
+press B
+wait 10
+# HOST A GAME
+touch 160 100
+wait 120
+shot lobby_host
+cmd net_status
+touch 160 209
+wait 30
+shot lobby_host_left
+quit

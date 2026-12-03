@@ -4,6 +4,7 @@
 
 #include "builder.h"
 #include "builder_confirm.h"
+#include "netplay.h"
 #include "worldsave.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
@@ -24,8 +25,9 @@ static int s_yes;    // builder: YES given, the next bld_launch goes ahead
 void replace_confirm_draw(void) {
     draw_rect(0, 0, BOT_W, BOT_H, RGBA(0, 0, 0, 170));
     ui_panel(10, 64, 300, 126);
-    font_draw(160, 80, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, "REPLACE CURRENT FLIGHT?");
-    font_draw(160, 106, 1.0f, UI_DIM, FONT_CENTER, "IT CHANGED SINCE IT WAS LAST SAVED.");
+    font_draw(160, 80, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, g_game.online ? "CLEAR THE PAD?" : "REPLACE CURRENT FLIGHT?");
+    font_draw(160, 106, 1.0f, UI_DIM, FONT_CENTER,
+              g_game.online ? "YOUR CRAFT ON THE PAD IS REMOVED." : "IT CHANGED SINCE IT WAS LAST SAVED.");
     font_draw(160, 118, 1.0f, UI_DIM, FONT_CENTER, "A = YES   B = NO");
     ui_button(RC_YES_X, RC_BTN_Y, RC_BTN_W, RC_BTN_H, -1, "YES", 0);
     ui_button(RC_NO_X, RC_BTN_Y, RC_BTN_W, RC_BTN_H, -1, "NO", 0);
@@ -38,6 +40,18 @@ int replace_confirm_input(void) {
 }
 
 int bld_confirm_launch(void) {
+    if (g_game.online && !s_yes) {   // nothing is replaced: only the pad must be free
+        char msg[48];
+        int r = netplay_pad(msg, (int)sizeof msg);
+        if (r == NPL_PAD_MINE) {
+            s_open = 1;
+            log_printf("builder: launch asks to clear the pad");
+        } else if (r == NPL_PAD_TAKEN) {
+            bld_toast(msg, 1);
+            log_printf("builder: launch refused: %s", msg);
+        }
+        return r == NPL_PAD_FREE;
+    }
     if (s_yes || !worldsave_flight_unsaved()) {
         s_yes = 0;
         return 1;

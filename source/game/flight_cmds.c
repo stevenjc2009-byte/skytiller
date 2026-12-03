@@ -14,6 +14,7 @@
 //                      40 m out from a coast (beach on screen to the left)
 //   throttle F, warp N, zoom Z, fstate (logs the flight numbers)
 //   wreck              the active craft is lost (crash panel); extra [debris] copies it 40 m away,
+//   nohud 0|1          flight panels on the top screen hidden (clean pictures)
 //   flags N, eva       set the flag count / press EVA (flight_act_eva), evapod cycles the EVA pod
 //   debris N           N small debris crafts scattered 60 m..2 km around the active craft
 //   fxflood N          N x 50 smoke puffs at the active craft (fills the 600-effect pool)
@@ -37,6 +38,8 @@
 #include "../sim/bodies.h"
 #include "../sim/goals.h"
 #include "../sim/terrain.h"
+
+int g_autotestNoHud;
 
 #define PI_D 3.14159265358979323846
 
@@ -102,7 +105,7 @@ static float lowest_below_com(const Craft *c) {
     return c->com.y - lo;
 }
 
-static void cmd_land(Craft *c, int body) {
+static void cmd_land(Craft *c, int body, double at) {   // at: polar angle (a slope), 0 = the flattest spot
     double best = PI_D * 0.5, bestS = 1e30, ang, s, h;
     int i;
     for (i = -40; i <= 40; i++) {  // flattest spot within ~2 degrees of the top
@@ -111,6 +114,7 @@ static void cmd_land(Craft *c, int body) {
         s = fabs(s) / g_bodies[body].radius;
         if (s < bestS) { bestS = s; best = ang; }
     }
+    if (at != 0.0) best = at;
     for (i = 0; i < c->nparts; i++)
         if (g_parts[c->parts[i].def].kind == PK_LEGS) {
             c->parts[i].state |= PS_ACTIVE;
@@ -118,7 +122,7 @@ static void cmd_land(Craft *c, int body) {
         }
     craft_recompute(c);
     h = terrain_height(body, best);
-    place(c, body, best, g_bodies[body].radius + h + (double)lowest_below_com(c) + 0.3, 0.0, 0.0,
+    place(c, body, best, g_bodies[body].radius + h + (double)lowest_below_com(c) + (at != 0.0 ? 1.5 : 0.3), 0.0, 0.0,
           best - PI_D * 0.5);
     c->throttle = 0.0f;
     log_printf("fcmd: land %s ang=%.4f slope=%.4f", g_bodies[body].name, best, bestS);
@@ -224,7 +228,7 @@ static void cmd_debris(const Craft *a, int n) {
     (void)pod;
     for (i = 0; i < n; i++) {
         double ang = 0.7 + 2.4 * (double)i, dist = 60.0 + 2000.0 * (double)i / (double)(n > 1 ? n - 1 : 1);
-        blueprint_spawn(&bp, &d, g_game.world.time, 0);
+        blueprint_spawn(&bp, &d, g_game.world.time, 0, 0);
         d.kind = CRAFT_DEBRIS;
         d.soi = a->soi;
         d.grounded = 0;
@@ -279,6 +283,7 @@ static bool flight_cmd(const char *t) {
         log_printf("fcmd: warp %d", g_game.world.warpIndex);
         return true;
     }
+    if (strncmp(t, "nohud ", 6) == 0) { g_autotestNoHud = atoi(t + 6); return true; }
     if (strncmp(t, "zoom ", 5) == 0) {
         g_fl.zoomTarget = g_fl.zoom = clampf((float)atof(t + 5), FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         return true;
@@ -317,7 +322,10 @@ static bool flight_cmd(const char *t) {
         place(c, body, PI_D * 0.5, R, 0.0, sqrt(g_bodies[body].gm / R), PI_D * 0.5);
         return true;
     }
-    if (sscanf(t, "land %15s", a) == 1 && body_by_name(a) >= 0) { cmd_land(c, body_by_name(a)); return true; }
+    if (strncmp(t, "land ", 5) == 0) {
+        double at = 0.0;
+        if (sscanf(t, "land %15s %lf", a, &at) >= 1 && body_by_name(a) >= 0) { cmd_land(c, body_by_name(a), at); return true; }
+    }
     if (sscanf(t, "tp %15s %15s", a, b) == 2 && body_by_name(a) >= 0) {
         int mode = strcmp(b, "land") == 0 ? DBG_LAND : strcmp(b, "view") == 0 ? DBG_VIEW : DBG_ORBIT;
         char m[40];

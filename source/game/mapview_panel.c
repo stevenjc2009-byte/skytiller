@@ -1,175 +1,160 @@
-// mapview_panel.c - bottom screen of the orbital map: orbit numbers, buttons, touch
-// handling (drag pans the top view). Lists: mapview_list.c; node editor: mapview_node_panel.c.
+// mapview_panel.c - the few buttons on the map picture and who owns a touch: the pop-up, the
+// open list, the buttons, the node's handles, or the map itself (drag moves the view, a tap
+// on the orbit line opens the pop-up).
+#include <3ds.h>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include "mapview_int.h"
+#include "flight.h"
+#include "flight_ap.h"
+#include "netplay.h"
 #include "../gfx/draw.h"
-#include "../gfx/font.h"
-#include "../gfx/sprites.h"
 #include "../platform/input.h"
-#include "../sim/bodies.h"
 #include "../ui/ui.h"
 
-#define COL_ENC RGB(110, 235, 210)
+#define TAP_MOVE 5            // px a finger may wander and still tap
 
-typedef struct { float x, y, w, h; } Rect;
-enum { B_FOCUS, B_NEXT, B_CONTROL, B_NODE, B_ZOUT, B_ZIN, B_ENC, B_RESET, B_COUNT };
-static const Rect s_btn[B_COUNT] = {
-    { 4, 144, 78, 36 }, { 86, 144, 78, 36 }, { 168, 144, 70, 36 }, { 242, 144, 74, 36 },
-    { 4, 186, 60, 30 }, { 68, 186, 60, 30 }, { 132, 186, 88, 30 }, { 224, 186, 92, 30 },
+enum { OWN_NONE, OWN_POPUP, OWN_LIST, OWN_BUTTON, OWN_GIZMO, OWN_MAP };
+enum { B_CRAFTS, B_BODIES, B_FOCUS, B_AUTO, B_CLOSE, B_PREV, B_NEXT, B_DOCK, B_COUNT };
+static const float k_btn[B_COUNT][4] = {
+    { 4, 218, 48, 20 }, { 54, 218, 48, 20 }, { 104, 218, 76, 20 }, { 182, 218, 86, 20 }, { 270, 218, 46, 20 },
+    { 4, 194, 52, 20 }, { 58, 194, 52, 20 }, { 270, 194, 46, 20 },
 };
-static const char *const s_btnLabel[B_COUNT] = {
-    "FOCUS CRAFT", "NEXT BODY", "CONTROL", NULL, NULL, NULL, "FOCUS ENC", "FIT ORBIT",
-};
+static int s_own, s_lx, s_ly, s_moved;
 
-static int in_rect(const Rect *r, int x, int y) {
-    return (float)x >= r->x && (float)x < r->x + r->w && (float)y >= r->y && (float)y < r->y + r->h;
+// B_AUTO is FLY HERE while NAVIGATE TO offers it, else the node's AUTO BURN. The ORBIT
+// buttons and DOCK (debug menu's autopilot) make room for the node's handles.
+static int shown(const World *w, int b) {
+    if (b == B_AUTO) return mv_nav_fly_shown() || mv_node_auto_shown();
+    if (b == B_PREV || b == B_NEXT)
+        return g_node.has && g_node.editing && !g_node.via && mvg_bound(&g_node.base) &&
+               mv_list_which() == MV_LIST_NONE &&
+               !mv_gizmo_over(w, k_btn[B_PREV][0], k_btn[B_PREV][1], k_btn[B_NEXT][0] + k_btn[B_NEXT][2], MV_BAR_Y);
+    if (b == B_DOCK)
+        return mv_auto_offered() && mv_list_which() == MV_LIST_NONE &&
+               !mv_gizmo_over(w, k_btn[B_DOCK][0], k_btn[B_DOCK][1], k_btn[B_DOCK][0] + k_btn[B_DOCK][2], MV_BAR_Y);
+    return 1;
 }
 
-static int hit_widget(int x, int y) {
+static int in_btn(const World *w, int b, int x, int y) {
+    const float *r = k_btn[b];
+    return shown(w, b) && (float)x >= r[0] && (float)x < r[0] + r[2] && (float)y >= r[1] && (float)y < r[1] + r[3];
+}
+
+static int mv_button(float x, float y, float w, float h) { return s_own == OWN_BUTTON && ui_tap(x, y, w, h); }
+
+static int tap(const World *w, int b) {
+    return shown(w, b) && mv_button(k_btn[b][0], k_btn[b][1], k_btn[b][2], k_btn[b][3]);
+}
+
+void mv_panel_reset(void) {
+    s_own = OWN_NONE;
+    mv_gizmo_reset();
+    mv_dock_show(0);
+}
+
+static int owner(const World *w, int x, int y) {
     int i;
-    if (mv_node_panel_hit(x, y)) return 1;
-    for (i = 0; i < B_COUNT; i++) if (in_rect(&s_btn[i], x, y)) return 1;
-    return mv_list_hit(x, y) || mv_nav_hit(x, y);
+    if (mv_popup_hit(x, y)) return OWN_POPUP;
+    if (mv_list_hit(x, y)) return OWN_LIST;
+    if ((float)y >= MV_BAR_Y) return OWN_BUTTON;
+    for (i = 0; i < B_COUNT; i++) if (in_btn(w, i, x, y)) return OWN_BUTTON;
+    if (mv_list_which() != MV_LIST_NONE) {   // beside the list: closes it
+        mv_list_set(MV_LIST_NONE);
+        return OWN_NONE;
+    }
+    return mv_gizmo_hit(w, x, y) ? OWN_GIZMO : OWN_MAP;
 }
 
-// Debris and wrecks are listed (and can be focused) but never flown.
-static int can_control(const World *w, int i) {
-    return mv_craft_ok(w, i) && w->crafts[i].kind != CRAFT_DEBRIS && !w->crafts[i].destroyedFlag;
+static void map_tap(World *w, int x, int y) {
+    int had = mv_popup_open();
+    mv_popup_close();
+    if (mv_popup_tap_map(w, x, y) || had) return;
+    if (g_node.editing) g_node.editing = 0;   // empty space: handles away, then NAVIGATE TO
+    else mv_nav_close();
 }
 
-void mv_panel_update(World *w) {
-    static int s_drag, s_lx, s_ly, s_moved;
-    MapState *m = &g_map;
+static void buttons(World *w) {
+    if (!input_touch_up() || s_own != OWN_BUTTON) return;
+    mv_popup_close();
+    if (tap(w, B_CRAFTS)) mv_list_set(mv_list_which() == MV_LIST_CRAFTS ? MV_LIST_NONE : MV_LIST_CRAFTS);
+    if (tap(w, B_BODIES)) mv_list_set(mv_list_which() == MV_LIST_BODIES ? MV_LIST_NONE : MV_LIST_BODIES);
+    if (tap(w, B_FOCUS)) { mv_list_set(MV_LIST_NONE); mv_focus_craft(w); }
+    if (tap(w, B_AUTO)) {
+        if (mv_nav_fly_shown()) mv_nav_fly_tap();
+        else mv_node_auto_tap(w);
+    }
+    if (tap(w, B_PREV)) mv_node_set_t(w, mv_node_turn(w, -1));
+    if (tap(w, B_NEXT)) mv_node_set_t(w, mv_node_turn(w, 1));
+    if (tap(w, B_DOCK)) { mv_nav_close(); mv_dock_show(1); }
+    if (tap(w, B_CLOSE)) flight_act_map();
+}
+
+// B backs out of one thing: the warp, the DOCK panel, the pop-up, the list, the handles, NAVIGATE TO.
+static void back(World *w) {
+    if (mv_warp_active()) mv_warp_stop(w, "WARP STOPPED");
+    else if (w->warpIndex > 0 && !flight_ap_running()) {
+        netplay_set_warp(w, 0);
+        flight_msg("WARP STOPPED", UI_ACCENT);
+    } else if (mv_dock_open()) mv_dock_show(0);
+    else if (mv_popup_open()) mv_popup_close();
+    else if (mv_list_which() != MV_LIST_NONE) mv_list_set(MV_LIST_NONE);
+    else if (g_node.editing) g_node.editing = 0;
+    else mv_nav_close();
+}
+
+void mv_panel_update(World *w, float dt) {
     int tx = input_touch_x(), ty = input_touch_y();
-    Orbit o;
-    const Encounter *enc = NULL;
-
     mv_nav_update(w);
     mv_node_update(w);
-    if (input_touch_down()) { s_drag = !hit_widget(tx, ty); s_lx = tx; s_ly = ty; s_moved = 0; }
-    else if (input_touch_held() && s_drag) {
-        if (tx != s_lx || ty != s_ly) mv_pan_px(w, (float)(tx - s_lx), (float)(ty - s_ly));
-        s_moved += abs(tx - s_lx) + abs(ty - s_ly);
-        s_lx = tx; s_ly = ty;
-    } else if (!input_touch_held()) {
-        if (input_touch_up() && s_drag && s_moved < 4) mv_nav_close();   // tap on empty space
-        s_drag = 0;
-    }
-
-    if (g_node.editing) { mv_node_panel_update(w); return; }   // the editor has the whole panel
-    if (ui_tap(s_btn[B_NODE].x, s_btn[B_NODE].y, s_btn[B_NODE].w, s_btn[B_NODE].h) && mv_node_edit(w)) {
-        mv_nav_close();
-        mv_select_craft(w, w->active);
+    if (input_pressed(KEY_B)) back(w);
+    if (mv_dock_open() && !mv_auto_offered()) mv_dock_show(0);
+    if (mv_dock_open()) {   // it has the whole screen
+        s_own = OWN_NONE;
+        mv_dock_update(w);
         return;
     }
-    if (ui_touching(s_btn[B_ZOUT].x, s_btn[B_ZOUT].y, s_btn[B_ZOUT].w, s_btn[B_ZOUT].h)) mv_zoom(expf(-2.6f / 60.0f));
-    if (ui_touching(s_btn[B_ZIN].x, s_btn[B_ZIN].y, s_btn[B_ZIN].w, s_btn[B_ZIN].h)) mv_zoom(expf(2.6f / 60.0f));
-    if (ui_tap(s_btn[B_FOCUS].x, s_btn[B_FOCUS].y, s_btn[B_FOCUS].w, s_btn[B_FOCUS].h)) mv_focus_craft(w);
-    if (ui_tap(s_btn[B_NEXT].x, s_btn[B_NEXT].y, s_btn[B_NEXT].w, s_btn[B_NEXT].h)) mv_cycle_body(1);
-    if (ui_tap(s_btn[B_CONTROL].x, s_btn[B_CONTROL].y, s_btn[B_CONTROL].w, s_btn[B_CONTROL].h) &&
-        can_control(w, m->sel) && m->sel != w->active)
-        world_set_active(w, m->sel);
-    if (ui_tap(s_btn[B_RESET].x, s_btn[B_RESET].y, s_btn[B_RESET].w, s_btn[B_RESET].h)) mv_fit_view(w);
-    if (mv_craft_ok(w, m->sel) && mv_orbit_of(w, m->sel, &o)) enc = mv_encounter(w, m->sel, &o);
-    if (enc && ui_tap(s_btn[B_ENC].x, s_btn[B_ENC].y, s_btn[B_ENC].w, s_btn[B_ENC].h))
-        mv_focus_encounter(o.body, enc->child, enc->childRel);
-    mv_list_update(w);
-}
-
-static void row(float y, const char *label, uint32_t col, const char *val) {
-    font_draw(10.0f, y, 1.0f, UI_DIM, 0, label);
-    font_draw(150.0f, y, 1.0f, col, FONT_RIGHT, val);
-}
-
-static void upper(char *s) { for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 32); }
-
-void mapview_draw_bottom(const World *w) {
-    MapState *m = &g_map;
-    const Craft *c = mv_craft_ok(w, m->sel) ? &w->crafts[m->sel] : NULL;
-    Orbit o;
-    int have = c && mv_orbit_of(w, m->sel, &o);
-    const Encounter *enc = have ? mv_encounter(w, m->sel, &o) : NULL;
-    char b[40], b2[24], status[40];
-    double R = c ? g_bodies[c->soi].radius : 0.0;
-    // an ellipse reaching past the SOI edge leaves before Ap: shown as escaping
-    int bound = have && isfinite(o.period) && o.ra <= g_bodies[o.body].soi;
-
-    draw_gradient_v(0.0f, 0.0f, 320.0f, 240.0f, RGB(10, 12, 18), RGB(16, 19, 27));
-
-    // ---- header
-    ui_panel(4.0f, 4.0f, 312.0f, 26.0f);
-    if (c) {
-        if (c->grounded || c->parked)
-            snprintf(status, sizeof status, c->floating ? "AFLOAT ON %s" : "LANDED ON %s", g_bodies[c->soi].name);
-        else if (!have) snprintf(status, sizeof status, "NO ORBIT");
-        else if (o.rp < R) snprintf(status, sizeof status, bound ? "SUBORBITAL, IMPACT" : "IMPACT COURSE");
-        else if (!bound) snprintf(status, sizeof status, "ESCAPING %s", g_bodies[c->soi].name);
-        else snprintf(status, sizeof status, "ORBITING %s", g_bodies[c->soi].name);
-        upper(status);
-        font_draw(12.0f, 8.0f, 1.0f, m->sel == w->active ? UI_ACCENT : UI_TEXT, FONT_SHADOW, c->name);
-        font_draw(12.0f, 18.0f, 1.0f, UI_DIM, 0, status);
-        if (w->warpIndex > 0) {
-            snprintf(b, sizeof b, "WARP x%g", (double)world_warp_levels[w->warpIndex]);
-            font_draw(308.0f, 8.0f, 1.0f, UI_ACCENT, FONT_RIGHT, b);
-        }
-        font_draw(308.0f, 18.0f, 1.0f, UI_DIM, FONT_RIGHT, m->sel == w->active ? "ACTIVE CRAFT" : "OTHER CRAFT");
-    } else font_draw(12.0f, 13.0f, 1.0f, UI_DIM, 0, "NO CRAFT");
-
-    if (g_node.editing) { mv_node_draw_bottom(w); return; }
-
-    // ---- numbers (or the NAVIGATE TO panel in their place)
-    if (mv_nav_open()) mv_nav_draw_bottom(w);
-    else {
-        ui_panel(4.0f, 34.0f, 152.0f, 104.0f);
-        if (bound) { mv_fmt_dist(b, sizeof b, o.ra - R); } else snprintf(b, sizeof b, "---");
-        row(40.0f, "AP", UI_TEXT, b);
-        if (have) mv_fmt_dist(b, sizeof b, o.rp - R); else snprintf(b, sizeof b, "---");
-        row(52.0f, "PE", have && o.rp < R ? UI_BAD : UI_TEXT, b);
-        if (bound) mv_fmt_time(b, sizeof b, o.period); else snprintf(b, sizeof b, "---");
-        row(64.0f, "PERIOD", UI_TEXT, b);
-        if (bound) mv_fmt_time(b, sizeof b, orbit_time_to_apoapsis(&o, w->time)); else snprintf(b, sizeof b, "---");
-        row(76.0f, "TO AP", UI_TEXT, b);
-        if (have) {
-            double tp = orbit_time_to_periapsis(&o, w->time);
-            if (tp >= 0.0) mv_fmt_time(b, sizeof b, tp); else snprintf(b, sizeof b, "PASSED");
-        } else snprintf(b, sizeof b, "---");
-        row(88.0f, "TO PE", UI_TEXT, b);
-        if (have) snprintf(b, sizeof b, "%.3f", o.e); else snprintf(b, sizeof b, "---");
-        row(100.0f, "ECCENTRICITY", UI_TEXT, b);
-        snprintf(b, sizeof b, "%s", c ? g_bodies[c->soi].name : "---");
-        upper(b);
-        row(112.0f, "INFLUENCE", UI_TEXT, b);
-        if (enc) {
-            mv_fmt_time(b2, sizeof b2, enc->tEnter - w->time);
-            snprintf(b, sizeof b, "%s %s", g_bodies[enc->child].name, b2);
-            upper(b);
-            row(124.0f, "ENCOUNTER", COL_ENC, b);
-        } else row(124.0f, "ENCOUNTER", UI_DIM, "NONE");
+    if (input_touch_down()) {
+        s_own = owner(w, tx, ty);
+        s_lx = tx; s_ly = ty; s_moved = 0;
+    } else if (input_touch_held() && s_own == OWN_MAP) {
+        s_moved += abs(tx - s_lx) + abs(ty - s_ly);
+        if (s_moved >= TAP_MOVE && (tx != s_lx || ty != s_ly)) mv_pan_px(w, (float)(tx - s_lx), (float)(ty - s_ly));
+        s_lx = tx; s_ly = ty;
     }
+    mv_popup_update(w, s_own == OWN_POPUP);
+    mv_list_update(w, s_own == OWN_LIST);
+    mv_gizmo_update(w, s_own == OWN_GIZMO, dt);
+    if (input_touch_up() && s_own == OWN_MAP && s_moved < TAP_MOVE) map_tap(w, tx, ty);
+    buttons(w);
+    if (!input_touch_held()) s_own = OWN_NONE;
+}
 
-    // ---- craft list / body list
-    mv_list_draw(w);
-    mv_nav_draw_fly();
+// ---------- drawing ----------
 
-    // ---- buttons
-    ui_button(s_btn[B_FOCUS].x, s_btn[B_FOCUS].y, s_btn[B_FOCUS].w, s_btn[B_FOCUS].h, -1,
-              s_btnLabel[B_FOCUS], (c ? 0 : UI_DISABLED) | (m->follow >= 0 ? UI_ON : 0));
-    ui_button(s_btn[B_NEXT].x, s_btn[B_NEXT].y, s_btn[B_NEXT].w, s_btn[B_NEXT].h, -1, s_btnLabel[B_NEXT], 0);
-    ui_button(s_btn[B_CONTROL].x, s_btn[B_CONTROL].y, s_btn[B_CONTROL].w, s_btn[B_CONTROL].h, -1,
-              c && m->sel == w->active ? "IN CONTROL" : "CONTROL",
-              !can_control(w, m->sel) || m->sel == w->active ? UI_DISABLED : 0);
-    if (!can_control(w, m->sel) || m->sel == w->active)   // greyed out: reads as unavailable, not as a label
-        draw_rect(s_btn[B_CONTROL].x + 1.0f, s_btn[B_CONTROL].y + 1.0f, s_btn[B_CONTROL].w - 2.0f,
-                  s_btn[B_CONTROL].h - 2.0f, RGBA(6, 8, 14, 110));
-    ui_button(s_btn[B_NODE].x, s_btn[B_NODE].y, s_btn[B_NODE].w, s_btn[B_NODE].h, -1,
-              g_node.has ? "EDIT NODE" : "NEW NODE", g_node.has ? UI_ON : mv_node_can(w) ? 0 : UI_DISABLED);
-    ui_button(s_btn[B_ZOUT].x, s_btn[B_ZOUT].y, s_btn[B_ZOUT].w, s_btn[B_ZOUT].h, SPR_UI_ZOOM_OUT, NULL, 0);
-    ui_button(s_btn[B_ZIN].x, s_btn[B_ZIN].y, s_btn[B_ZIN].w, s_btn[B_ZIN].h, SPR_UI_ZOOM_IN, NULL, 0);
-    ui_button(s_btn[B_ENC].x, s_btn[B_ENC].y, s_btn[B_ENC].w, s_btn[B_ENC].h, -1, s_btnLabel[B_ENC],
-              enc ? 0 : UI_DISABLED);
-    ui_button(s_btn[B_RESET].x, s_btn[B_RESET].y, s_btn[B_RESET].w, s_btn[B_RESET].h, -1, s_btnLabel[B_RESET], 0);
-    font_draw(160.0f, 226.0f, 1.0f, UI_DIM, FONT_CENTER, mv_nav_open() ? "B: CLOSE NAVIGATE   SELECT: CLOSE MAP"
-                                                                        : "DRAG: PAN   L/R: ZOOM   SELECT: CLOSE");
+void mv_panel_block(const World *w) {
+    if (shown(w, B_PREV))
+        mv_label_block(k_btn[B_PREV][0], k_btn[B_PREV][1], k_btn[B_NEXT][0] + k_btn[B_NEXT][2], MV_BAR_Y);
+    if (shown(w, B_DOCK))
+        mv_label_block(k_btn[B_DOCK][0], k_btn[B_DOCK][1], k_btn[B_DOCK][0] + k_btn[B_DOCK][2], MV_BAR_Y);
+}
+
+static void button(const World *w, int b, const char *lab, int flags) {
+    if (shown(w, b)) ui_button(k_btn[b][0], k_btn[b][1], k_btn[b][2], k_btn[b][3], -1, lab, flags);
+}
+
+void mv_panel_draw(const World *w) {
+    int l = mv_list_which();
+    draw_rect(0.0f, MV_BAR_Y - 2.0f, MV_W, MV_H - MV_BAR_Y + 2.0f, RGBA(8, 10, 16, 235));
+    button(w, B_CRAFTS, "CRAFTS", l == MV_LIST_CRAFTS ? UI_ON : 0);
+    button(w, B_BODIES, "BODIES", l == MV_LIST_BODIES ? UI_ON : 0);
+    button(w, B_FOCUS, "FOCUS CRAFT", mv_craft_ok(w, g_map.sel) ? (g_map.follow >= 0 ? UI_ON : 0) : UI_DISABLED);
+    if (mv_nav_fly_shown()) button(w, B_AUTO, mv_nav_flying() ? "FLYING THERE" : "FLY HERE",
+                                   mv_nav_flying() ? UI_ON : mv_nav_fly_ok() ? 0 : UI_DISABLED);
+    else button(w, B_AUTO, flight_ap_node() ? "AUTOPILOT ON" : "AUTO BURN",
+                flight_ap_node() ? UI_ON : mv_node_auto_ok(w) ? 0 : UI_DISABLED);
+    button(w, B_CLOSE, "CLOSE", 0);
+    button(w, B_PREV, "ORBIT -", 0);
+    button(w, B_NEXT, "ORBIT +", 0);
+    button(w, B_DOCK, "DOCK", flight_ap_dock() ? UI_ON : 0);
 }

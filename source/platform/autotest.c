@@ -19,7 +19,7 @@
 
 #define SCRIPT_PATH SAVE_ROOT "/autotest.txt"
 #define LOG_PATH SAVE_ROOT "/autotest.log"
-#define MAX_HANDLERS 8
+#define MAX_HANDLERS 16
 #define MAX_TIMED 8
 
 static char *s_script;          // whole file, lines split in place
@@ -35,6 +35,7 @@ static int s_touch_i;
 static char s_shot[64];
 static AutotestCmdFn s_handlers[MAX_HANDLERS];
 static int s_nhandlers;
+static bool (*s_hold)(void);
 
 static void logf_line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void logf_line(const char *fmt, ...)
@@ -127,7 +128,7 @@ static void run_line(char *line)
     char *rest = strtok(NULL, "");
     while (rest && isspace((unsigned char)*rest)) rest++;
     char a[32] = "";
-    int n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0;
+    int n1 = 0, n2 = 0, n3 = 0, n4 = 0, n5 = 0, n6 = 0;
     if (!strcasecmp(verb, "wait")) {
         s_wait = rest ? atoi(rest) : 1;
     } else if (!strcasecmp(verb, "press")) {
@@ -159,6 +160,16 @@ static void run_line(char *line)
         } else {
             logf_line("  ERROR drag needs X1 Y1 X2 Y2 N");
         }
+    } else if (!strcasecmp(verb, "pull")) {   // a drag that then stays down H frames, not waited for
+        if (rest && sscanf(rest, "%d %d %d %d %d %d", &n1, &n2, &n3, &n4, &n5, &n6) == 6) {
+            s_tx0 = (float)n1; s_ty0 = (float)n2; s_tx1 = (float)n3; s_ty1 = (float)n4;
+            s_touch_total = (n5 > 0 ? n5 : 1) + 1;
+            s_touch_frames = s_touch_total + (n6 > 0 ? n6 : 0);
+            s_touch_i = 0;
+            s_wait = s_touch_total;
+        } else {
+            logf_line("  ERROR pull needs X1 Y1 X2 Y2 N H");
+        }
     } else if (!strcasecmp(verb, "shot")) {
         snprintf(s_shot, sizeof s_shot, "%s", rest && *rest ? rest : "shot");
     } else if (!strcasecmp(verb, "cmd")) {
@@ -185,7 +196,7 @@ void autotest_frame(void)
         s_touch_i++;
     }
     if (s_wait > 0) s_wait--;
-    while (s_wait == 0 && !s_shot[0] && !s_done) {
+    while (s_wait == 0 && !s_shot[0] && !s_done && !(s_hold && s_hold())) {
         char *line = next_line();
         if (!line) {
             do_quit("end of script");
@@ -229,6 +240,8 @@ void autotest_set_cmd_handler(AutotestCmdFn fn)
     if (fn && s_nhandlers < MAX_HANDLERS) s_handlers[s_nhandlers++] = fn;
 }
 
+void autotest_set_hold(bool (*busy)(void)) { s_hold = busy; }
+
 void autotest_shutdown(void)
 {
     log_set_sink(NULL);
@@ -246,6 +259,7 @@ bool autotest_get_input(AutotestInput *out) { (void)out; return false; }
 void autotest_after_frame(void) {}
 bool autotest_quit_requested(void) { return false; }
 void autotest_set_cmd_handler(AutotestCmdFn fn) { (void)fn; }
+void autotest_set_hold(bool (*busy)(void)) { (void)busy; }
 void autotest_shutdown(void) {}
 
 #endif

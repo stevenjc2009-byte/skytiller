@@ -10,3 +10,4 @@ __pycache__/
 build-art/
 build-out/
 build-emu/
+private/

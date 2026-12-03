@@ -48,7 +48,7 @@ static int setup(World *w, double gap, double lat, double turnDeg, double closin
     ship_b(&bpb);
     ia = tf_spawn(w, &bpa);
     tf_place(w, ia, BODY_EARTH, 0.4, ALT, 0, 0.0, sqrt(e->gm / (e->radius + ALT)));
-    blueprint_spawn(&bpb, &cb, 0.0, 77);
+    blueprint_spawn(&bpb, &cb, 0.0, 77, 0);
     *ib = world_add_craft(w, &cb);
     a = &w->crafts[ia];
     b = &w->crafts[*ib];
@@ -194,12 +194,6 @@ TEST(dock_undock_splits_back_into_two) {
         CHECK(c1->dockLock > 0.0f && c2->dockLock > 0.0f);
     }
     CHECK(dock_check(&w) == -1);   // no instant re-dock
-    {   // each half's engine is in its current stage again: the HUD's DELTA-V reads it
-        LiveStats st;
-        CHECK(w.crafts[ia].nextStage == 0 && w.crafts[other].nextStage == 0);
-        CHECK(craft_live_stats(&w.crafts[ia], 9.0f, 0.0f, &st) && st.dv > 0.0f);
-        CHECK(craft_live_stats(&w.crafts[other], 9.0f, 0.0f, &st) && st.dv > 0.0f);
-    }
 }
 
 TEST(dock_crew_transfer_respects_seats) {

@@ -22,10 +22,13 @@
 
 #define DRAW_MAX_OBJECTS 4096
 #define DRAW_BUDGET (DRAW_MAX_OBJECTS - 96)   // safety margin
+#define DRAW_KEEP 1500      // what flames leave for parts, smoke and the panels
+#define DRAW_UI_KEEP 700    // what the 3D view leaves for the panels of both screens
 
 void draw_reset_count(void);  // called by gfx_frame_begin()
 int draw_count(void);         // objects submitted this frame
 int draw_dropped(void);       // draws refused this frame (budget hit)
+void draw_keep_ui(bool on);   // on: drawing stops DRAW_UI_KEEP short of the budget
 // Reserve n objects; false = over budget (draw must be skipped).
 bool draw_reserve(int n);
 

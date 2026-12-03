@@ -61,12 +61,13 @@ static void update_keys(float dt) {
         bld_drop();
     }
     if (input_pressed(KEY_Y)) bld_toggle_sym();
-    if (input_pressed(KEY_X)) bld_go();
     if (input_pressed(KEY_START)) bld_open_modal(BM_MENU);
     if (input_pressed(KEY_DUP)) bld_stage_selected(1);
     if (input_pressed(KEY_DDOWN)) bld_stage_selected(-1);
-    if (input_pressed(KEY_DLEFT)) bld_undo();    // D-pad left / right: UNDO / REDO
-    if (input_pressed(KEY_DRIGHT)) bld_redo();
+    if (!bld_size_open()) {   // D-pad left / right: UNDO / REDO, but with the size rows up they resize
+        if (input_pressed(KEY_DLEFT)) bld_undo();
+        if (input_pressed(KEY_DRIGHT)) bld_redo();
+    }
     // L/R zoom and circle pad pan act on the top view
     if (input_is_held(KEY_L)) g_bld.topZoom /= 1.0f + 1.5f * dt;
     if (input_is_held(KEY_R)) g_bld.topZoom *= 1.0f + 1.5f * dt;
@@ -102,8 +103,13 @@ static void update_buttons(void) {
         log_printf("builder: stage mode %d (%d stages)", g_bld.stageMode, g_bld.nStages);
     }
     if (g_bld.stageMode) {
-        if (tap_rect(bld_bar_rect, 1)) bld_stage_add();
-        if (tap_rect(bld_bar_rect, 2) && g_bld.selStage >= 0) bld_stage_del();
+        if (tap_rect(bld_strip_rect, 3)) bld_stage_add();
+        if (tap_rect(bld_strip_rect, 4) && g_bld.selStage >= 0) bld_stage_del();
+    }
+    if (!g_bld.stageMode) {   // the strip under the part list: symmetry OFF / ON, FLIP
+        if (tap_rect(bld_strip_rect, 0)) bld_set_sym(0);
+        if (tap_rect(bld_strip_rect, 1)) bld_set_sym(1);
+        if (bld_menu_enabled(BMI_FLIP) && tap_rect(bld_strip_rect, 2)) bld_flip_selected();
     }
     if (tap_rect(bld_bar_rect, 3)) bld_undo();
     if (tap_rect(bld_bar_rect, 4)) bld_redo();
@@ -170,8 +176,10 @@ void bld_carry_move(int tx, int ty) {
     }
 }
 
-// Grid picking, drag-and-drop into the view, dragging placed parts, view selection,
-// panning, and the stage list.
+// Part list, build view, stage list. A part only leaves the list by pressing on its row and
+// dragging it out SIDEWAYS in the same touch (a vertical drag scrolls the list, a tap only selects
+// it and shows its numbers); a touch that starts on the build view only pans, or takes the part
+// under the stylus off the craft: nothing is ever placed by a tap or a pan.
 static void update_touch(float dt) {
     int tx = input_touch_x(), ty = input_touch_y();
     int ids[P_COUNT];
@@ -181,6 +189,7 @@ static void update_touch(float dt) {
         g_bld.downY = ty;
         g_bld.moved = 0;
         g_bld.dragFromGrid = 0;
+        g_bld.gridMode = BLG_UNDECIDED;
         g_bld.viewTouch = 0;
         g_bld.rowTouch = 0;
         g_bld.rowDrag = 0;
@@ -191,18 +200,17 @@ static void update_touch(float dt) {
         if (in_stage_list(tx, ty)) {
             g_bld.rowTouch = 1;
             g_bld.rowDown = bl_stage_row_hit((float)ty, g_bld.sScroll, g_bld.nStages);
-        } else if (cell >= 0) {
-            g_bld.picked = g_bld.hover = ids[cell];
+        } else if (cell >= 0) {   // select + show the numbers; nothing is in hand yet
+            g_bld.hover = ids[cell];
+            g_bld.picked = -1;
             g_bld.ghostOn = 0;
             g_bld.dragFromGrid = 1;
             bld_select(-1);
         } else if (in_view(tx, ty)) {
             g_bld.viewTouch = 1;
-            if (g_bld.picked < 0) {
-                float px, py;
-                touch_to_local(tx, ty, &px, &py);
-                g_bld.partTouch = bld_pick(px, py);
-            }
+            float px, py;
+            touch_to_local(tx, ty, &px, &py);
+            g_bld.partTouch = bld_pick(px, py);
         }
     }
     if (!input_touch_held() && !input_touch_up()) return;
@@ -220,18 +228,25 @@ static void update_touch(float dt) {
         if (input_touch_up()) bld_carry_end(1);
         return;
     }
-    if (g_bld.dragFromGrid && tx < BL_LEFT_W) {   // still over the picker: scroll it
+    if (g_bld.dragFromGrid) {
+        if (g_bld.gridMode == BLG_UNDECIDED && input_touch_held())
+            g_bld.gridMode = bl_grid_gesture(tx - g_bld.downX, ty - g_bld.downY);
+        if (g_bld.gridMode == BLG_PULL) {   // dragged out of the list: the part follows the stylus
+            g_bld.picked = g_bld.hover;
+            if (inView) bld_ghost_at(lx, ly);
+            else g_bld.ghostOn = 0;
+            if (input_touch_up()) {         // placed only where it was let go, in the view
+                if (inView && g_bld.ghostOn) bld_drop();
+                g_bld.picked = -1;
+                g_bld.ghostOn = 0;
+            }
+            return;
+        }
         g_bld.ghostOn = 0;
-        if (input_touch_held())
+        if (g_bld.gridMode == BLG_SCROLL && input_touch_held())
             g_bld.scroll = bl_grid_clamp_scroll(g_bld.scroll - (float)input_touch_dy(), n);
-        else   // let go: rest on whole rows so every shown cell is drawn and tappable
+        if (input_touch_up())   // let go: rest on whole rows so every shown cell is drawn and tappable
             g_bld.scroll = bl_grid_snap_scroll(g_bld.scroll, n);
-        return;
-    }
-    if (input_touch_up()) g_bld.scroll = bl_grid_snap_scroll(g_bld.scroll, n);
-    if (g_bld.picked >= 0 && (g_bld.viewTouch || g_bld.dragFromGrid)) {
-        if (inView) bld_ghost_at(lx, ly);
-        if (input_touch_up() && inView && g_bld.ghostOn) bld_drop();
         return;
     }
     if (!g_bld.viewTouch) return;
@@ -242,7 +257,7 @@ static void update_touch(float dt) {
             bld_carry_start(part);
             return;
         }
-        // drag on empty space: pan the placement view
+        // drag on empty space: pan the placement view (never places anything)
         g_bld.botPanX -= (float)input_touch_dx() / g_bld.botCam.scale;
         g_bld.botPanY += (float)input_touch_dy() / g_bld.botCam.scale;
     }
@@ -250,6 +265,7 @@ static void update_touch(float dt) {
         float px, py;
         touch_to_local(g_bld.downX, g_bld.downY, &px, &py);
         int part = bld_pick(px, py);
+        if (part >= 0) g_bld.hover = -1;
         if (g_bld.stageMode && g_bld.selStage >= 0 && part >= 0) bld_stage_tap(part);
         else bld_select(part);
     }

@@ -66,7 +66,7 @@ TEST(world_full_nothing_free_says_world_full) {
     d = blueprint_attach(&src, P_DECOUPLER_1, t1, ATT_BOTTOM, 0.0f, 0);
     t2 = blueprint_attach(&src, P_TANK_1x2, d, ATT_BOTTOM, 0.0f, 0);
     CHECK(p >= 0 && t1 >= 0 && d >= 0 && t2 >= 0);
-    blueprint_spawn(&src, &w.crafts[a], 0.0, 0);   // the active craft becomes the probe stack
+    blueprint_spawn(&src, &w.crafts[a], 0.0, 0, 0);   // the active craft becomes the probe stack
     w.crafts[a].alive = 1;
     w.crafts[a].uid = 1;
     w.crafts[a].parts[d].state |= PS_DESTROYED;
@@ -237,4 +237,23 @@ TEST(eva_leaves_from_the_chosen_pod) {
         d1 = v2d_len(v2d_sub(a, craft_local_to_world(c, v2f(c->parts[pod1].x, c->parts[pod1].y))));
     }
     CHECK_MSG(d1 < 3.0, "fallback pod: astronaut %.1f m from pod1", d1);
+}
+
+// Nobody flies it any more: no control input may stay on (RCS push included).
+TEST(world_release_controls_lets_go_of_everything) {
+    static World w;
+    world_init(&w);
+    w.active = 0;
+    Craft *c = &w.crafts[0];
+    c->alive = 1;
+    c->rcsX = 1.0f; c->rcsY = -1.0f; c->rotInput = 0.5f; c->evaWalkDir = 1; c->evaClimb = 1.0f;
+    world_release_controls(&w);
+    CHECK(c->rcsX == 0.0f && c->rcsY == 0.0f && c->rotInput == 0.0f && c->evaWalkDir == 0 && c->evaClimb == 0.0f);
+}
+
+TEST(world_init_gives_each_world_its_own_number) {
+    static World a, b;
+    world_init(&a);
+    world_init(&b);
+    CHECK(a.serial != b.serial && a.serial > 0);
 }

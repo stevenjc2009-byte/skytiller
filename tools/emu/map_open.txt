@@ -1,29 +1,81 @@
-# Orbital map: open (active craft orbit), select the Moon-bound craft, fit its
-# orbit, look at the encounter, zoom out with L, focus the Moon, whole system.
+# Orbital map: every state for the pictures - low orbit, lists, pop-up, node, handles pulled,
+# encounter, Moon orbit, escape, whole system, full zoom on the craft.
 cmd mapdemo
 wait 30
-shot map_open
+shot open
 cmd mapstats
-cmd mapsel 1
-touch 270 201 3
-wait 10
-shot map_transfer
+touch 28 228 3
+wait 8
+shot list_crafts
+touch 78 228 3
+wait 8
+shot list_bodies
+touch 250 60 3
+wait 8
+cmd taporbit 0.3
+wait 6
+shot popup
 cmd mapstats
-touch 176 201 3
-wait 10
-shot map_encounter
+cmd nodestate
+touch 250 20 3
+wait 6
+cmd node new
+cmd node pro 400
+cmd node rad 150
+wait 20
+shot node
 cmd mapstats
-hold R 20
-release R
-wait 5
-shot map_encounter_zoomed
-hold L 70
+cmd nodestate
+hold L 25
 release L
 wait 5
-shot map_zoomout
-# NEXT BODY (bottom button): focus is Moon (from FOCUS ENC) -> next = Sun
-touch 160 162 3
+shot node_far
+cmd node clear
+cmd mapact 1
+cmd mapscale -5.6
+wait 20
+shot encounter
+cmd mapstats
+cmd mapenc
+cmd node pro -300
+wait 20
+shot encounter_node
+cmd nodestate
+cmd mapfocus Moon
 wait 10
-shot map_sun_system
+shot moon_view
+cmd node clear
+cmd mapact 0
+cmd mapfollow
+cmd mapscale -4
+wait 10
+shot craft_m4
+cmd mapscale -2
+wait 10
+shot craft_m2
+cmd mapscale -1
+wait 10
+shot craft_m1
+cmd mapscale 0.3
+wait 10
+shot craft_03
+cmd mapscale 1.2
+wait 10
+shot craft_max
+cmd mapstats
+cmd mapfocus Earth
+cmd mapscale -3
+wait 10
+shot ground_m3
+cmd mapscale -1
+wait 10
+shot ground_m1
+cmd mapscale 1.2
+wait 10
+shot ground_max
+cmd mapstats
+cmd mapfocus Sun
+wait 10
+shot sun
 cmd mapstats
 quit

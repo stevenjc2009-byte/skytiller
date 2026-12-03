@@ -21,7 +21,8 @@
 // ui_button flags
 enum { UI_ON = 1, UI_DISABLED = 2, UI_ROW = 4 };   // UI_ROW: icon left, label beside it
 
-void ui_update(void);                                   // once per fixed step
+void ui_update(void);
+void ui_drop_touch(void);   // the finger down now presses nothing until it is lifted                                   // once per fixed step
 bool ui_tap(float x, float y, float w, float h);        // released inside, pressed inside
 bool ui_touching(float x, float y, float w, float h);   // held, started inside
 int ui_touch_y(void);

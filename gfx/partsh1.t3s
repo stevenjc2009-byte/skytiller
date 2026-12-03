@@ -1,4 +1,4 @@
---atlas -f rgba8888 -z auto
+--atlas -f rgba8888 -z auto --border edge
 partsh/mono_2.png
 partsh/drill_small.png
 partsh/drill_big.png

@@ -4,12 +4,16 @@
 #include <3ds.h>
 #include <math.h>
 #include <string.h>
+#include "hud_layout.h"
 #include "flight.h"
+#include "nethud.h"
 #include "flight_ap.h"
 #include "flight_fmt.h"
 #include "debugmenu.h"
 #include "scene.h"
 #include "mapview.h"
+#include "mapview_touch.h"
+#include "netplay.h"
 #include "worldsave.h"
 #include "../gfx/draw.h"
 #include "../platform/input.h"
@@ -24,6 +28,7 @@
 #pragma weak mapview_draw_bottom
 #pragma weak mapview_fly_request
 #pragma weak mapview_node_request
+#pragma weak mapview_dock_request
 
 FlightState g_fl;
 
@@ -53,7 +58,7 @@ int flight_active_ok(void) {
     const Craft *c;
     if (w->active < 0 || w->active >= WORLD_MAX_CRAFTS) return 0;
     c = &w->crafts[w->active];
-    return c->alive && !c->destroyedFlag && c->kind != CRAFT_DEBRIS;
+    return c->alive && !c->destroyedFlag && c->kind != CRAFT_DEBRIS && !c->remote;
 }
 
 void flight_reset_state(void) {
@@ -74,13 +79,15 @@ void flight_reset_state(void) {
 }
 
 // Held this step, and pressed since flight started (not left over from a menu).
-static int fl_held(uint32_t key) {
-    return input_is_held(key) && !(g_fl.heldMask & key);
-}
+static uint32_t s_held;      // keys down that the ship may read this step
+static int s_locked;
+static int fl_held(uint32_t key) { return (s_held & key) != 0; }
+static int fl_pressed(uint32_t key) { return !s_locked && input_pressed(key); }
 
 static void flight_enter(void *arg) {
     char msg[48];
     (void)arg;
+    if (g_game.online && !flight_active_ok() && netplay_take_own()) g_game.flightActive = 1;
     if (!g_game.flightActive && game_launch(msg, (int)sizeof msg) != 0) {
         log_printf("flight: cannot launch: %s", msg);
         scene_set_by_name("builder", NULL);
@@ -96,8 +103,14 @@ static void flight_enter(void *arg) {
 static void flight_leave(void) {
     flight_ap_stop(0);
     debugmenu_close();
-    g_fl.mapOpen = 0;
+    flight_map_close();
     g_fl.paused = 0;
+    if (g_game.online) {   // the shared world goes on without me: nothing may stay pressed
+        if (flight_active_ok()) g_game.world.crafts[g_game.world.active].throttle = 0.0f;
+        world_release_controls(&g_game.world);
+        netplay_set_warp(&g_game.world, 0);
+        netplay_settle(1);
+    }
 }
 
 // Log line when the RCS translate input changes (emulator scripts check it).
@@ -115,32 +128,37 @@ static void flight_controls(float dt) {
     World *w = &g_game.world;
     Craft *c = flight_active_ok() ? &w->crafts[w->active] : NULL;
     g_fl.heldMask &= input_held();   // a key let go counts again
-    float cx = input_cpad_x(), t0 = c ? c->throttle : 0.0f;
-    int ap = flight_ap_check_input(g_fl.mapOpen);   // autopilot flying: it writes the controls
+    int locked = g_fl.mapOpen;
     if (input_pressed(KEY_SELECT)) flight_act_map();
-    if (!ap && input_pressed(KEY_DRIGHT)) flight_act_warp(1);
-    if (!ap && input_pressed(KEY_DLEFT)) flight_act_warp(-1);
+    locked = locked || g_fl.mapOpen;   // map open: the ship takes no input at all
+    s_held = mvg_ship_keys(locked, input_held(), g_fl.heldMask);
+    s_locked = locked;
+    float px = input_cpad_x(), py = input_cpad_y(), t0 = c ? c->throttle : 0.0f;
+    float cx = mvg_ship_pad(locked, px, py, &g_fl.padLock, px), cy = mvg_ship_pad(locked, px, py, &g_fl.padLock, py);
+    int ap = flight_ap_check_input(locked, cx, cy);   // autopilot flying: it writes the controls
+    if (!ap && fl_pressed(KEY_DRIGHT)) flight_act_warp(1);
+    if (!ap && fl_pressed(KEY_DLEFT)) flight_act_warp(-1);
     int ymod = c && c->kind == CRAFT_ROCKET && fl_held(KEY_Y);   // Y + D-pad up/down: SAS mode
-    if (input_pressed(KEY_DUP)) { if (ymod) flight_act_sas_cycle(1); else flight_act_sas(); }
-    if (input_pressed(KEY_DDOWN)) {
+    if (fl_pressed(KEY_DUP)) { if (ymod) flight_act_sas_cycle(1); else flight_act_sas(); }
+    if (fl_pressed(KEY_DDOWN)) {
         if (ymod) flight_act_sas_cycle(-1);
-        else if (!g_fl.mapOpen) flight_cycle_target();
+        else flight_cycle_target();
     }
+    if (locked) g_fl.jetTouch = 0;   // the touch screen shows the map: no finger on JET
     if (c && c->kind == CRAFT_ASTRONAUT) {
         c->evaWalkDir = c->grounded ? flight_walk_dir(cx) : 0;
-        c->evaClimb = flight_rcs_axis(input_cpad_y());   // +1 = up a ladder (eva.c grabs within 0.5 m)
+        c->evaClimb = flight_rcs_axis(cy);   // +1 = up a ladder (eva.c grabs within 0.5 m)
         c->rotInput = c->grounded ? 0.0f : flight_rot_input(cx, g_game.settings.invertRotate);
         c->throttle = (fl_held(KEY_A) || g_fl.jetTouch) ? 1.0f : 0.0f;
-        if (input_pressed(KEY_B)) flight_act_board();
-        if (input_pressed(KEY_Y)) flight_act_flag();
+        if (fl_pressed(KEY_B)) flight_act_board();
+        if (fl_pressed(KEY_Y)) flight_act_flag();
     } else if (c && !ap) {
         float nt = flight_throttle_step(c->throttle, fl_held(KEY_X), fl_held(KEY_B),
                                         fl_held(KEY_Y), dt);
         if (c->rcsOn) {   // circle pad translates; L / R turn the nose (no key zoom then)
             c->rcsX = flight_rcs_axis(cx);
-            c->rcsY = flight_rcs_axis(input_cpad_y());
-            c->rotInput = g_fl.mapOpen ? 0.0f
-                        : flight_lr_rot(fl_held(KEY_L), fl_held(KEY_R), g_game.settings.invertRotate);
+            c->rcsY = flight_rcs_axis(cy);
+            c->rotInput = flight_lr_rot(fl_held(KEY_L), fl_held(KEY_R), g_game.settings.invertRotate);
         } else {
             c->rcsX = c->rcsY = 0.0f;
             c->rotInput = flight_rot_input(cx, g_game.settings.invertRotate);
@@ -148,29 +166,32 @@ static void flight_controls(float dt) {
         flight_log_rcs(c);
         c->evaWalkDir = 0;
         c->throttle = nt;
-        if (input_pressed(KEY_A)) flight_act_stage();
+        if (fl_pressed(KEY_A)) flight_act_stage();
     }
     if (g_fl.mapOpen) {
-        g_fl.jetTouch = 0;   // the touch screen shows the map: no finger on JET
         if (mapview_update) mapview_update(w, dt);
         if (mapview_fly_request) {   // NAVIGATE TO > FLY HERE AUTOMATICALLY
             int fb = mapview_fly_request();
             if (fb >= 0) flight_ap_start(w, fb);
         }
-        if (mapview_node_request) {   // maneuver node editor > AUTO BURN
+        if (mapview_node_request) {   // maneuver node > AUTO BURN
             double tn;
             Vec2d dv;
             if (mapview_node_request(&tn, &dv)) flight_ap_start_node(w, tn, dv);
         }
+        if (mapview_dock_request) {   // DOCK panel > START
+            int db = mapview_dock_request();
+            if (db >= 0) flight_ap_start_dock(w, db);
+        }
     } else {
         int keyZoom = !(c && c->kind == CRAFT_ROCKET && c->rcsOn);   // RCS on: L / R rotate
-        if (keyZoom && input_is_held(KEY_L)) g_fl.zoomTarget /= 1.0f + 2.0f * dt;
-        if (keyZoom && input_is_held(KEY_R)) g_fl.zoomTarget *= 1.0f + 2.0f * dt;
+        if (keyZoom && fl_held(KEY_L)) g_fl.zoomTarget /= 1.0f + 2.0f * dt;
+        if (keyZoom && fl_held(KEY_R)) g_fl.zoomTarget *= 1.0f + 2.0f * dt;
         g_fl.zoomTarget = clampf(g_fl.zoomTarget, FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         hud_bottom_update();
     }
     // Throttle raised by any input (keys, touch slider, jetpack): leave rails warp.
-    if (c && c->throttle > t0 && w->warpIndex > WORLD_PHYS_WARP_MAX) {
+    if (c && !netplay_hold(w, c, t0) && c->throttle > t0 && w->warpIndex > WORLD_PHYS_WARP_MAX) {
         w->warpIndex = 0;
         flight_msg("WARP STOPPED", UI_ACCENT);
     }
@@ -182,13 +203,14 @@ static void flight_events(World *w) {
     for (i = 0; i < w->nevents; i++) {
         const WorldEvent *e = &w->events[i];
         uint32_t col = UI_TEXT;
+        if (netplay_not_mine(w, e)) continue;   // another player's craft: his screen says it
         if (e->type == EV_SOI_CHANGE && e->craft == w->active) flight_autosave_request();
         if (e->type == EV_CHUTE_OPEN && e->craft == w->active) {  // canopy ~10 m above: fit it
             float z = 60.0f / (w->crafts[w->active].halfExtent + 10.0f);
             if (g_fl.zoomTarget > z) g_fl.zoomTarget = clampf(z, FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         }
         if (!flight_event_text(w, e, g_fl.stagedNum, buf, (int)sizeof buf)) continue;
-        if (e->type == EV_EXPLODE || e->type == EV_BURNUP || e->type == EV_CHUTE_RIP) col = UI_BAD;
+        if (e->type == EV_EXPLODE || e->type == EV_BURNUP || e->type == EV_CHUTE_RIP || e->type == EV_SHATTER) col = UI_BAD;
         if (e->type == EV_LANDED || e->type == EV_FLAG || e->type == EV_GOAL) col = UI_GOOD;
         if (e->type == EV_WARP_STOP) col = UI_ACCENT;
         if (e->type == EV_CREW_LOST || e->type == EV_ION_STOP) col = UI_BAD;
@@ -204,9 +226,10 @@ static void flight_after_step(float dt) {
     Vec2d r, v;
     double dtw;
     if (!flight_active_ok()) {
+        if (g_fl.destroyedT < 0.0f && netplay_no_crash(w)) return;   // on board the other's craft, or reconnecting
         if (g_fl.destroyedT < 0.0f) {
             g_fl.destroyedT = 0.0f;
-            g_fl.mapOpen = 0;
+            flight_map_close();
             g_fl.pauseSel = 0;   // a stale pause choice must not pre-select MAIN MENU
             flight_msg("CRASHED", UI_BAD);
             log_printf("flight: CRAFT DESTROYED t=%.1f", w->time);
@@ -249,40 +272,59 @@ static void flight_after_step(float dt) {
     g_fl.prevValid = 1;
 }
 
-static void flight_update(float dt) {
+// The game itself for one step; sdt = world seconds (dt itself, or what the session asks for).
+static void flight_run(float dt, double sdt) {
     World *w = &g_game.world;
     int i;
-    ui_update();
-    g_fl.stagedNum = -1;
-    if (g_fl.paused) {
-        if (debugmenu_active()) debugmenu_update();
-        else flight_pause_update();
-        return;
-    }
-    if (input_pressed(KEY_START) && g_fl.destroyedT < 0.0f) {
-        g_fl.paused = 1;
-        g_fl.pauseSel = 0;
-        g_fl.jetTouch = 0;
-        log_printf("flight: paused");
-        return;
-    }
-    if (g_fl.destroyedT >= 0.0f) {
-        flight_destroyed_update();
-    } else {
-        flight_controls(dt);
-    }
+    int ap = flight_ap_running();
     flight_ap_step(w, dt);   // autopilot controls (after the keys, before the step)
-    world_step(w, (double)dt);
+    if (ap) netplay_ap_warp(w);
+    world_step(w, sdt);
     fx_emit(w, dt);
     fx_on_events(w);
     flight_events(w);
+    netplay_end(w);
     w->nevents = 0;
+    netplay_notices();
+    nethud_step(w);          // N8: second pad, race notices
     flight_autosave_step(dt);
     fx_update(dt);
     flight_after_step(dt);
     flight_view_update(dt);
     for (i = 0; i < FLIGHT_MSGS; i++)
         if (g_fl.msg[i].t > 0.0f) g_fl.msg[i].t -= dt;
+}
+
+void flight_idle_step(float dt) {
+    double sdt = netplay_begin(&g_game.world, dt);
+    g_fl.stagedNum = -1;
+    world_release_controls(&g_game.world);
+    flight_run(dt, sdt);
+}
+
+static void flight_update(float dt) {
+    double sdt;
+    ui_update();
+    g_fl.stagedNum = -1;
+    sdt = netplay_begin(&g_game.world, dt);
+    if (g_fl.paused) {
+        if (debugmenu_active()) debugmenu_update();
+        else flight_pause_update();
+        if (!g_game.online) return;
+        world_release_controls(&g_game.world);   // multiplayer: the menu is up, the world goes on
+    } else if (input_pressed(KEY_START) && g_fl.destroyedT < 0.0f) {
+        g_fl.paused = 1;
+        g_fl.pauseSel = 0;
+        g_fl.jetTouch = 0;
+        log_printf("flight: paused");
+        if (!g_game.online) return;
+        world_release_controls(&g_game.world);
+    } else if (g_fl.destroyedT >= 0.0f) {
+        flight_destroyed_update();
+    } else {
+        flight_controls(dt);
+    }
+    flight_run(dt, sdt);
 }
 
 static void flight_draw_top(void) {
@@ -292,11 +334,18 @@ static void flight_draw_top(void) {
     } else if (g_fl.mapOpen && mapview_draw_top) {
         mapview_draw_top(w);
         hud_draw_messages();
-        flight_ap_draw_status();
+        flight_ap_draw_status((float)MAP_AP_Y);
+        nethud_draw_map_top();
     } else {
+        draw_keep_ui(true);
         flight_view_draw();
+        draw_keep_ui(false);
+#ifdef AUTOTEST
+        if (g_autotestNoHud) return;   // "cmd nohud 1": picture of the craft without the panels
+#endif
         hud_draw_top();
-        if (flight_active_ok()) flight_ap_draw_status();
+        if (flight_active_ok()) flight_ap_draw_status((float)HUD_AP_Y);
+        nethud_draw_top();
     }
     if (debugmenu_active()) { if (!debugmenu_photo()) debugmenu_draw_top(); }
     else if (g_fl.paused || flight_destroyed_panel()) flight_pause_draw_top();

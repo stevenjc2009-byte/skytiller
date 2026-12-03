@@ -5,7 +5,9 @@
 #include "flight_fmt.h"
 #include "scene.h"
 #include "mapview.h"
+#include "netplay.h"
 #include "worldsave.h"
+#include "../platform/input.h"
 #include "../platform/log.h"
 #include "../render/fx.h"
 #include "../sim/resources.h"
@@ -14,6 +16,7 @@
 
 // Modules that may not be linked yet: the calls are skipped while they are missing.
 #pragma weak mapview_open
+#pragma weak mapview_close
 // Direct chute / leg controls: not in staging.h yet (REQUESTed from the sim agent).
 void staging_arm_chutes(World *w, int ci);
 void staging_toggle_legs(World *w, int ci);
@@ -32,6 +35,7 @@ void flight_act_stage(void) {
         flight_msg("NO STAGES LEFT", UI_DIM);
         return;
     }
+    if (netplay_locked()) { netplay_set_warp(w, 0); return; }
     g_fl.stagedNum = c->nextStage;
     // On-rails time warp would freeze the new pieces in place: back to 1x first.
     if (w->warpIndex > WORLD_PHYS_WARP_MAX) w->warpIndex = 0;
@@ -41,8 +45,9 @@ void flight_act_stage(void) {
 
 void flight_act_warp(int delta) {
     World *w = &g_game.world;
-    int want = w->warpIndex + delta, got;
+    int want = netplay_warp_base(w) + delta, got;
     char buf[24];
+    if (g_game.online && !flight_active_ok()) return;   // nothing of mine flies: no say in the warp
     if (want < 0) want = 0;
     if (want >= world_warp_count) want = world_warp_count - 1;
     if (delta > 0) {
@@ -54,7 +59,7 @@ void flight_act_warp(int delta) {
         }
     }
     got = world_clamp_warp(w, want);
-    w->warpIndex = got;
+    netplay_set_warp(w, got);
     ffmt_warp(buf, (int)sizeof buf, got);
     log_printf("flight: warp level %d (%s)", got, got ? buf : "1x");
 }
@@ -116,19 +121,32 @@ void flight_act_toggle(PartKind kind, const char *name) {
     log_printf("flight: toggle %s -> %d", name, st);
 }
 
+// Keys, pad and finger still down from the map do nothing in flight until let go.
+void flight_map_close(void) {
+    if (!g_fl.mapOpen) return;
+    g_fl.mapOpen = 0;
+    g_fl.heldMask |= input_held();
+    ui_drop_touch();
+    if (mapview_close) mapview_close(&g_game.world);
+}
+
 void flight_act_map(void) {
     if (!mapview_open) {
         flight_msg("MAP NOT AVAILABLE", UI_DIM);
         return;
     }
-    g_fl.mapOpen = !g_fl.mapOpen;
-    if (g_fl.mapOpen) mapview_open(&g_game.world);
+    if (g_fl.mapOpen) flight_map_close();
+    else {
+        g_fl.mapOpen = 1;
+        mapview_open(&g_game.world);
+    }
     log_printf("flight: map %s", g_fl.mapOpen ? "open" : "closed");
 }
 
 void flight_act_eva(void) {
     int idx;
     const Craft *c = active_craft();
+    if (c && c->crew > 0 && netplay_locked()) { netplay_set_warp(&g_game.world, 0); return; }
     if (c && c->crew > 0 && g_game.world.warpIndex > WORLD_PHYS_WARP_MAX) g_game.world.warpIndex = 0;
     int pods = c ? world_pod_count(c) : 0;
     if (pods > 0 && g_fl.evaPodSel >= pods) g_fl.evaPodSel = 0;
@@ -159,7 +177,7 @@ void flight_act_board(void) {
     if (world_board(&g_game.world)) {
         flight_msg("BOARDED", UI_GOOD);
         log_printf("flight: boarded craft %d", g_game.world.active);
-    } else {
+    } else if (g_game.world.net.notice != NETN_BOARD) {   // that one is said by netplay_notices
         flight_msg("NO POD IN REACH", UI_DIM);
     }
 }
@@ -224,6 +242,7 @@ void flight_act_revert(void) {
     static Craft edited;   // the builder's design stays as the player left it
     char msg[48];
     int rc;
+    if (netplay_refuse()) return;
     edited = g_game.blueprint;
     if (g_game.launched.nparts > 0) g_game.blueprint = g_game.launched;
     rc = game_launch(msg, (int)sizeof msg);
@@ -250,6 +269,7 @@ void flight_act_scene(const char *name) {
 void flight_act_save(void) {
     char buf[40];
     int slot = g_game.worldSlot;
+    if (netplay_refuse()) return;
     // A new flight takes the first empty slot; it never overwrites another flight,
     // nor a damaged save file (only DELETE removes that one).
     for (int i = 0; slot < 0 && i < WORLDSAVE_SLOTS; i++)

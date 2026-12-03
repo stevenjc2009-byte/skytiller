@@ -14,7 +14,7 @@ TEST(craft_mass_com_inertia) {
     pod = blueprint_place_root(&bp, P_POD1);
     tank = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
     CHECK(tank == 1);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     yp = (double)c.parts[0].y;
     yt = (double)c.parts[1].y;
     CHECK_NEAR(yp - yt, 2.7, 1e-4); // stacked: half heights 0.7 + 2.0
@@ -40,7 +40,7 @@ TEST(craft_fuel_groups_split_at_decouplers) {
     float f, cap;
     int i, upper = -1, lower = -1, pod, t1, t2;
     tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     for (i = 0; i < c.nparts; i++) {
         if (c.parts[i].def == P_TANK_2x4) upper = i;
         if (c.parts[i].def == P_TANK_2x8) lower = i;
@@ -61,7 +61,7 @@ TEST(craft_fuel_groups_split_at_decouplers) {
     pod = blueprint_place_root(&bp, P_PROBE);
     t1 = blueprint_attach(&bp, P_TANK_2x2, pod, ATT_BOTTOM, 0.0f, 0);
     t2 = blueprint_attach(&bp, P_TANK_2x4, t1, ATT_BOTTOM, 0.0f, 0);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     craft_fuel_group(&c, t1, &f, &cap);
     CHECK_NEAR(cap, 2000.0 + 4000.0, 0.01);
     craft_fuel_group(&c, t2, &f, &cap);
@@ -75,7 +75,7 @@ TEST(craft_recompute_keeps_world_positions) {
     blueprint_clear(&bp);
     pod = blueprint_place_root(&bp, P_POD1);
     tank = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     c.rot = 0.4;
     before = craft_local_to_world(&c, v2f(c.parts[pod].x, c.parts[pod].y));
     np = c.nparts;
@@ -140,12 +140,12 @@ TEST(craft_leg_foot_deploy_is_eased) {
     f = part_leg_foot(&p);
     CHECK_NEAR(f.x, h.x, 1e-6);                                     // stowed: straight up
     CHECK_NEAR(f.y, h.y + L, 1e-6);
-    CHECK_NEAR(part_leg_drop(&p), 0.0f, 1e-6);
+    CHECK(part_leg_foot(&p).y > p.y - d->h * 0.5f);                  // and above the part bottom
     p.anim = 1.0f;
     f = part_leg_foot(&p);
     CHECK_NEAR(f.x, h.x + L * sinf(LEG_SWING), 1e-5);               // full reach: outward and down
     CHECK_NEAR(f.y, h.y + L * cosf(LEG_SWING), 1e-5);
-    CHECK(part_leg_drop(&p) > 0.9f);                                // foot ends ~1 m below the part
+    CHECK((p.y - g_parts[p.def].h * 0.5f) - part_leg_foot(&p).y > 0.9f);                                // foot ends ~1 m below the part
     p.flip = 1;
     CHECK_NEAR(part_leg_hinge(&p).x, -h.x, 1e-6);                   // hub sinks into the hull on its own side
     CHECK_NEAR(part_leg_foot(&p).x, -h.x - L * sinf(LEG_SWING), 1e-5);  // mirrored leg swings left

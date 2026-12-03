@@ -64,7 +64,7 @@ int world_crew_transfer(World *w, int ci, int from) {
     int k, to;
     if (ci < 0 || ci >= WORLD_MAX_CRAFTS) return -1;
     c = &w->crafts[ci];
-    if (!c->alive || c->kind != CRAFT_ROCKET || c->nparts <= 0) return -1;
+    if (!c->alive || c->remote || c->kind != CRAFT_ROCKET || c->nparts <= 0) return -1;
     from = crew_exit_pod(c, from);
     if (from < 0) return -1;
     for (k = 1; k < c->nparts; k++) {   // the next pod after `from` (wrapping) with a free seat

@@ -12,6 +12,10 @@ typedef struct {
     int contacts;    // points touching
     Vec2d nsum;      // sum of contact normals
     int wet;         // parts in the sea (buoyancy + water drag, collide_water.c)
+    int hard;        // points touching that are not leg feet
+    double lo, hi;   // where the points touch along the ground, measured from the com (m, CCW +)
+    Vec2d imp;       // world-frame impulse (N*s) taken by the parts that broke just now ...
+    double impT;     // ... and its turn about the com (N*m*s)
 } ContactOut;
 
 // Contacts of craft ci in the state given RELATIVE to its SOI body (r, v), with

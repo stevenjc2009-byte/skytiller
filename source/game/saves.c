@@ -149,6 +149,10 @@ static void load_now(void)
 
 static void do_load(void)
 {
+    if (g_game.online) {
+        snprintf(s_msg, sizeof s_msg, "NOT IN MULTIPLAYER");
+        return;
+    }
     if (!s_used[s_sel]) {
         snprintf(s_msg, sizeof s_msg, s_bad[s_sel] ? "CANNOT LOAD THIS SAVE" : "SLOT IS EMPTY");
         return;

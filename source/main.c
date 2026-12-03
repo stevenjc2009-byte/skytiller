@@ -6,6 +6,8 @@
 #include <strings.h>
 
 #include "game/game.h"
+#include "game/netgame.h"
+#include "game/netplay.h"
 #include "game/scene.h"
 #include "gfx/draw.h"
 #include "gfx/font.h"
@@ -13,8 +15,10 @@
 #include "platform/autotest.h"
 #include "platform/input.h"
 #include "platform/log.h"
+#include "platform/netprobe.h"
 #include "platform/save.h"
 #include "platform/timing.h"
+#include "platform/updater.h"
 
 // Built-in autotest commands: "scene NAME", "fps 30|60|auto".
 static bool main_cmd(const char *text)
@@ -28,7 +32,7 @@ static bool main_cmd(const char *text)
         timing_force_mode(strcmp(text + 4, "30") == 0 ? 30 : strcmp(text + 4, "60") == 0 ? 60 : 0);
         return true;
     }
-    return false;
+    return updater_cmd(text);
 }
 
 // Quit-while-flying confirm, drawn over both screens (cx = screen centre x).
@@ -37,7 +41,8 @@ static void draw_quit_confirm(float cx, float cy)
     draw_rect(cx - 150, cy - 34, 300, 68, RGBA(0, 0, 0, 220));
     draw_rect_outline(cx - 150, cy - 34, 300, 68, 2, RGB(255, 120, 100));
     font_draw(cx, cy - 20, 1.0f, RGB(255, 120, 100), FONT_CENTER, "QUIT GAME?");
-    font_draw(cx, cy - 6, 1.0f, COL_WHITE, FONT_CENTER, "UNSAVED FLIGHT IS LOST");
+    font_draw(cx, cy - 6, 1.0f, COL_WHITE, FONT_CENTER,
+              g_game.online ? "YOU LEAVE THE SESSION" : "UNSAVED FLIGHT IS LOST");
     font_draw(cx, cy + 14, 1.0f, RGB(200, 255, 200), FONT_CENTER, "A: YES     B: NO");
 }
 
@@ -65,14 +70,22 @@ int main(int argc, char **argv)
     scene_set(&scene_title, NULL);
     scene_apply_pending();
 
+#ifndef AUTOTEST
+    updater_check();            // looks for a newer version on its own thread; offline = nothing happens
+#endif
+
     double exit_hold_start = -1.0;
     bool quit_confirm = false, need_release = false;
     while (aptMainLoop()) {
         timing_frame_start();
         autotest_frame();
+        netprobe_frame();
         input_update();
+        netgame_frame();   // multiplayer: wireless, relay, keep-alive in every scene
+        updater_frame();
         save_pump();   // finished background saves: their toasts / slot marks, on this thread
-        if (autotest_quit_requested()) break;
+        netplay_frame();   // and what its start / end means for the world
+        if (autotest_quit_requested() || updater_restart_wanted()) break;
 
         // START+SELECT held for one second = exit; mid-flight it asks first (A yes, B no).
         bool both = input_is_held(KEY_START | KEY_SELECT);
@@ -87,7 +100,7 @@ int main(int argc, char **argv)
         } else if (both && !need_release) {
             if (exit_hold_start < 0.0) exit_hold_start = timing_seconds();
             else if (timing_seconds() - exit_hold_start >= 1.0) {
-                if (!g_game.flightActive) break;
+                if (!g_game.flightActive && !g_game.online) break;
                 quit_confirm = true;
                 exit_hold_start = -1.0;
                 need_release = true;
@@ -96,10 +109,16 @@ int main(int argc, char **argv)
             exit_hold_start = -1.0;
         }
 
-        int steps = asking || quit_confirm ? 0 : timing_steps();   // the game waits while the confirm is up
+        int waits = asking || quit_confirm;   // the game waits while the confirm is up
+        int steps = waits && !g_game.online ? 0 : timing_steps();
         for (int i = 0; i < steps; i++) {
+            if (waits) {   // multiplayer never pauses: the world goes on without my keys
+                netplay_idle(TIMING_STEP);
+                continue;
+            }
             scene_update(TIMING_STEP);
             input_end_step();
+            netplay_after_update(TIMING_STEP);
             if (scene_change_pending()) break;   // don't step a scene that is leaving
         }
         timing_mark_update_done();
@@ -111,19 +130,24 @@ int main(int argc, char **argv)
         if (quit_confirm) draw_quit_confirm(TOP_W / 2.0f, 120.0f);
         gfx_begin_bottom();
         scene_draw_bottom();
+        netprobe_draw_bottom();
         if (quit_confirm) draw_quit_confirm(BOT_W / 2.0f, 120.0f);
         gfx_frame_end();
         timing_frame_end();
 
         autotest_after_frame();   // screenshots of the frame just drawn
+        if (scene_change_pending()) netplay_settle(0);   // session over: the next scene sees single player again
         scene_apply_pending();
     }
 
     log_printf("main: exit at frame %lu", (unsigned long)timing_frame());
     scene_set(NULL, NULL);
     scene_apply_pending();      // the builder's leave queues its autosave here
+    updater_shutdown();         // its thread uses Wi-Fi and the SD card
+    netgame_stop();             // no socket or wireless session outlives the game
     save_shutdown();            // every queued save reaches the card before exit
     autotest_shutdown();
+    if (updater_restart_wanted()) aptSetChainloaderToSelf();   // come back as the new version
     gfx_exit();
     romfsExit();
     gfxExit();

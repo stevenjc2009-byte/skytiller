@@ -5,13 +5,50 @@
 #include "builder_logic.h"
 #include "../sim/blueprint.h"
 #include "../sim/fairing.h"
+#include "../sim/part_class.h"
 #include "../sim/resources.h"
 
+// Display order inside a category: size class (side mounts last), then part kind, then total
+// mass (so a bigger tank / stronger engine follows a smaller one), then catalogue id. Display only:
+// part ids and saved designs never change.
+static float sort_mass(int i) {
+    const PartDef *d = &g_parts[i];
+    return d->dryMass + d->fuelMax + d->monoMax + d->oreMax + d->gasMax;
+}
+static int sort_before(int a, int b) {
+    int ra = part_size_rank(a), rb = part_size_rank(b);
+    if (ra != rb) return ra < rb;
+    if (g_parts[a].kind != g_parts[b].kind) return g_parts[a].kind < g_parts[b].kind;
+    float ma = sort_mass(a), mb = sort_mass(b);
+    if (ma != mb) return ma < mb;
+    return a < b;
+}
+
 int bl_cat_parts(int cat, int *out, int max) {
-    int n = 0;
-    for (int i = 0; i < P_COUNT && n < max; i++)
-        if (part_buildable(i) && (int)g_parts[i].cat == cat) out[n++] = i;
+    static int order[CAT_COUNT][P_COUNT], count[CAT_COUNT];
+    static int built;
+    if (!built) {   // g_parts is constant: sort every category once
+        built = 1;
+        for (int i = 0; i < P_COUNT; i++) {
+            if (!part_buildable(i) || (int)g_parts[i].cat >= CAT_COUNT) continue;
+            int c = (int)g_parts[i].cat, k = count[c]++;
+            while (k > 0 && sort_before(i, order[c][k - 1])) {
+                order[c][k] = order[c][k - 1];
+                k--;
+            }
+            order[c][k] = i;
+        }
+    }
+    if (cat < 0 || cat >= CAT_COUNT) return 0;
+    int n = count[cat] < max ? count[cat] : max;
+    for (int k = 0; k < n; k++) out[k] = order[cat][k];
     return n;
+}
+
+int bl_grid_gesture(int dx, int dy) {
+    int ax = abs(dx), ay = abs(dy);
+    if (ax < BL_GESTURE_PX && ay < BL_GESTURE_PX) return BLG_UNDECIDED;
+    return ax > ay ? BLG_PULL : BLG_SCROLL;
 }
 
 void bl_tab_rect(int c, float *x, float *y, float *w, float *h) {

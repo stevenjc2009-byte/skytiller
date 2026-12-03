@@ -11,6 +11,7 @@
 //                      days-long coast (the demo two-stage's battery runs flat)
 #ifdef AUTOTEST
 
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -40,8 +41,9 @@ static void nav_craft(void) {
     blueprint_clear(bp);
     pod = blueprint_place_root(bp, P_POD1);
     blueprint_attach(bp, P_CHUTE, pod, ATT_TOP, 0.0f, 0);
-    sh = blueprint_attach(bp, P_HEATSHIELD_2, pod, ATT_BOTTOM, 0.0f, 0);
-    d1 = blueprint_attach(bp, P_DECOUPLER_2, sh, ATT_BOTTOM, 0.0f, 0);
+    sh = blueprint_attach(bp, P_HEATSHIELD_1, pod, ATT_BOTTOM, 0.0f, 0);
+    sh = blueprint_attach(bp, P_DECOUPLER_1, sh, ATT_BOTTOM, 0.0f, 0);
+    d1 = blueprint_attach(bp, P_ADAPTER_21, sh, ATT_BOTTOM, 0.0f, 0);
     t1 = blueprint_attach(bp, P_TANK_2x4, d1, ATT_BOTTOM, 0.0f, 0);
     blueprint_attach(bp, P_RTG, t1, ATT_SIDE_R, 0.0f, 1);
     e1 = blueprint_attach(bp, P_ENG_LUMEN, t1, ATT_BOTTOM, 0.0f, 0);
@@ -65,6 +67,8 @@ static bool nav_cmd(const char *t) {
     World *w = &g_game.world;
     if (strcmp(t, "navcraft") == 0) { nav_craft(); return true; }
     if (strcmp(t, "apstate") == 0) { flight_ap_log_state(w); return true; }
+    if (strncmp(t, "toggle ", 7) == 0) { flight_act_toggle((PartKind)atoi(t + 7), "PART"); return true; }
+    if (strcmp(t, "rcs") == 0) { flight_act_rcs(); return true; }
     if (strcmp(t, "apstop") == 0) { flight_ap_stop(1); return true; }
     if (strcmp(t, "autopilot on") == 0 || strcmp(t, "autopilot off") == 0) {
         debugmenu_set_autopilot(t[11] == 'n');
@@ -74,7 +78,7 @@ static bool nav_cmd(const char *t) {
     if (strcmp(t, "nav off") == 0) { mv_nav_close(); return true; }
     if (strncmp(t, "nav ", 4) == 0 && nav_body(t + 4) >= 0) {
         if (!g_fl.mapOpen) flight_act_map();
-        mv_set_focus(nav_body(t + 4), 0);
+        mv_set_focus(nav_body(t + 4));
         mv_nav_set(nav_body(t + 4));
         return true;
     }

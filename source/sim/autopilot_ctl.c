@@ -48,14 +48,24 @@ static double ap_gimbal_cap(const Craft *c, double thr) {
     return cap;
 }
 
-void ap_steer(const Craft *c, double target, double throttle, ApControl *k) {
+// Time (s) a half turn takes, start and stop at rest (wheels + RCS, engine off).
+double ap_flip_time(const Craft *c) {
+    double wheel = res_powered(c) ? physics_wheel_torque(c) : 0.0, A, w;
+    A = c->inertia > 0.0f ? (wheel + res_rcs_torque_cap(c, 0.0)) / (double)c->inertia : 0.0;
+    if (A <= 1e-6) return 60.0;
+    w = fmin(AP_WMAX, sqrt(AP_BRAKE * A * SKY_PI));   // top speed of the turn (as ap_steer_w plans it)
+    w = SKY_PI / w + w / (AP_BRAKE * A);
+    return w > 60.0 ? 60.0 : w;
+}
+
+void ap_steer_w(const Craft *c, double target, double wFF, double throttle, ApControl *k) {
     double wheel = res_powered(c) ? physics_wheel_torque(c) : 0.0, A, e, ae, wd, s, rin;
     k->heading = target;
     k->sas = 1;
     k->sasMode = SAS_HOLD;
     k->rotInput = 0.0f;
     if (c->inertia <= 0.0f) return;
-    A = (wheel + ap_gimbal_cap(c, throttle)) / (double)c->inertia;   // rad/s^2 per unit input
+    A = (wheel + ap_gimbal_cap(c, throttle) + res_rcs_torque_cap(c, 0.0)) / (double)c->inertia;   // rad/s^2 per unit input
     if (A <= 1e-9) return;
     e = wrap_angle(target - c->rot);
     ae = fabs(e);
@@ -64,11 +74,16 @@ void ap_steer(const Craft *c, double target, double throttle, ApControl *k) {
     if (s < wd) wd = s;
     if (wd > AP_WMAX) wd = AP_WMAX;
     if (e < 0.0) wd = -wd;
-    if (ae < 0.002 && fabs(c->angv) < 0.002) return;   // on target: SAS damps what is left
+    wd += wFF;   // turn along with a spinning target
+    if (wFF == 0.0 && ae < 0.002 && fabs(c->angv) < 0.002) return;   // on target: SAS damps what is left
     rin = (wd - c->angv) / (A * AP_TAU);
     if (rin > 1.0) rin = 1.0;
     if (rin < -1.0) rin = -1.0;
     k->rotInput = (float)rin;
+}
+
+void ap_steer(const Craft *c, double target, double throttle, ApControl *k) {
+    ap_steer_w(c, target, 0.0, throttle, k);
 }
 
 double ap_accel(const Craft *c) {

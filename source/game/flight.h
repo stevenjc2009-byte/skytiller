@@ -21,6 +21,7 @@ typedef struct {
     int camUid;               // uid of the craft the camera follows (0 = active)
     int activeUid;            // uid of the active craft last step (detect switches)
     int mapOpen;
+    int padLock;              // circle pad ignored since the map was open, until it is back in the middle
     int paused, pauseSel;
     int goalsOpen;            // pause menu > GOALS screen showing (goals_view.c)
     char pauseNote[28];       // one line under PAUSED (QUICKLOAD could not load)
@@ -47,6 +48,9 @@ typedef struct {
 } FlightState;
 
 extern FlightState g_fl;
+#ifdef AUTOTEST
+extern int g_autotestNoHud;   // flight_cmds.c
+#endif
 
 // flight.c - actions shared by buttons, keys and the autotest commands
 void flight_msg(const char *text, uint32_t col);
@@ -64,6 +68,7 @@ void flight_act_toggle(PartKind kind, const char *name);  // res_toggle + toast
 // Live parts of one kind on c; *on (may be NULL) = how many have any of stateMask (PS_*).
 int flight_parts_of(const Craft *c, PartKind kind, int stateMask, int *on);
 void flight_act_map(void);
+void flight_map_close(void);   // does nothing when it is not open
 void flight_act_eva(void);
 void flight_act_eva_pod(void);      // cycle the EVA pod (only when the craft has several)
 void flight_act_board(void);
@@ -75,6 +80,7 @@ void flight_act_legs(void);
 void flight_act_revert(void);
 void flight_act_scene(const char *name);
 void flight_act_save(void);
+void flight_idle_step(float dt);           // one step without the player's keys (multiplayer never pauses)
 // flight_dock.c - docking (GAME-3)
 void flight_act_undock(void);              // undock the active craft at its docked port pair
 void flight_act_transfer(void);            // one crew member from the EVA pod to another pod
@@ -100,7 +106,6 @@ void flight_cycle_target(void);
 
 // hud.c / hud_bottom.c
 void hud_draw_top(void);
-void hud_draw_stage_panel(const Craft *c, double radius);   // hud_stage.c: DELTA-V / TWR / BURN
 void hud_draw_messages(void);       // event/warning lines only (also over the map)
 void hud_bottom_update(void);       // touch handling, once per fixed step
 void hud_bottom_draw(void);

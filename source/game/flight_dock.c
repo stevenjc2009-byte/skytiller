@@ -3,6 +3,7 @@
 // another pod with a free seat (CREW).
 #include <stdio.h>
 #include "flight.h"
+#include "netplay.h"
 #include "../platform/log.h"
 #include "../sim/dock.h"
 #include "../sim/simint.h"
@@ -30,6 +31,7 @@ void flight_act_undock(void) {
     World *w = &g_game.world;
     int other;
     if (!flight_active_ok()) return;
+    if (netplay_locked()) { netplay_set_warp(w, 0); return; }
     other = world_undock(w, w->active, -1);
     if (other < 0) {
         flight_msg("NOT DOCKED", UI_DIM);

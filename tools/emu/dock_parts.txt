@@ -1,0 +1,17 @@
+# Both docking ports (DOCK PORT 1M, DOCK PORT 2M) are in the builder's COUPLING tab: the tab
+# before and after a drag of the grid, then one port tapped into the hand and placed on a pod.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+wait 4
+touch 115 11
+wait 6
+shot dp_coupling_1
+drag 66 190 66 120 12
+wait 8
+shot dp_coupling_2
+drag 66 190 66 120 12
+wait 8
+shot dp_coupling_3
+quit

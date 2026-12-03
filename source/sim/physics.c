@@ -8,6 +8,7 @@
 #include "aero_wing.h"
 #include "heat.h"
 #include "collide.h"
+#include "legs.h"
 #include "staging.h"
 #include "eva.h"
 #include "bodies.h"
@@ -20,11 +21,13 @@
 #define SAS_KP 1.5            // 1/s: SAS turn rate per rad of heading error (last bit)
 #define SAS_WMAX 0.6          // rad/s: fastest SAS turn towards a target heading
 #define SAS_BRAKE 0.5         // SAS plans its stop with this share of the wheel torque
+#define WHEEL_WMAX 1.5        // rad/s: the stick cannot spin a craft faster than this with its wheels
 #define REST_V 0.05           // m/s
 #define REST_W 0.005          // rad/s
 #define REST_MU 0.8           // static-friction cone for the rest hold: = FRIC_MU in collide.c
 #define REST_CREEP_V 0.5      // m/s: a steady creep below this is caught by the rest hold
 #define REST_CREEP_DV 0.002   // m/s per step (0.12 m/s^2): "steady" = speed changes less
+#define REST_SPAN 0.01        // share of the half size: contacts on both sides of the com, give or take this
 #define LAND_FRAMES 30
 #define NEAR_GROUND 2.0       // m of clearance below which contact sub-steps are used
 #define SEA_REST_V 0.3        // m/s: afloat, slower than this (the sea never holds still) ...
@@ -45,6 +48,18 @@ static double sas_want(double tgt, double rot, double alpha) {
     return e < 0.0 ? -wv : wv;
 }
 
+// SAS turn rate wanted now: towards its target, or a slow lean that puts a hanging leg down (legs.c).
+static double sas_rate(const Craft *c, double tgt, double rot, double alpha, double lean) {
+    return c->legLean ? (double)c->legLean * lean : sas_want(tgt, rot, alpha);
+}
+
+// Wheel torque of stick input rin: never past WHEEL_WMAX (slowing a faster spin is always allowed).
+static double wheel_stick(double rin, double wheel, double angv, double I, double h) {
+    double tq = rin * wheel, room = (WHEEL_WMAX - (tq > 0.0 ? angv : -angv)) * I / h;
+    if (room < 0.0) room = 0.0;
+    return fabs(tq) > room ? (tq > 0.0 ? room : -room) : tq;
+}
+
 static void destroy_all(World *w, int ci) {
     Craft *c = &w->crafts[ci];
     int i;
@@ -59,8 +74,8 @@ void physics_step(World *w, int ci, double t, double dt) {
     Vec2d r, r0, v, v0, g, fAero, fEng = v2d(0.0, 0.0), fl, fNon;
     double R, h, rho, pfrac, speed, altT, tAero, dAero, tEng = 0.0, thrust, wheel;
     double hstep, rot, angv, m, I, u, maxAcc = 0.0, gRef = 0.0;
-    double rin, tgt, alpha, want0, tWant, rcsCap, rcsRot = 0.0, wheelWork = 0.0;
-    int nsub, k, contacts = 0, wet = 0, walking, gOk = 0, steer, powered, sasOn;
+    double rin, tgt, alpha, want0, tWant, rcsCap, rcsRot = 0.0, wheelWork = 0.0, lean, lo = 1e9, hi = -1e9;
+    int nsub, k, contacts = 0, hard = 0, wet = 0, walking, gOk = 0, steer, powered, sasOn;
     AeroOut ao;
     ContactOut co;
     Vec2d nsum = v2d(0.0, 0.0);
@@ -101,7 +116,9 @@ void physics_step(World *w, int ci, double t, double dt) {
     rcsCap = steer ? res_rcs_torque_cap(c, pfrac) : 0.0;
     alpha = SAS_BRAKE * wheel / (double)c->inertia;
     tgt = sasOn ? res_sas_target(c, t) : (double)NAN;
-    want0 = sas_want(tgt, c->rot, alpha);
+    lean = legs_lean_rate(b->gm / (R * R), (double)c->halfExtent);
+    if (c->throttle > 0.0f) c->legLean = 0;
+    want0 = sas_rate(c, tgt, c->rot, alpha, lean);
     tWant = sasOn ? (want0 - c->angv) * (double)c->inertia / SAS_KILL_TIME : 0.0;
     aero_surfaces(c, v, rho, rin, tWant, dt);   // control surfaces follow the stick / SAS first
     aero_compute(c, v, rho, &ao);
@@ -131,7 +148,9 @@ void physics_step(World *w, int ci, double t, double dt) {
     }
     if (thrust > 0.0) {
         fEng = v2d_rot(fl, c->rot);
-        craft_recompute(c); // fuel burnt: mass / com moved (pos follows the new com)
+        // fuel burnt: mass / com moved (pos follows the new com). Not when parts broke this step:
+        // recompute drops them, and world_split (which recomputes) must still see them.
+        if (!c->needSplit) craft_recompute(c);
         r = v2d_sub(c->pos, body_pos(c->soi, t));
         v = v2d_sub(c->vel, body_vel(c->soi, t));
         gOk = 0;
@@ -158,6 +177,11 @@ void physics_step(World *w, int ci, double t, double dt) {
             collide_contacts(w, ci, r, v, rot, angv, 1, gRef, &co);
             fc = co.force;
             contacts += co.contacts;
+            hard += co.hard;
+            if (co.lo < lo) lo = co.lo;
+            if (co.hi > hi) hi = co.hi;
+            v = v2d_add(v, v2d_scale(co.imp, 1.0 / m));   // broken parts took part of the hit
+            angv += co.impT / I;
             wet += co.wet;
             nsum = v2d_add(nsum, co.nsum);
         } else {
@@ -176,14 +200,15 @@ void physics_step(World *w, int ci, double t, double dt) {
         r = v2d_add(r, v2d_scale(v, hstep));
         tq = tAero + tEng + co.torque;
         pred = angv + hstep * tq / I;
-        if (rin != 0.0) tw = rin * wheel;
-        else if (sasOn) tw = clampd((sas_want(tgt, rot, alpha) - pred) * I / hstep, -wheel, wheel);
+        if (rin != 0.0) tw = wheel_stick(rin, wheel, pred, I, hstep);
+        else if (sasOn) tw = clampd((sas_rate(c, tgt, rot, alpha, lean) - pred) * I / hstep, -wheel, wheel);
         else tw = 0.0;
         wheelWork += fabs(tw) * hstep;
         angv = pred + hstep * tw / I;
         angv /= 1.0 + hstep * dAero / I;
         rot += angv * hstep;
     }
+    legs_adapt(c, r, rot, angv, v2d_dot(v, v2d_norm(r)), contacts > 0, hard, nsub > 1, dt);
     c->grounded = contacts > 0 || wet > 0;   // afloat counts as down (no rails, no warp, EVA swims)
     c->floating = contacts == 0 && wet > 0;
     res_wheel_drain(c, wheelWork, dt);
@@ -198,7 +223,10 @@ void physics_step(World *w, int ci, double t, double dt) {
         // still, or creeping at a steady speed: inside the cone viscous friction settles at
         // a constant creep (0.11 m/s on a 33 deg Mercury slope) that static friction stops
         int slow = sp < REST_V || (sp < REST_CREEP_V && fabs(sp - sp0) < REST_CREEP_DV);
-        if (flat && !walking && thrust <= 0.0 && slow && fabs(angv) < REST_W) {
+        // it must stand on something: a craft balancing on one foot is not at rest
+        double span = REST_SPAN * (double)c->halfExtent;
+        int stands = c->kind == CRAFT_ASTRONAUT || (lo < span && hi > -span);
+        if (flat && stands && !walking && thrust <= 0.0 && slow && fabs(angv) < REST_W) {
             Vec2d tg = v2d_perp(nb);   // static friction: resting contacts do not slide
             r = v2d_sub(r, v2d_scale(tg, v2d_dot(v2d_sub(r, r0), tg)));
             v = v2d(0.0, 0.0);

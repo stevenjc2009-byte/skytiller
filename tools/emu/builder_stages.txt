@@ -65,18 +65,18 @@ touch 244 163
 wait 6
 # + adds an empty stage after row 1, - deletes it again
 log plus
-touch 69 226
+touch 33 226
 wait 6
 shot bld_stage_added
 log minus
-touch 114 226
+touch 98 226
 wait 6
 cmd bp_stats
 # select row 4 (the chute) and delete it: the chute is left with no stage
 log chute-stage-delete
 touch 60 91
 wait 6
-touch 114 226
+touch 98 226
 wait 6
 shot bld_stage_deleted
 cmd bp_stats
@@ -89,7 +89,7 @@ cmd bp_stats
 # an empty stage after row 1 (compacted away on launch)
 touch 60 13
 wait 6
-touch 69 226
+touch 33 226
 wait 6
 cmd bp_stats
 # GO: "1 PART HAS NO STAGE", then it launches anyway

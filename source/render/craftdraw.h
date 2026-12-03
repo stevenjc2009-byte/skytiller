@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include "camera.h"
 #include "../sim/craft.h"
+#include "../sim/world.h"
 
 enum {
     CD_FLAMES   = 0x01,  // engine flames (length from throttle, vac plume above atmosphere)
@@ -21,6 +22,9 @@ enum {
 // canopy + lines, anim blend), legs (strut+foot, anim), fairing shells (intact /
 // PS_HALF), flags of PS_* state all handled here.
 void craftdraw_craft(const Camera *cam, const Craft *c, double t, int flags);
+
+// The loose pieces of broken solar arrays / antennas (sim/shard.h), after the crafts.
+void craftdraw_shards(const Camera *cam, const World *w);
 
 // Builder helpers.
 void craftdraw_set_highlight(int partIndex, int stage);  // -1 = none

@@ -1,7 +1,9 @@
 // planetdraw_terrain.c - a body's ground: smooth terrain silhouette along the
-// visible arc (soil / rock / deep bands, faint strata, no outlines) or a lit
+// visible arc (soil / rock / deep bands, no outlines) or a lit
 // disc with an atmosphere halo when the whole body fits on screen.
 #include "planetdraw_int.h"
+#include "groundtex.h"
+#include "rocks.h"
 #include "planettex.h"
 #include "../gfx/draw.h"
 #include "../sim/terrain.h"
@@ -28,7 +30,6 @@ typedef struct {
     Vec2f p[3];        // surface, soil bottom, rock bottom
     uint32_t c[2];     // band top colours (soil, rock)
     uint32_t cb[2];    // band bottom colours
-    Vec2f st0, st1;    // strata line
 } Sample;
 
 // Coarse vertex (every 4th sample + both ends): atmosphere glow and the deep
@@ -47,11 +48,11 @@ static Vec2f at_r(const PdView *v, Vec2d rel, double ca, double sa, double r) {
     return pd_proj(v, v2d(rel.x + r * ca, rel.y + r * sa));
 }
 
-// Fine samples on the world-anchored grid: surface + soil bottom points, colours, strata.
-static int fine_samples(const PdView *v, int body, Vec2d rel, Vec2d sunDir, float z, int strata,
-                        double d1, double d2, int *k0out, int *ncout) {
+// Fine samples on the world-anchored grid: surface + soil bottom points, colours.
+static int fine_samples(const PdView *v, int body, Vec2d rel, Vec2d sunDir, float z,
+                        double d1, int *k0out, int *ncout, double *stepOut) {
     const Body *b = &g_bodies[body];
-    double lo, hi, step, cs, sn, cd, sd, th = 1.4 / (double)v->cam->scale;
+    double lo, hi, step, cs, sn, cd, sd;
     int full = !pd_screen_arc(v, rel, &lo, &hi), k0, n, nc = 0, i;
     PdCol surf = pd_col(b->surface);
     // Far away the cut-away bands fade into the planet's own surface colour.
@@ -60,7 +61,6 @@ static int fine_samples(const PdView *v, int body, Vec2d rel, Vec2d sunDir, floa
     // Under the sea the top soil is sand (blended in over the first few metres of depth).
     const PdCol sand = { 196.0f, 180.0f, 132.0f };
     double seaR = terrain_sea_level(body) > TERRAIN_NO_SEA ? b->radius + terrain_sea_level(body) : -1.0;
-    if (th < 0.25) th = 0.25;
     n = pd_fine_grid(lo, hi, full, b->radius, v->cam->scale, &step, &k0);
     // Sample k at angle k * step; direction rotated incrementally (no sin/cos per sample).
     cs = cos((double)k0 * step); sn = sin((double)k0 * step);
@@ -84,14 +84,10 @@ static int fine_samples(const PdView *v, int body, Vec2d rel, Vec2d sunDir, floa
         PdCol rockB = pd_mix(pd_mul(rock, lit * 0.9f), pd_mul(deep, lit), 0.6f);
         s->c[0] = pd_u32(top, 1.0f);   s->cb[0] = pd_u32(soilB, 1.0f);
         s->c[1] = pd_u32(rockT, 1.0f); s->cb[1] = pd_u32(rockB, 1.0f);
-        if (strata && (k0 + i) % 2 == 0) {
-            double rs = s->r - d1 - (d2 - d1) * (0.45 + 0.1 * (double)shr);
-            s->st0 = at_r(v, rel, s->ca, s->sa, rs);
-            s->st1 = at_r(v, rel, s->ca, s->sa, rs - th);
-        }
         if (i == 0 || i == n || (k0 + i) % 4 == 0) s_crs[nc++].i = i;
     }
     *k0out = k0;
+    *stepOut = step;
     *ncout = nc;
     return n;
 }
@@ -150,17 +146,14 @@ void pd_draw_body_arc(const PdView *v, int body, Vec2d rel, Vec2d sunDir, float 
     const Body *b = &g_bodies[body];
     const Camera *cam = v->cam;
     double d1, d2, d3, reach = 0.5 * sqrt((double)(v->sw * v->sw + v->sh * v->sh)) / (double)cam->scale;
-    double atmoH = b->atmoHeight > 0.0 ? b->atmoHeight * 0.7 : 0.0;
+    double atmoH = b->atmoHeight > 0.0 ? b->atmoHeight * 0.7 : 0.0, step;
     int k0, n, nc, i, g;
     float z = near_t(cam->scale);
-    // Strata fade in with the zoom blend (no pop at z = 0.5).
-    float stA = 0.55f * z * (float)smoothstepd(0.5, 0.75, (double)z);
-    int strata = stA > 0.01f;
     pd_band_depths(cam->scale, &d1, &d2);
     d3 = d2 + 2.5 * reach;
     if (d3 > b->radius) d3 = b->radius;
     if (d2 > d3) d2 = d3;
-    n = fine_samples(v, body, rel, sunDir, z, strata, d1, d2, &k0, &nc);
+    n = fine_samples(v, body, rel, sunDir, z, d1, &k0, &nc, &step);
     coarse_vertices(v, body, rel, nc, z, d2, d3, atmoH);
     rock_bottoms(v, rel, nc, d2);
     // Atmosphere glow above the ground (horizon haze / limb seen from orbit).
@@ -179,11 +172,14 @@ void pd_draw_body_arc(const PdView *v, int body, Vec2d rel, Vec2d sunDir, float 
         for (int k = 0; k < 2; k++)
             pd_quad(a->p[k], a->c[k], c->p[k], c->c[k], c->p[k + 1], c->cb[k], a->p[k + 1], a->cb[k]);
     }
-    if (strata) {
-        PdCol rock = pd_mix(pd_mul(pd_col(b->surface), 0.86f), pd_col(b->rock), z);
-        uint32_t c0 = pd_u32(pd_mul(rock, 0.78f), stA);
-        for (i = (k0 % 2 == 0) ? 0 : 1; i + 2 <= n; i += 2)
-            pd_quad(s_smp[i].st0, c0, s_smp[i + 2].st0, c0, s_smp[i + 2].st1, c0, s_smp[i].st1, c0);
+    {
+        static float gr[PD_MAX_FINE + 1], lit[PD_MAX_FINE + 1];
+        for (i = 0; i <= n; i++) {
+            gr[i] = (float)(s_smp[i].r - b->radius);
+            lit[i] = s_smp[i].lit;
+        }
+        groundtex_draw(v, body, rel, (double)k0 * step, step, gr, n + 1, lit);
+        rocks_draw(v, body, rel, (double)k0 * step, step, gr, n + 1, lit);
     }
     if (terrain_sea_level(body) > TERRAIN_NO_SEA) {   // Earth: the sea over every low span
         double Rs = b->radius + terrain_sea_level(body);

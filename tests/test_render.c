@@ -182,6 +182,78 @@ TEST(render_fx_smoke_only_in_air) {
     CHECK(fx_count() == 0);
 }
 
+// Dust: an engine near the ground blows it sideways both ways (no air needed), none higher up,
+// none with the engine off, and what is in the air is gone at once when the engine stops.
+static void dust_craft(World *w, int b, double h) {
+    double R = g_bodies[b].radius, ang = 1.2, g = R + terrain_surface(b, ang);
+    Craft *c = &w->crafts[0];
+    memset(w, 0, sizeof *w);
+    w->time = 10.0;
+    c->alive = 1;
+    c->kind = CRAFT_ROCKET;
+    c->nparts = 1;
+    c->parts[0].def = P_ENG_HERON;
+    c->parts[0].parent = -1;
+    c->parts[0].state = PS_ACTIVE;
+    c->parts[0].fuel = 1.0f;
+    c->throttle = 1.0f;
+    c->thrustNow = 1.0e5f;
+    c->soi = (uint8_t)b;
+    c->rot = ang - SKY_PI / 2.0;
+    c->pos = v2d_add(body_pos(b, w->time), v2d_scale(v2d(cos(ang), sin(ang)), g + h));
+    c->vel = body_vel(b, w->time);
+}
+
+static int dust_count(void) {
+    int n = 0;
+    for (int i = 0; i < FX_MAX; i++) n += g_fx[i].type == FXT_DUST;
+    return n;
+}
+
+TEST(render_fx_landing_dust_sideways) {
+    static World w;
+    const int bodies[] = { BODY_MOON, BODY_EARTH, BODY_MARS, BODY_PHOBOS };
+    bodies_init();
+    for (int k = 0; k < 4; k++) {
+        int b = bodies[k], left = 0, right = 0, n = 0;
+        double worst = 1e9, side = 0.0, rise = 0.0;
+        fx_clear();
+        dust_craft(&w, b, 4.0);
+        for (int s = 0; s < 60; s++) { fx_emit(&w, 1.0f / 60.0f); fx_update(1.0f / 60.0f); }
+        for (int i = 0; i < FX_MAX; i++) {
+            const Particle *p = &g_fx[i];
+            if (p->type != FXT_DUST) continue;
+            double ang = atan2(p->y, p->x), r = sqrt(p->x * p->x + p->y * p->y);
+            double h = r - g_bodies[b].radius - terrain_surface(b, ang);
+            double vt = -(double)p->vx * sin(1.2) + (double)p->vy * cos(1.2), vr = (double)p->vx * cos(1.2) + (double)p->vy * sin(1.2);
+            n++;
+            if (vt > 0.0) right++; else left++;
+            side += fabs(vt);
+            rise += fabs(vr);
+            if (h < worst) worst = h;
+        }
+        CHECK_MSG(n >= 10, "%s: %d dust", g_bodies[b].name, n);
+        CHECK_MSG(left >= 3 && right >= 3, "%s: %d left %d right", g_bodies[b].name, left, right);
+        CHECK_MSG(side > 1.5 * rise, "%s: sideways %.1f, up/down %.1f", g_bodies[b].name, side, rise);
+        CHECK_MSG(worst > -3.0, "%s: %.1f m under the ground", g_bodies[b].name, -worst);
+        // Engine off: gone within 0.2 s.
+        w.crafts[0].throttle = 0.0f;
+        w.crafts[0].thrustNow = 0.0f;
+        for (int s = 0; s < 12; s++) { fx_emit(&w, 1.0f / 60.0f); fx_update(1.0f / 60.0f); }
+        CHECK_MSG(dust_count() == 0, "%s: %d dust left 0.2 s after engine stop", g_bodies[b].name, dust_count());
+        // Far above the ground, or pointing away from it: none.
+        fx_clear();
+        dust_craft(&w, b, 34.0);
+        for (int s = 0; s < 60; s++) fx_emit(&w, 1.0f / 60.0f);
+        CHECK_MSG(dust_count() == 0, "%s: %d dust at 34 m", g_bodies[b].name, dust_count());
+        fx_clear();
+        dust_craft(&w, b, 4.0);
+        w.crafts[0].rot += SKY_PI;
+        for (int s = 0; s < 60; s++) fx_emit(&w, 1.0f / 60.0f);
+        CHECK_MSG(dust_count() == 0, "%s: %d dust with the engine pointing up", g_bodies[b].name, dust_count());
+    }
+}
+
 TEST(render_fx_smoke_trail_continuous_at_speed) {
     static World w;
     static Craft c;

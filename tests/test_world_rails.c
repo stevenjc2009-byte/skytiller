@@ -179,7 +179,7 @@ TEST(parked_craft_cools_down) {
     probe_bp(&bp);
     act = tf_spawn(&w, &bp);   // the active craft is in orbit; the other one sits parked
     tf_place(&w, act, BODY_EARTH, 0.3, 40000.0, 0, 0.0, sqrt(e->gm / (e->radius + 40000.0)));
-    blueprint_spawn(&bp, &c2, 0.0, 0);
+    blueprint_spawn(&bp, &c2, 0.0, 0, 0);
     ci = world_add_craft(&w, &c2);
     w.crafts[ci].parked = 1;
     w.crafts[ci].parkRel = v2d_sub(w.crafts[ci].pos, body_pos(w.crafts[ci].soi, w.time));
@@ -198,7 +198,7 @@ TEST(parked_craft_cools_under_rails_warp) {
     probe_bp(&bp);
     act = tf_spawn(&w, &bp);
     tf_place(&w, act, BODY_EARTH, 0.3, 40000.0, 0, 0.0, sqrt(e->gm / (e->radius + 40000.0)));
-    blueprint_spawn(&bp, &c2, 0.0, 0);   // a second craft, parked on the pad
+    blueprint_spawn(&bp, &c2, 0.0, 0, 0);   // a second craft, parked on the pad
     pk = world_add_craft(&w, &c2);
     w.crafts[pk].parked = 1;
     w.crafts[pk].parkRel = v2d_sub(w.crafts[pk].pos, body_pos(w.crafts[pk].soi, w.time));

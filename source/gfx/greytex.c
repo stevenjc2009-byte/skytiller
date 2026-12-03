@@ -15,11 +15,6 @@ bool greytex_init(GreyTex *t, int texW, int texH, bool nearest) {
     return true;
 }
 
-void greytex_free(GreyTex *t) {
-    if (t->ok) C3D_TexDelete(&t->tex);
-    t->ok = false;
-}
-
 // The GPU keeps textures in 8x8 tiles, pixels inside a tile in Morton (Z) order.
 static inline int tiled(int x, int y, int texW) {
     return ((((y >> 3) * (texW >> 3) + (x >> 3)) << 6) |

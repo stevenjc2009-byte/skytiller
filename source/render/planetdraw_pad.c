@@ -26,9 +26,9 @@ static void beam(const Pad *p, double x0, double y0, double x1, double y1, float
     draw_line(a.x, a.y, b.x, b.y, t, c);
 }
 
-void pd_draw_pad(const PdView *v, Vec2d rel) {
+static void draw_one_pad(const PdView *v, Vec2d rel, int pad) {
     const Camera *cam = v->cam;
-    double ang = TERRAIN_PAD_ANGLE, h = terrain_height(BODY_EARTH, ang);
+    double ang = terrain_pad_angle(pad), h = terrain_height(BODY_EARTH, ang);
     double r = g_bodies[BODY_EARTH].radius + h;
     Pad p;
     p.v = v;
@@ -87,4 +87,8 @@ void pd_draw_pad(const PdView *v, Vec2d rel) {
     box(&p, -26.0, 0.0, -20.0, 3.2, RGB(214, 216, 220), RGB(150, 152, 156));
     box(&p, -26.0, 3.2, -20.0, 3.6, RGB(170, 172, 176), RGB(150, 152, 156));
     box(&p, -33.0, 0.0, -28.0, 2.6, RGB(150, 146, 138), RGB(112, 108, 102));
+}
+
+void pd_draw_pad(const PdView *v, Vec2d rel) {
+    for (int pad = 0; pad < terrain_pads(); pad++) draw_one_pad(v, rel, pad);
 }

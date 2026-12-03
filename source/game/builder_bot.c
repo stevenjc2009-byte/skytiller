@@ -11,6 +11,7 @@
 #include "../gfx/sprites.h"
 #include "../render/craftdraw.h"
 #include "../sim/blueprint.h"
+#include "../sim/part_class.h"
 #include "worldsave_fmt.h"
 #include "../ui/ui.h"
 
@@ -112,8 +113,8 @@ static void draw_view(void) {
         float cx = x0 + (x1 - x0) * 0.5f;
         font_draw(cx, 80.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_SHADOW, "START WITH A");
         font_draw(cx, 92.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_SHADOW, "COMMAND POD");
-        font_draw(cx, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "PICK A POD, THEN");
-        font_draw(cx, 120.0f, 1.0f, UI_DIM, FONT_CENTER, "TOUCH HERE");
+        font_draw(cx, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "DRAG ONE HERE");
+        font_draw(cx, 120.0f, 1.0f, UI_DIM, FONT_CENTER, "FROM THE LIST");
     }
     bld_draw_ghost(cam);   // toasts and every readout are on the top screen
     rect_btn(bld_zoom_rect, 0, SPR_UI_ZOOM_IN, NULL, 0);
@@ -140,11 +141,16 @@ static void draw_picker(void) {
         float x, y, w, h;
         bl_grid_cell(i, g_bld.scroll, &x, &y, &w, &h);
         if (y < BL_GRID_Y - 1.0f || y + h > BL_GRID_Y + BL_GRID_H + 1.0f) continue;
-        int on = ids[i] == g_bld.picked && !g_bld.carrying;
+        int on = (ids[i] == g_bld.picked || ids[i] == g_bld.hover) && !g_bld.carrying;
         draw_panel(x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f,
                    on ? RGBA(84, 62, 34, 200) : RGBA(255, 255, 255, 12),
                    on ? UI_ACCENT : RGBA(255, 255, 255, 26));
         craftdraw_part_icon(ids[i], x + 5.0f, y + 4.0f, w - 10.0f, h - 8.0f);
+        char tag[8];   // size class, from the part's joint widths (part_class.c)
+        part_size_badge(ids[i], tag, (int)sizeof tag);
+        float tw = font_width(tag, 1.0f, 0);
+        draw_rect(x + 2.0f, y + 2.0f, tw + 3.0f, 9.0f, RGBA(8, 10, 14, 200));
+        font_draw(x + 3.5f, y + 3.0f, 1.0f, on ? UI_ACCENT : UI_DIM, FONT_LEFT, tag);
     }
     float m = bl_grid_max_scroll(n);
     if (m > 0.0f) {   // scroll bar + "more" arrows: drag the grid to see the rest
@@ -213,8 +219,12 @@ static void draw_bar(void) {
     // the strip under the picker (the view runs down to the screen bottom on the right)
     draw_rect(0.0f, (float)BL_SLIST_H, BL_LEFT_W + 2.0f, 240.0f - (float)BL_SLIST_H, LEFT_BG);
     if (g_bld.stageMode) {
-        rect_btn(bld_bar_rect, 1, -1, "+", 0);
-        rect_btn(bld_bar_rect, 2, -1, "-", g_bld.selStage >= 0 ? 0 : UI_DISABLED);
+        rect_btn(bld_strip_rect, 3, -1, "+", 0);
+        rect_btn(bld_strip_rect, 4, -1, "-", g_bld.selStage >= 0 ? 0 : UI_DISABLED);
+    } else {   // symmetry OFF / ON (the lit one is the mode), FLIP for the selected part
+        rect_btn(bld_strip_rect, 0, -1, "SYM OFF", g_bld.sym ? 0 : UI_ON);
+        rect_btn(bld_strip_rect, 1, -1, "SYM ON", g_bld.sym ? UI_ON : 0);
+        rect_btn(bld_strip_rect, 2, -1, "FLIP", bld_menu_enabled(BMI_FLIP) ? 0 : UI_DISABLED);
     }
     rect_btn(bld_bar_rect, 3, -1, "UNDO", bld_can_undo() ? 0 : UI_DISABLED);
     rect_btn(bld_bar_rect, 4, -1, "REDO", bld_can_redo() ? 0 : UI_DISABLED);
@@ -223,9 +233,9 @@ static void draw_bar(void) {
 }
 
 static const char *const s_menuLabel[BMI_COUNT] = { "RESUME", "SAVE", "LOAD", "CLEAR",
-                                                     "AUTO STAGES", "SYMMETRY", "FLIP PART", "QUIT" };
+                                                     "AUTO STAGES", "FLIP PART", "QUIT" };
 static const int s_menuIcon[BMI_COUNT] = { SPR_UI_PLAY, SPR_UI_SAVE, SPR_UI_LOAD, SPR_UI_TRASH,
-                                           SPR_UI_STAGE, SPR_UI_SYMMETRY, -1, SPR_UI_BACK };
+                                           SPR_UI_STAGE, -1, SPR_UI_BACK };
 
 static void draw_menu(void) {
     draw_rect(0.0f, 0.0f, 320.0f, 240.0f, RGBA(0, 0, 0, 150));
@@ -246,9 +256,6 @@ static void draw_menu(void) {
             draw_tri(x + 21.0f, y + h * 0.5f, x + 15.0f, y + h * 0.5f - 5.0f, x + 15.0f, y + h * 0.5f + 5.0f, col);
         }
         font_draw(x + 28.0f, y + h * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, s_menuLabel[k]);
-        if (k == BMI_SYM)
-            font_draw(x + w - 6.0f, y + h * 0.5f, 1.0f, g_bld.sym ? UI_GOOD : UI_DIM,
-                      FONT_RIGHT | FONT_VCENTER, g_bld.sym ? "ON" : "OFF");
     }
 }
 

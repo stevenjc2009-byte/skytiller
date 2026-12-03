@@ -1,0 +1,13 @@
+# net_probe.txt - feasibility probe for the network layers (docs/MULTIPLAYER.md): name lookup,
+# 50 echoed 1200-byte datagrams at 10 Hz, local wireless init / scan / create, memory numbers.
+# Start the PC echo first:  py -3 tools/emu/net_echo.py --port 25581 --duration 150
+# Run (autotest build with the probe):
+#   py -3 tools/emu/run_autotest.py build-out/skytiller-autotest-n4.3dsx tools/emu/net_probe.txt 150
+# `cmd netprobe` holds the script until the probe ends; every result is a "NETPROBE" line in
+# autotest.log. Arguments: HOST:PORT [LOOKUPNAME [SOCBUF_KB]] (127.0.0.1 = the PC from Azahar).
+wait 60
+shot netprobe_before
+cmd netprobe 127.0.0.1:25581 localhost
+wait 10
+shot netprobe_end
+quit

@@ -63,7 +63,7 @@ static void dock_spawn(double gap, double v, double lat, double turnDeg, int cre
     int ib, pa, pb;
     if (!flight_active_ok()) return;
     ship(&bp, P_POD3, P_TANK_1x1, "DOCK B");
-    blueprint_spawn(&bp, &cb, w->time, 0);
+    blueprint_spawn(&bp, &cb, w->time, 0, 0);
     ib = world_add_craft(w, &cb);
     if (ib < 0) { log_printf("dcmd: dockspawn: no slot"); return; }
     a = &w->crafts[w->active];

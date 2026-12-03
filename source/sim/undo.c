@@ -4,7 +4,7 @@
 
 static UndoSnap *at(UndoRing *u, int i) { return &u->snap[(u->base + i) % UNDO_CAP]; }
 
-void undo_clear(UndoRing *u) { u->base = u->n = u->cur = 0; }
+void undo_clear(UndoRing *u) { u->base = u->n = u->cur = u->pn = u->pcur = 0; }
 
 static void store(UndoRing *u, const Craft *live, int ex0, int ex1) {
     if (u->n == UNDO_CAP) {   // full: the oldest goes
@@ -25,6 +25,8 @@ static int same(const UndoSnap *s, const Craft *live, int ex0, int ex1) {
 }
 
 int undo_push(UndoRing *u, const Craft *live, int ex0, int ex1) {
+    u->pn = u->n;
+    u->pcur = u->cur;
     if (u->cur < u->n) {
         u->n = u->cur + 1;   // S[cur] is the live design: it becomes the "before" state
     } else {
@@ -36,7 +38,12 @@ int undo_push(UndoRing *u, const Craft *live, int ex0, int ex1) {
 }
 
 void undo_discard_last(UndoRing *u) {
-    if (u->cur == u->n && u->n > 0) u->cur = --u->n;
+    if (u->cur != u->n || u->n <= 0) return;
+    if (u->pcur < u->pn) {   // the push stored nothing, it only cut the redo states off
+        u->n = u->pn;
+        u->cur = u->pcur;
+        u->pn = u->pcur = 0;
+    } else u->cur = --u->n;
 }
 
 int undo_can_undo(const UndoRing *u) { return u->cur > 0; }

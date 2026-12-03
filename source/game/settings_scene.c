@@ -116,8 +116,8 @@ static void settings_draw_bottom(void)
         ui_button(ROW_X, y, ROW_W, ROW_H, -1, NULL, i == s_sel ? UI_ON : 0);
         uint32_t col = i == s_sel ? UI_ACCENT : UI_TEXT;
         font_draw(ROW_X + 12, y + ROW_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, k_name[i]);
-        draw_rect(ROW_X + ROW_W - 98, y + 7, 1, ROW_H - 14, RGBA(255, 255, 255, 40));
-        font_draw(ROW_X + ROW_W - 49, y + ROW_H * 0.5f, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
+        draw_rect(ROW_X + ROW_W - 90, y + 7, 1, ROW_H - 14, RGBA(255, 255, 255, 40));
+        font_draw(ROW_X + ROW_W - 45, y + ROW_H * 0.5f, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
     }
     ui_button(ROW_X, BACK_Y, 120, 34, -1, NULL, 0);
     draw_sprite(SHEET_UI, SPR_UI_BACK, ROW_X + 26, BACK_Y + 17, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, UI_TEXT, false);

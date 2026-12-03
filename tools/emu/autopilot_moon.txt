@@ -43,14 +43,13 @@ press START
 wait 20
 press SELECT
 wait 30
-# body list (focus Earth): EARTH 94-106, MOON 106-118
-# BODIES tab, then the second body row (the focus body: list rows 49-60, 60-71, ...)
-touch 278 41 3
+# BODIES list, the Moon row
+touch 78 228 3
 wait 4
-touch 230 65 3
+touch 60 136 3
 wait 120
 shot ap_moon_panel
-touch 238 59 3
+touch 225 228 3
 wait 30
 shot ap_moon_started
 cmd apstate

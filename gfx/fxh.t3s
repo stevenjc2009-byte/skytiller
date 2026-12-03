@@ -1,4 +1,4 @@
---atlas -f rgba8888 -z auto
+--atlas -f rgba8888 -z auto --border edge
 fxh/canopy_semi.png
 fxh/canopy_full.png
 fxh/canopy_lines.png

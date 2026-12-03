@@ -16,7 +16,7 @@ cmd bp_drop 0 -2.7
 cmd bp_pick lumen
 cmd bp_drop 0 -5.6
 wait 6
-press X
+touch 296 226
 wait 40
 # pause -> SAVE (second item)
 press START

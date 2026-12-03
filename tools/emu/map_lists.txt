@@ -1,0 +1,26 @@
+# Map lists (BODIES, CRAFTS) and a message over an open map: nothing may overlap.
+wait 90
+cmd navcraft
+wait 20
+cmd orbit Earth 80000
+wait 30
+press SELECT
+wait 40
+touch 78 228 3
+wait 20
+shot ml_bodies
+touch 78 228 3
+wait 20
+touch 28 228 3
+wait 20
+shot ml_crafts
+touch 28 228 3
+wait 20
+cmd apstop
+cmd node new
+wait 20
+shot ml_node
+touch 225 228 3
+wait 20
+shot ml_message
+quit

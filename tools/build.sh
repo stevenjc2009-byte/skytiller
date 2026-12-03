@@ -8,6 +8,7 @@
 #                                 skytiller-autotest-<tag>.*, build/{autotest,release,cia}-<tag>);
 #                                 keeps skytiller.3dsx/.cia/.smdh, skytiller-autotest.3dsx, the
 #                                 untagged -platonly build and every other file
+#   PRIVATE=1 sh tools/build.sh   same, with the server from private/server.h built in: skytiller-private.*
 #   PLATFORM_ONLY=1 sh tools/build.sh   skip source/sim (outputs *-platonly.*)
 #   TAG=-builder sh tools/build.sh autotest   private build dirs/outputs (one TAG per agent)
 #
@@ -23,7 +24,7 @@ if [ "$1" = "clean-variants" ]; then
     for f in build-out/skytiller-*.3dsx build-out/skytiller-*.cia build-out/skytiller-*.smdh build-out/skytiller-*.elf; do
         [ -f "$f" ] || continue
         case "$f" in
-            build-out/skytiller-autotest.*|build-out/skytiller-platonly.*|build-out/skytiller-autotest-platonly.*) continue ;;
+            build-out/skytiller-autotest.*|build-out/skytiller-platonly.*|build-out/skytiller-private.*|build-out/skytiller-autotest-platonly.*) continue ;;
         esac
         rm -f "$f" && echo "removed $f"
     done
@@ -43,7 +44,7 @@ if [ "$SKYTILLER_IN_DKP" != "1" ]; then
     DKP_BASH=/c/devkitPro/msys2/usr/bin/bash.exe
     [ -x "$DKP_BASH" ] || DKP_BASH="C:/devkitPro/msys2/usr/bin/bash.exe"
     exec "$DKP_BASH" -lc "cd '$ROOT' && SKYTILLER_IN_DKP=1 DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM \
-        PLATFORM_ONLY='$PLATFORM_ONLY' TAG='$TAG' ICON_PNG='$ICON_PNG' BANNER_PNG='$BANNER_PNG' \
+        PLATFORM_ONLY='$PLATFORM_ONLY' PRIVATE='$PRIVATE' TAG='$TAG' ICON_PNG='$ICON_PNG' BANNER_PNG='$BANNER_PNG' \
         BANNER_WAV='$BANNER_WAV' sh tools/build.sh $*"
 fi
 export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM
@@ -59,6 +60,10 @@ BANNER_WAV="${BANNER_WAV:-assets/banner.wav}"
 MAKEOPTS=""
 SUFFIX=""
 if [ "$PLATFORM_ONLY" = "1" ]; then MAKEOPTS="PLATFORM_ONLY=1"; SUFFIX="-platonly"; fi
+if [ "$PRIVATE" = "1" ]; then
+    [ -f private/server.h ] || { echo "PRIVATE=1 needs private/server.h" >&2; exit 1; }
+    MAKEOPTS="$MAKEOPTS PRIVATE=1"; SUFFIX="$SUFFIX-private"
+fi
 if [ -n "$TAG" ]; then MAKEOPTS="$MAKEOPTS TAG=$TAG"; SUFFIX="$SUFFIX$TAG"; fi
 
 if [ "$1" = "clean" ]; then

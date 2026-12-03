@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "flight.h"
+#include "netplay.h"
 #include "flight_fmt.h"
 #include "worldsave_fmt.h"
 #include "../gfx/draw.h"
@@ -24,8 +25,9 @@ int flight_cam_index(void) {
     g_fl.camUid = 0;
     if (w->active >= 0 && w->active < WORLD_MAX_CRAFTS && w->crafts[w->active].alive)
         return w->active;
+    if ((i = netplay_riding()) >= 0) return i;   // my craft is docked to the other player's, who flies
     for (i = 0; i < WORLD_MAX_CRAFTS; i++)  // active gone (crash): watch any piece left
-        if (w->crafts[i].alive) return i;
+        if (w->crafts[i].alive && !w->crafts[i].remote) return i;
     return -1;
 }
 
@@ -40,18 +42,17 @@ void flight_view_fit_zoom(void) {
 
 void flight_cycle_target(void) {
     const World *w = &g_game.world;
-    int cur = flight_cam_index(), i, k;
+    int cur = flight_cam_index(), i, k, own = w->active;
     char buf[40], nm[16];
-    if (cur < 0 || w->active < 0) return;
+    if (g_game.online && !flight_active_ok()) own = netplay_riding();   // docked to the other player's craft
+    if (cur < 0 || own < 0) return;
     for (k = 1; k <= WORLD_MAX_CRAFTS; k++) {
         const Craft *c;
         i = (cur + k) % WORLD_MAX_CRAFTS;
         c = &w->crafts[i];
         if (!c->alive) continue;
-        if (i != w->active &&
-            v2d_len(v2d_sub(c->pos, w->crafts[w->active].pos)) > TARGET_RANGE)
-            continue;
-        g_fl.camUid = i == w->active ? 0 : c->uid;
+        if (i != own && v2d_len(v2d_sub(c->pos, w->crafts[own].pos)) > TARGET_RANGE) continue;
+        g_fl.camUid = i == own ? 0 : c->uid;
         // Short accent-coloured notice named like the VIEW button that triggers it.
         wsfmt_display_name(nm, (int)sizeof nm, c->name, "CRAFT");
         snprintf(buf, sizeof buf, "VIEW: %s", nm);
@@ -179,6 +180,7 @@ void flight_view_draw(void) {
             craftdraw_craft(&g_fl.cam, c, w->time, CD_FLAMES | CD_PLASMA);
         }
     }
+    craftdraw_shards(&g_fl.cam, w);
     planetdraw_sea_front();   // water over what floats or sank
     fx_draw_front(&g_fl.cam, w->time);
 }

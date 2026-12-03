@@ -52,8 +52,16 @@ void bl_tab_rect(int c, float *x, float *y, float *w, float *h);
 // Category tab under (x,y), or -1.
 int bl_tab_hit(float x, float y);
 
-// Parts of category `cat` the builder offers, in catalogue order. Returns count.
+// Parts of category `cat` the builder offers, sorted by size class (then kind, then mass).
+// Returns count.
 int bl_cat_parts(int cat, int *out, int max);
+
+// Gesture of a touch that started on a part-list row, from how far the stylus has moved since
+// touch-down: a vertical drag scrolls the list, a sideways drag (|dx| > |dy|) pulls the part out
+// of it. Decided once, at BL_GESTURE_PX of movement; a tap (never reaches it) only selects.
+#define BL_GESTURE_PX 6
+enum { BLG_UNDECIDED = 0, BLG_SCROLL, BLG_PULL };
+int bl_grid_gesture(int dx, int dy);
 
 // Grid cell i's rectangle (screen px) for a scroll offset (px, >= 0).
 void bl_grid_cell(int i, float scroll, float *x, float *y, float *w, float *h);

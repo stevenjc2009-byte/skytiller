@@ -137,7 +137,7 @@ def assemble(g, ppm, xf):
     for left in (True, False):  # closed fairing = 2 halves, cap 2 m + body below (as the renderer does)
         hx = cx - 0.5 if left else cx + 0.5
         put('fshell2_cap', hx, top, flip=not left, size=(1.0, 2.0))
-        put('fshell2_body', hx, top + 2.0, flip=not left, size=(1.0, shell_h - 2.0))
+        put('fshell2_body', hx, top + 2.0, flip=not left, size=(1.0, shell_h - 1.95))
     y = stack(['fairing_2', 'tank_2x4', 'eng_heron', 'decoupler_2'], cx, top + shell_h)
     booster_core(cx, y)
     return out

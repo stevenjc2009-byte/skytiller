@@ -16,6 +16,7 @@ typedef enum {
     FXT_SMOKE = 0,   // exhaust smoke: soft grey-brown, widens + fades (back)
     FXT_PUFF,        // separation / chute / dust puff (back)
     FXT_BILLOW,      // explosion smoke billow, dark (back)
+    FXT_DUST,        // ground dust blown sideways by an engine; gone at once when it stops (back)
     FXT_FLASH,       // white-yellow flash (front, additive)
     FXT_FIREBALL,    // 6-frame explosion sprite (front)
     FXT_SPARK,       // hot spark, stretched along velocity (front, additive)

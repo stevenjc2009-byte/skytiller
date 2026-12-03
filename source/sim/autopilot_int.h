@@ -18,6 +18,10 @@ double ap_heading_of(Vec2d d);
 double ap_off(const Craft *c, Vec2d d);
 // Turn toward rotation `target` (wheels + gimbal at `throttle`); fills rotInput/sas/heading.
 void ap_steer(const Craft *c, double target, double throttle, ApControl *k);
+// Same, turning along with a target that spins at wFF rad/s (always writes rotInput).
+void ap_steer_w(const Craft *c, double target, double wFF, double throttle, ApControl *k);
+// Time (s) a half turn takes.
+double ap_flip_time(const Craft *c);
 // Full-throttle vacuum thrust of the burning / ready engines (N) and acceleration (m/s^2).
 double ap_accel(const Craft *c);
 // 1 = some engine can burn now (active with fuel).
@@ -42,6 +46,15 @@ void ap_mcc_burn(Autopilot *ap, const World *w, const Craft *c, double dt, ApCon
 void ap_capture(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
 // Maneuver node run (autopilot_node.c).
 void ap_node(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
+// Docking run (autopilot_dock.c, dockap_close.c, dockap_plan.c).
+void ap_dock(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
+void ap_dock_close(Autopilot *ap, const World *w, const Craft *c, const Craft *b, double dt, ApControl *k);
+// Plan the transfer: one slice a frame. Returns 1 when finished (ds->bestCost < 1e29 = found one).
+int dockap_plan_step(Autopilot *ap, const World *w, const Craft *c, const Craft *b);
+// Lambert burn from the craft's state at time now+lead to the standoff point at ds->tArr. 0 = none.
+int dockap_solve_leg(const Autopilot *ap, const World *w, const Craft *c, const Craft *b, double lead, double T, Vec2d *dv1, Vec2d *dv2);
+// "420 M" / "12.5 KM" for status lines.
+void dockap_fmt_dist(char *out, int len, double m);
 // Set phase / abort / status helpers (autopilot.c).
 void ap_set_phase(Autopilot *ap, const World *w, ApPhase ph);
 void ap_abort(Autopilot *ap, const char *why);

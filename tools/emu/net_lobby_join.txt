@@ -1,0 +1,31 @@
+# net_lobby_join.txt - joins a real PC server (start it first, e.g.
+#   skytiller-server --port 25592 --code SECRET) and photographs the joined lobby, then the leave question.
+#   py -3 tools/emu/run_autotest.py build-out/skytiller-autotest-n5.3dsx tools/emu/net_lobby_join.txt 120
+wait 40
+cmd scene menu
+wait 10
+cmd net_set name
+cmd net_set code SECRET
+cmd net_join 127.0.0.1:25592 SECRET
+cmd net_wait 15
+cmd net_status
+cmd scene netlobby
+wait 30
+shot lobby_joined
+# LEAVE button, then the question
+touch 160 209
+wait 15
+shot lobby_leave_ask
+# STAY
+touch 230 160
+wait 15
+cmd net_status
+shot lobby_stayed
+# LEAVE for real
+touch 160 209
+wait 10
+touch 90 160
+wait 30
+cmd net_status
+shot lobby_left
+quit

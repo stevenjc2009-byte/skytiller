@@ -1,0 +1,128 @@
+# bld_buttons.txt - every bottom-screen builder control by real touch, plus the R1 gestures.
+# Craft (sym on): pod (0,0), tank 2x8 (0,-4.7), Heron (0,-9.4), lamps (+-1.25,-3) -> px right 242,78 left 212,78.
+# Strip: SYM OFF (22,226) SYM ON (66,226) FLIP (108,226). Bar: + (69,226) - (114,226) UNDO (160,226)
+# REDO (205,226) STAGES (250,226) GO (296,226). Zoom + (283,13) - (259,13) menu (307,13).
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -4.7
+cmd bp_pick heron
+cmd bp_drop 0 -9.4
+cmd bp_pick lamp
+cmd bp_drop 1.25 -3
+wait 6
+cmd bp_stats
+cmd bp_stats
+shot bld_b_start
+# a tap on a list cell only shows info (no part placed, nothing carried)
+log TAP-LIST
+touch 22 107
+wait 6
+shot bld_b_tap_info
+cmd bp_stats
+# a tap on empty build area places nothing
+log TAP-EMPTY
+touch 300 120
+wait 4
+cmd bp_stats
+# a vertical drag on the list scrolls it, places nothing
+log LIST-SCROLL
+drag 60 150 60 80 15
+wait 6
+shot bld_b_list_scrolled
+cmd bp_stats
+# a drag that starts on a list cell and goes sideways pulls the part out: a SIDE part (nose tab) onto the tank
+log PULL-OUT
+touch 16 33
+wait 4
+shot bld_b_pull_before
+drag 66 150 243 112 20
+wait 6
+shot bld_b_pull_after
+cmd bp_stats
+# SYM OFF / SYM ON buttons
+log SYM-OFF
+touch 22 226
+wait 4
+cmd bp_stats
+shot bld_b_sym_off
+log SYM-ON
+touch 66 226
+wait 4
+cmd bp_stats
+# tiny part: grab the right lamp 2 px off its centre, drop it on the list -> both lamps go (sym on)
+log LAMP-DELETE-SYM-ON
+cmd bp_where 1.25 -3
+drag 243 80 60 120 20
+wait 8
+cmd bp_stats
+shot bld_b_lamp_deleted
+# UNDO brings both back, REDO deletes again
+log UNDO
+touch 160 226
+wait 6
+cmd bp_stats
+log REDO
+touch 205 226
+wait 6
+cmd bp_stats
+log UNDO-AGAIN
+touch 160 226
+wait 6
+cmd bp_stats
+# FLIP: select the engine, FLIP button
+cmd bp_select 0 -9.4
+wait 4
+shot bld_b_selected
+log FLIP
+touch 108 226
+wait 6
+cmd bp_stats
+# zoom + / - and the menu button
+log ZOOM
+cmd bp_stats
+touch 283 13
+wait 6
+cmd bp_stats
+touch 259 13
+wait 6
+cmd bp_stats
+log MENU
+touch 307 13
+wait 6
+shot bld_b_menu
+touch 160 39
+wait 6
+# a pan drag on empty build area moves the view only
+log PAN
+cmd bp_stats
+drag 160 200 190 180 15
+wait 4
+cmd bp_stats
+cmd bp_stats
+# STAGES: open, + and -, close
+log STAGES
+touch 250 226
+wait 6
+shot bld_b_stages
+touch 33 226
+wait 6
+cmd bp_stats
+touch 98 226
+wait 6
+cmd bp_stats
+touch 250 226
+wait 6
+shot bld_b_stages_closed
+# GO launches
+log GO
+touch 296 226
+wait 40
+shot bld_b_go
+wait 6
+quit

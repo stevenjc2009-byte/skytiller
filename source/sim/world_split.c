@@ -3,6 +3,8 @@
 #include <string.h>
 #include "staging.h"
 #include "dock.h"
+#include "debris.h"
+#include "collide_craft.h"
 #include "simint.h"
 
 #define CULL_DIST 30000.0
@@ -28,6 +30,8 @@ int world_split(World *w, int ci, int *partCraft) {
     n = c->nparts;
     if (partCraft)
         for (i = 0; i < n; i++) partCraft[i] = -1;
+    if (c->remote) { c->needSplit = 0; return 0; }   // its owner splits it
+    debris_shatter(w, ci);   // open solar wings / antennas that broke fly off as pieces
     c->needSplit = 1;   // held until the end: world_add_craft never evicts the craft being split
     crew_sync(c);       // crew leave with the piece their pod is on (Part.seated)
     sim_label(c, lab, 0);
@@ -53,6 +57,7 @@ int world_split(World *w, int ci, int *partCraft) {
         mainRoot = roots[best];
     }
     hadCmd = craft_has_command(c) || c->kind == CRAFT_ROCKET;
+    if (nroots > 1) collide_craft_mark(c);   // the pieces pass through each other for a moment
     src = *c;
     crewLeft = src.crew;
     for (j = 0; j < nroots; j++) {
@@ -154,7 +159,7 @@ void world_cull(World *w) {
         Craft *c = &w->crafts[i];
         if (!c->alive) continue;
         if (c->nparts <= 0) { c->alive = 0; continue; }
-        if (i == w->active || c->kind != CRAFT_DEBRIS || c->onRails || !act || !act->alive)
+        if (i == w->active || c->remote || c->kind != CRAFT_DEBRIS || c->onRails || !act || !act->alive)
             continue;
         if (v2d_len(v2d_sub(c->pos, act->pos)) > CULL_DIST) c->alive = 0;
     }
@@ -164,7 +169,7 @@ int world_clear_debris(World *w) {
     int i, n = 0;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         Craft *c = &w->crafts[i];
-        if (!c->alive || i == w->active || c->kind != CRAFT_DEBRIS || c->needSplit) continue;
+        if (!c->alive || i == w->active || c->remote || c->kind != CRAFT_DEBRIS || c->needSplit) continue;
         c->alive = 0;
         n++;
     }

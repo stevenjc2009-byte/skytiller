@@ -1,58 +1,97 @@
-# NAVIGATE TO (map): two-stage craft in a low Earth orbit, open the map, tap the Moon in
-# the body list -> the panel shows the transfer numbers; FIT ORBIT shows the burn point and
-# the path after the burn on the top screen; B closes the panel. Then Mars from the list,
-# the Sun (refused), Earth (already there) and a tap on empty space (closes).
+# NAVIGATE TO (map): two-stage craft in a low Earth orbit, open the map, pick the Moon in
+# the BODIES list: the numbers on the top screen, burn point and path on the map, FLY HERE
+# below. B closes it. Then Mars, the Sun (refused), Earth (already there), a tap closes.
+# Then the map from the ground, round the Moon and on the way out of Earth's pull.
 cmd demo twostage
 wait 20
 cmd orbit Earth 80000
 wait 30
+cmd autopilot on
 press SELECT
 wait 30
 shot nav_map_before
-# body list (BODIES tab, focus Earth): EARTH 49-60, MOON 60-71, SUN 71-82
-# BODIES tab, then the second body row (the focus body: list rows 49-60, 60-71, ...)
-touch 278 41 3
-wait 4
-touch 230 65 3
+touch 78 228 3
+wait 6
+shot nav_list
+touch 60 136 3
 wait 90
 shot nav_moon_panel
-touch 270 201 3
-wait 20
-shot nav_moon_burnpoint
+hold L 40
+release L
+wait 10
+shot nav_moon_far
 cmd fstate
 press B
 wait 10
 shot nav_closed
-# Mars: NEXT BODY until Mars is focused (Earth home list: Earth Moon Sun Mercury Venus Mars ...)
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 10
-shot nav_mars_focus
-cmd nav Mars
+touch 78 228 3
+wait 6
+touch 60 192 3
 wait 120
 shot nav_mars_panel
-touch 270 201 3
+cmd mapfocus Sun
 wait 20
-shot nav_mars_burnpoint
-# Sun: refused with a reason
+shot nav_mars_far
 cmd nav Sun
 wait 30
 shot nav_sun_refused
-# already orbiting the target: no burn rows, no burn marker
 cmd nav Earth
 wait 30
 shot nav_already_there
-# tap empty space (header) closes it
 cmd nav Moon
 wait 30
-touch 160 16 3
+touch 160 60 3
 wait 10
 shot nav_tap_close
+press SELECT
+wait 20
+# round the Moon
+cmd orbit Moon 50000
+wait 30
+press SELECT
+wait 30
+shot st_moon
+hold R 90
+release R
+wait 5
+shot st_moon_close
+press SELECT
+wait 20
+# on the way out
+cmd orbit Earth 80000
+wait 20
+cmd vel 4200 0
+wait 20
+press SELECT
+wait 30
+shot st_escape
+hold L 60
+release L
+wait 5
+shot st_escape_far
+press SELECT
+wait 20
+# on the ground
+cmd land Earth
+wait 90
+press SELECT
+wait 30
+shot st_landed
+touch 142 228 3
+wait 5
+shot st_landed_focus
+hold R 300
+release R
+wait 5
+shot st_landed_close
+hold CPAD_LEFT 40
+release CPAD_LEFT
+wait 5
+shot st_landed_pan
+drag 160 100 60 60 20
+wait 5
+shot st_landed_drag
+touch 142 228 3
+wait 5
+shot st_landed_back
 quit

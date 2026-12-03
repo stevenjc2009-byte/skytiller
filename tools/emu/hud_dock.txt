@@ -1,0 +1,18 @@
+# hud_dock: docking readout, systems tab with undock/crew
+cmd dockcraft
+wait 20
+cmd tp Earth orbit
+wait 30
+cmd zoom 14
+cmd dockspawn 25 0.5
+wait 30
+shot hud_dock_far
+cmd dockspawn 2.5 0.5
+wait 30
+shot hud_dock_near
+wait 300
+shot hud_docked
+touch 67 212 2
+wait 15
+shot hud_dock_systems
+quit

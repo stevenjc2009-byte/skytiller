@@ -171,7 +171,7 @@ TEST(blueprint_spawn_on_pad) {
     Craft bp, c;
     int i, fuelOk = 1;
     tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 7);
+    blueprint_spawn(&bp, &c, 0.0, 7, 0);
     CHECK(c.alive && c.kind == CRAFT_ROCKET && c.uid == 7);
     CHECK(c.soi == BODY_EARTH);
     CHECK(c.crew == 1);

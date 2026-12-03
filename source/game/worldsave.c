@@ -51,6 +51,7 @@ static void save_done(bool ok, int slot) {
 
 int worldsave_save(int slot) {
     if (slot < 0 || slot >= WORLDSAVE_FILES) return -1;
+    if (g_game.online) return -1;   // a shared world is never a single player save
     int manual = slot < WORLDSAVE_SLOTS;   // AUTO / QUICK leave worldSlot and savedTime alone
 #ifdef __3DS__
     double t0 = timing_seconds();   // encode + queue cost on the main thread (the SD write is on the worker)
@@ -115,6 +116,7 @@ int worldsave_load(int slot) {
 }
 
 int worldsave_load_buf(int slot, const void *buf, size_t n) {
+    if (g_game.online) return -1;   // never over a shared world (a read asked for before the session began)
     if (slot < 0 || slot >= WORLDSAVE_FILES || !buf) return -1;
     World *w = (World *)malloc(sizeof(World));
     if (!w) return -1;
@@ -133,6 +135,7 @@ int worldsave_load_buf(int slot, const void *buf, size_t n) {
         if (w->crafts[i].alive && craft_relayout(&w->crafts[i]))
             log_printf("worldsave: craft %d re-stacked", i);
     if (bp.nparts > 0) blueprint_layout(&bp);
+    w->serial = world_new_serial();
     g_game.world = *w;
     g_game.launched = bp;
     g_game.flightActive = 1;

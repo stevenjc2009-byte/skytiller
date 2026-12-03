@@ -20,7 +20,6 @@ wait 4
 shot bld_taper_pod_bare
 cmd bp_pick fin
 # ghost over the pod's right side, near the top (local 1.0, 0.5 -> px 262, 88 at scale 35.3)
-drag 262 88 60 88 1
 wait 6
 shot bld_taper_ghost_fin
 cmd bp_stats
@@ -41,7 +40,6 @@ touch 283 13
 wait 4
 cmd bp_pick lander legs
 # ghost near the tank's lower right (local 1.4,-4.2 -> px 262, 161 at scale 25.2)
-drag 262 161 60 161 1
 wait 6
 shot bld_taper_ghost_legs
 cmd bp_drop 1.4 -4.2

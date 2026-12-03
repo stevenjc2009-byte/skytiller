@@ -94,7 +94,7 @@ TEST(fair_fill_sets_launch_fuel_and_dv) {
     CHECK(n1 >= 1 && n1 == n2);
     CHECK_MSG(dvH[0] > 0.0f && dvH[0] < dvF[0] * 0.8f, "dv full %.0f half %.0f", (double)dvF[0],
               (double)dvH[0]);
-    blueprint_spawn(&bp, &live, 0.0, 1);
+    blueprint_spawn(&bp, &live, 0.0, 1, 0);
     t = tf_find(&live, P_TANK_2x4);
     CHECK(t >= 0 && fabsf(live.parts[t].fuel - 0.5f * part_capacity(P_TANK_2x4)) < 0.01f);
     part_set_fill(&bp.parts[1], 1.7f);   // clamped

@@ -93,8 +93,11 @@ Vec2d flight_cam_jump(Vec2d prevPos, Vec2d prevVel, Vec2d pos, Vec2d vel, double
 
 double flight_cam_jump_min(double dtw) { return 0.1 + 100.0 * dtw * dtw; }
 
+#define CAM_EASE_MAX 5000.0   // m: from further away the view goes straight there
+
 Vec2d flight_cam_ease(Vec2d off, float dt) {
     double k = exp(-(double)dt / 0.08);
+    if (v2d_len(off) > CAM_EASE_MAX) return v2d(0.0, 0.0);
     off = v2d_scale(off, k);
     if (v2d_len(off) < 0.03) off = v2d(0.0, 0.0);
     return off;
@@ -166,6 +169,11 @@ int flight_event_text(const World *w, const WorldEvent *e, int stagedNum, char *
     case EV_BURNUP:
         if (!mine) return 0;
         snprintf(buf, (size_t)n, "PART BURNED UP");
+        return 1;
+    case EV_SHATTER:
+        if (!mine) return 0;
+        snprintf(buf, (size_t)n, (e->part >= 0 && e->part < P_COUNT && g_parts[e->part].kind == PK_ANTENNA)
+                                     ? "ANTENNA SNAPPED OFF" : "SOLAR PANEL BROKE OFF");
         return 1;
     case EV_EXPLODE:
         if (!mine) return 0;
@@ -265,4 +273,20 @@ void ffmt_ec_rate(char *buf, int n, double rate) {
     if (a < 0.05) snprintf(buf, (size_t)n, "0/s");
     else if (a < 9.95) snprintf(buf, (size_t)n, "%c%.1f/s", rate < 0.0 ? '-' : '+', a);
     else snprintf(buf, (size_t)n, "%c%.0f/s", rate < 0.0 ? '-' : '+', a);
+}
+
+#define SPEED_SURFACE_AIRLESS_ALT 5000.0   // m: no air - "near the ground" below this
+
+double ffmt_hud_speed(double vBody, double alt, double atmoHeight, int onGround, int *surface) {
+    // Bodies do not spin (resources.h), so the speed relative to the ground and the orbital
+    // speed are the same vector length; only the choice of which one the HUD means differs.
+    int surf = onGround || (atmoHeight > 0.0 ? alt < 0.5 * atmoHeight : alt < SPEED_SURFACE_AIRLESS_ALT);
+    if (surface) *surface = surf;
+    return vBody;
+}
+
+void ffmt_speed_big(char *buf, int n, double v) {
+    double a = fabs(v);
+    if (a > 99999.0) a = 99999.0;   // never wider than "99999 m/s" (9 big glyphs)
+    snprintf(buf, (size_t)n, "%.0f m/s", a);
 }

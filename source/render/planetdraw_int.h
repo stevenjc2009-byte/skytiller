@@ -80,6 +80,8 @@ void pd_sea_span(const PdView *v, double ra, double rb, double Rs, Vec2f ga, Vec
                  float lit);
 // planetdraw_pad.c: Earth launch pad + tower (rel = body centre - camera).
 void pd_draw_pad(const PdView *v, Vec2d rel);
+// How much of a star at (x, y) is left (1 = all) in the Sun's glow: centre x, y, radius px, strength.
+float pd_glow_fade(const float glow[4], float x, float y);
 // Gouraud triangle / convex quad a-b-c-d with per-corner colours (budget aware).
 void pd_tri(Vec2f a, uint32_t ca, Vec2f b, uint32_t cb, Vec2f c, uint32_t cc);
 void pd_quad(Vec2f a, uint32_t ca, Vec2f b, uint32_t cb, Vec2f c, uint32_t cc, Vec2f d, uint32_t cd);

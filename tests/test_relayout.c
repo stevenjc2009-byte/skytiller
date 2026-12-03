@@ -19,7 +19,7 @@ TEST(relayout_noop_when_sizes_match) {
     Craft bp, c, before;
     int i, same = 1;
     tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     c.alive = 1;
     before = c;
     CHECK(craft_relayout(&c) == 0);
@@ -37,7 +37,7 @@ TEST(relayout_restacks_old_engine_and_keeps_bottom) {
     float lo0, want;
     double px0, py0;
     tf_ref2(&bp);
-    blueprint_spawn(&bp, &c, 0.0, 1);
+    blueprint_spawn(&bp, &c, 0.0, 1, 0);
     c.alive = 1;
     heron = tf_find(&c, P_ENG_HERON);
     tank = tf_find(&c, P_TANK_2x8);

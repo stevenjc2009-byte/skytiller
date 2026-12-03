@@ -14,37 +14,6 @@ static int s_hiPart = -1, s_hiStage = -1;
 
 void craftdraw_set_highlight(int partIndex, int stage) { s_hiPart = partIndex; s_hiStage = stage; }
 
-// ---- sprite lookup -------------------------------------------------------
-#define CD_NAMES 48
-static struct { const char *name; int idx; } s_named[CD_NAMES];
-static int s_nnamed;
-static int s_partSpr[P_COUNT];
-static int s_partSprReady;
-
-int cd_sprite(const char *name) {
-    int i, idx;
-    for (i = 0; i < s_nnamed; i++)
-        if (s_named[i].name == name || strcmp(s_named[i].name, name) == 0) return s_named[i].idx;
-    idx = spr_parts_find(name);
-    if (idx >= gfx_sheet_count(SHEET_PARTS)) idx = -1;
-    if (s_nnamed < CD_NAMES) { s_named[s_nnamed].name = name; s_named[s_nnamed].idx = idx; s_nnamed++; }
-    return idx;
-}
-
-int cd_part_sprite(int def) {
-    if (def < 0 || def >= P_COUNT) return -1;
-    if (!s_partSprReady) {
-        int n = gfx_sheet_count(SHEET_PARTS);
-        for (int i = 0; i < P_COUNT; i++) {
-            int k = g_parts[i].sprite ? spr_parts_find(g_parts[i].sprite) : -1;
-            s_partSpr[i] = (k >= 0 && k < n) ? k : -1;
-        }
-        s_partSprReady = n > 0;   // retry later if the atlas was not loaded yet
-        if (!s_partSprReady) return -1;
-    }
-    return s_partSpr[def];
-}
-
 // ---- transforms ------------------------------------------------------------
 void cd_ctx_init(CdCtx *x, const Camera *cam, const Craft *c, double t, int flags) {
     double ang, crs, srn;
@@ -132,8 +101,10 @@ void cd_native(const CdCtx *x, int spr, float lx, float ly, float w, float h, fl
                int flip, uint32_t tint) {
     if (spr >= 0) {
         Vec2f s = cd_pt(x, lx, ly);
-        float k = x->scale / PARTS_PX_PER_M;
-        draw_sprite(SHEET_PARTS, spr, s.x, s.y, flip ? 1.0f - px : px, py, x->srot, k, k, tint, flip != 0);
+        float k = x->scale / PARTS_PX_PER_M, sw, sh;
+        draw_sprite_size(SHEET_PARTS, spr, &sw, &sh);
+        draw_sprite(SHEET_PARTS, spr, s.x, s.y, flip ? 1.0f - px : px, py, x->srot, k,
+                    sh > 0.0f ? k + CD_SEAM_PX / sh : k, tint, flip != 0);
         return;
     }
     cd_box(x, -1, lx, ly, w, h, px, py, flip, tint, 0.0f);
@@ -210,7 +181,7 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
         return;
     case PK_TANK:
         if (p->sizeW > 0.0f || p->sizeH > 0.0f) {
-            cd_box(x, tank_sprite(p), p->x, p->y, pw, ph, 0.5f, 0.5f, 0, tint, 0.0f);
+            cd_box(x, tank_sprite(p), p->x, p->y, pw, ph + CD_SEAM_PX / x->scale, 0.5f, 0.5f, 0, tint, 0.0f);
             return;
         }
         break;
@@ -271,14 +242,6 @@ static void draw_rest(const CdCtx *x, int flags) {
             draw_part_body(x, p, part_tint(x, p, i));
         }
     }
-    for (i = 0; i < c->nparts; i++) {
-        const Part *p = &c->parts[i];
-        int k = g_parts[p->def].kind;
-        if (p->state & PS_DESTROYED) continue;
-        // Shell halves go over the payload they cover (the old built-in shell: Part.aux).
-        if (k == PK_SHELL || (k == PK_FAIRING && !(p->state & (PS_ACTIVE | PS_HALF)) && p->aux > 0.0f))
-            cd_draw_shell(x, p, part_tint(x, p, i));
-    }
     // Engine shrouds: a decoupler's skirt drawn over the engine it covers (or left empty once fired).
     for (i = 0; i < c->nparts; i++) {
         const Part *p = &c->parts[i];
@@ -288,7 +251,15 @@ static void draw_rest(const CdCtx *x, int flags) {
         H = part_shroud_h(c, i);
         if (H <= 0.0f) continue;
         cd_box(x, cd_sprite(d->w < 0.9f ? "shroud_0" : d->w < 1.6f ? "shroud_1" : d->w < 2.5f ? "shroud_2" : "shroud_3"), p->x,
-               p->y + d->h * 0.5f, d->w, H, 0.5f, 1.0f, 0, part_tint(x, p, i), 0.0f);
+               p->y + d->h * 0.5f, d->w, H + CD_SEAM_PX / x->scale, 0.5f, 1.0f, 0, part_tint(x, p, i), 0.0f);
+    }
+    for (i = 0; i < c->nparts; i++) {
+        const Part *p = &c->parts[i];
+        int k = g_parts[p->def].kind;
+        if (p->state & PS_DESTROYED) continue;
+        // Shell halves go last, over the payload (and its engine shrouds) they cover (the old built-in shell: Part.aux).
+        if (k == PK_SHELL || (k == PK_FAIRING && !(p->state & (PS_ACTIVE | PS_HALF)) && p->aux > 0.0f))
+            cd_draw_shell(x, p, part_tint(x, p, i));
     }
     cd_draw_rcs(x);
     if (c->kind == CRAFT_ASTRONAUT && !(flags & CD_LOCAL)) cd_draw_jetpack(x);

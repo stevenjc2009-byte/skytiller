@@ -7,20 +7,23 @@
 
 #define DEPTH 0.5f
 
-static int s_count, s_dropped;
+static int s_count, s_dropped, s_keep;
 
 void draw_reset_count(void)
 {
     s_count = 0;
     s_dropped = 0;
+    s_keep = 0;
 }
+
+void draw_keep_ui(bool on) { s_keep = on ? DRAW_UI_KEEP : 0; }
 
 int draw_count(void) { return s_count; }
 int draw_dropped(void) { return s_dropped; }
 
 bool draw_reserve(int n)
 {
-    if (s_count + n > DRAW_BUDGET) {
+    if (s_count + n > DRAW_BUDGET - s_keep) {
         s_dropped += n;
         limit_hit(LIM_DRAW, n);
         return false;

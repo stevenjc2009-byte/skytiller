@@ -1,0 +1,90 @@
+# drill_rcs.txt - close-ups: drills digging in the ground, RCS sprays, the last demo crafts
+cmd nohud 1
+cmd demo show3
+wait 60
+cmd land Moon
+wait 200
+cmd zoom 40
+wait 60
+shot dr_s_closed
+cmd toggle 21
+wait 40
+shot dr_s_half
+wait 120
+shot dr_s_a
+wait 5
+shot dr_s_b
+wait 5
+shot dr_s_c
+cmd demo show7
+wait 60
+cmd land Mars
+wait 200
+cmd zoom 30
+cmd toggle 21
+wait 170
+shot dr_l_a
+wait 5
+shot dr_l_b
+wait 5
+shot dr_l_c
+cmd demo show1
+wait 60
+cmd orbit Earth 400000
+wait 120
+cmd zoom 40
+cmd rcs
+wait 30
+hold CPAD_RIGHT
+wait 12
+shot rcs_1_right
+release ALL
+hold CPAD_UP
+wait 12
+shot rcs_1_up
+release ALL
+hold L
+wait 10
+shot rcs_1_turn
+release ALL
+cmd demo show2
+wait 60
+cmd orbit Earth 400000
+wait 120
+cmd zoom 40
+cmd rcs
+wait 30
+hold CPAD_RIGHT
+wait 12
+shot rcs_2_right
+release ALL
+hold CPAD_DOWN
+wait 12
+shot rcs_2_down
+release ALL
+hold R
+wait 10
+shot rcs_2_turn
+release ALL
+cmd demo maxparts
+wait 120
+shot dm_max
+cmd demo fairing
+wait 120
+shot dm_fair
+cmd tp Mars land
+wait 200
+cmd zoom 14
+wait 60
+shot v_mars
+cmd tp Venus land
+wait 200
+cmd zoom 14
+wait 60
+shot v_venus
+cmd demo lander_top
+wait 60
+cmd land Earth
+wait 200
+shot v_daysky
+quit

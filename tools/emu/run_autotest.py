@@ -24,10 +24,12 @@ from pathlib import Path
 
 from PIL import Image
 
-AZAHAR = Path("C:/Program Files/Azahar/azahar.exe")
-AZ_ROOT = Path.home() / "AppData/Roaming/Azahar"
+# SKYTILLER_AZ = folder of a portable Azahar (its own user/ folder): runs side by side with the main one.
+PORTABLE = os.environ.get("SKYTILLER_AZ", "")
+AZAHAR = Path(PORTABLE).resolve() / "azahar.exe" if PORTABLE else Path("C:/Program Files/Azahar/azahar.exe")
+AZ_ROOT = Path(PORTABLE).resolve() / "user" if PORTABLE else Path.home() / "AppData/Roaming/Azahar"
 CONFIG = AZ_ROOT / "config/qt-config.ini"
-DESKTOP = "skytiller_test"
+DESKTOP = "skytiller_test" + (f"_{Path(PORTABLE).name}" if PORTABLE else "")
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 u32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -82,9 +84,9 @@ STILL_ACTIVE = 259
 
 
 def azahar_cpu() -> dict:
-    """{pid: CPU seconds used} of every azahar.exe."""
+    """{pid: CPU seconds used} of every azahar.exe but's own play copy (separate folder and settings)."""
     out = subprocess.run(["powershell", "-NoProfile", "-Command",
-                          "Get-CimInstance Win32_Process -Filter \"Name='azahar.exe'\" | ForEach-Object { "
+                          "Get-CimInstance Win32_Process -Filter \"Name='azahar.exe'\" | Where-Object { $_.ExecutablePath -notlike '*play-azahar*' } | ForEach-Object { "
                           "\"$($_.ProcessId) $([int64]$_.KernelModeTime + [int64]$_.UserModeTime)\" }"],
                          capture_output=True, text=True).stdout
     return {int(a): int(b) / 1e7 for a, b in (ln.split() for ln in out.splitlines() if len(ln.split()) == 2)}
@@ -103,6 +105,8 @@ def azahar_running() -> bool:
 
 
 def sdmc_dir() -> Path:
+    if PORTABLE:
+        return AZ_ROOT / "sdmc"
     for line in CONFIG.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("sdmc_directory="):
             raw = line.split("=", 1)[1].replace("\\\\", "/").replace("\\", "/")
@@ -226,7 +230,7 @@ def run() -> int:
     if not rom.is_file() or not script.is_file() or not AZAHAR.is_file():
         print(f"missing file: rom={rom.is_file()} script={script.is_file()} azahar={AZAHAR.is_file()}")
         return 2
-    if azahar_running():
+    if not PORTABLE and azahar_running():
         print("BUSY: azahar.exe is already running (another project?) - not touching it")
         return 3
 
@@ -308,7 +312,7 @@ def run() -> int:
     return result
 
 
-LOCK = Path(os.environ.get("TEMP", ".")) / "skytiller_emu.lock"
+LOCK = Path(os.environ.get("TEMP", ".")) / (f"skytiller_emu_{Path(PORTABLE).name}.lock" if PORTABLE else "skytiller_emu.lock")
 
 
 def main() -> int:

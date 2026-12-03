@@ -43,26 +43,13 @@ press START
 wait 20
 press SELECT
 wait 30
-# NEXT BODY x5 (Earth home list: Earth Moon Sun Mercury Venus Mars), then tap the Mars row
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 5
-touch 160 162 3
-wait 10
-shot ap_mars_focus
-# BODIES tab, then the Mars row. Earth home list = Earth Moon Sun Mercury Venus Mars Jupiter:
-# 7 bodies fill the 7 rows, so nothing scrolls and Mars is row 6 (rows 49-60, 60-71, ... 104-115)
-touch 278 41 3
+# BODIES list, the Mars row
+touch 78 228 3
 wait 4
-touch 230 110 3
+touch 60 192 3
 wait 150
 shot ap_mars_panel
-touch 238 59 3
+touch 225 228 3
 wait 30
 shot ap_mars_started
 cmd apstate

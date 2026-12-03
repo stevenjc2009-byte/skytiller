@@ -80,7 +80,9 @@ TEST(worldsave_load_keeps_builder_design) {
     g_game.worldSlot = -1;
     g_game.savedTime = -1.0;
 
+    int sn0 = g_game.world.serial;
     CHECK(worldsave_load(1) == 0);
+    CHECK(g_game.world.serial != sn0 && g_game.world.serial > 0);   // another world to the map
     CHECK(memcmp(&g_game.blueprint, &design, sizeof design) == 0);   // design untouched
     CHECK(strcmp(g_game.bpName, "CRAFT 4") == 0);
     CHECK(strcmp(g_game.launched.name, "FIX_CRAFT_7") == 0 && g_game.launched.nparts == 10);

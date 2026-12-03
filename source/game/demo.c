@@ -10,16 +10,18 @@
         if ((var) < 0) return -1;                                           \
     } while (0)
 
-// Pod with chute on top and a heat shield + decoupler under it. Returns the decoupler.
+// Pod with chute on top, a heat shield + decoupler under it, and a cone down to the 2 m stack.
+// Returns the cone.
 static int capsule(Craft *bp) {
-    int pod, ch, sh, dc;
+    int pod, ch, sh, dc, ad;
     pod = blueprint_place_root(bp, P_POD1);
     if (pod < 0) return -1;
     ADD(ch, P_CHUTE, pod, ATT_TOP, 0.0f, 0);
-    ADD(sh, P_HEATSHIELD_2, pod, ATT_BOTTOM, 0.0f, 0);
-    ADD(dc, P_DECOUPLER_2, sh, ATT_BOTTOM, 0.0f, 0);
+    ADD(sh, P_HEATSHIELD_1, pod, ATT_BOTTOM, 0.0f, 0);
+    ADD(dc, P_DECOUPLER_1, sh, ATT_BOTTOM, 0.0f, 0);
+    ADD(ad, P_ADAPTER_21, dc, ATT_BOTTOM, 0.0f, 0);
     (void)ch;
-    return dc;
+    return ad;
 }
 
 // Suborbital hop: capsule / tank 2x4 / Heron.
@@ -46,11 +48,12 @@ static int build_twostage(Craft *bp) {
 
 // Moon lander stage: pod + chute / tank 2x2 / Wren, legs on the tank. Returns the engine.
 static int lander_stage(Craft *bp) {
-    int pod, ch, t, e, l;
+    int pod, ch, ad, t, e, l;
     pod = blueprint_place_root(bp, P_POD1);
     if (pod < 0) return -1;
     ADD(ch, P_CHUTE, pod, ATT_TOP, 0.0f, 0);
-    ADD(t, P_TANK_2x2, pod, ATT_BOTTOM, 0.0f, 0);
+    ADD(ad, P_ADAPTER_21, pod, ATT_BOTTOM, 0.0f, 0);
+    ADD(t, P_TANK_2x2, ad, ATT_BOTTOM, 0.0f, 0);
     ADD(e, P_ENG_WREN, t, ATT_BOTTOM, 0.0f, 0);
     ADD(l, P_LEGS, t, ATT_SIDE_R, -1.0f, 1);
     (void)ch;
@@ -109,13 +112,14 @@ static int build_asparagus(Craft *bp) {
 // Probe payload (probe / tank 1x1 / Wren / decoupler) inside a 2 m fairing (base + 2 halves) on a
 // tank 2x8 + Heron booster with fins.
 static int build_fairing(Craft *bp) {
-    int pr, t1, e1, d1, fa, t2, e2, f, sh;
+    int pr, t1, e1, d1, ad, fa, t2, e2, f, sh;
     pr = blueprint_place_root(bp, P_PROBE);
     if (pr < 0) return -1;
     ADD(t1, P_TANK_1x1, pr, ATT_BOTTOM, 0.0f, 0);
     ADD(e1, P_ENG_WREN, t1, ATT_BOTTOM, 0.0f, 0);
-    ADD(d1, P_DECOUPLER_2, e1, ATT_BOTTOM, 0.0f, 0);
-    ADD(fa, P_FAIRING_2, d1, ATT_BOTTOM, 0.0f, 0);
+    ADD(d1, P_DECOUPLER_1, e1, ATT_BOTTOM, 0.0f, 0);
+    ADD(ad, P_ADAPTER_21, d1, ATT_BOTTOM, 0.0f, 0);
+    ADD(fa, P_FAIRING_2, ad, ATT_BOTTOM, 0.0f, 0);
     ADD(t2, P_TANK_2x8, fa, ATT_BOTTOM, 0.0f, 0);
     ADD(e2, P_ENG_HERON, t2, ATT_BOTTOM, 0.0f, 0);
     ADD(f, P_FIN, t2, ATT_SIDE_R, -3.0f, 1);
@@ -138,13 +142,14 @@ static int build_plane(Craft *bp) {
     return 0;
 }
 
-// Part-limit stress rocket (2026-12-02): Acorn Pod, then stages of Decoupler 2m / Tank 2x8 with a
+// Part-limit stress rocket (2026-12-02): Acorn Pod, an adapter, then stages of Decoupler 2m / Tank 2x8 with a
 // side-booster pair (Side Sep + SRB) / Tank 2x4 with a fin pair / Heron (10 parts a stage), the
 // rest a stack of batteries on the pod. Stops early if a part will not fit. Returns nparts.
 int demo_big_rocket(Craft *bp, int want) {
     int cur, top, i;
     blueprint_clear(bp);
     cur = top = blueprint_place_root(bp, P_POD1);
+    if (cur >= 0 && want > 12) cur = blueprint_attach(bp, P_ADAPTER_21, cur, ATT_BOTTOM, 0.0f, 0);
     while (cur >= 0 && want - bp->nparts >= 10 + 1) {
         int t8, sep, t4;
         cur = blueprint_attach(bp, P_DECOUPLER_2, cur, ATT_BOTTOM, 0.0f, 0);
@@ -157,7 +162,7 @@ int demo_big_rocket(Craft *bp, int want) {
         cur = blueprint_attach(bp, P_ENG_HERON, t4, ATT_BOTTOM, 0.0f, 0);
     }
     for (i = bp->nparts; i < want && top >= 0; i++)
-        top = blueprint_attach(bp, P_BATT_1, top, ATT_TOP, 0.0f, 0);
+        top = blueprint_attach(bp, P_BATT_0, top, ATT_TOP, 0.0f, 0);
     return bp->nparts;
 }
 
@@ -186,10 +191,11 @@ const char *demo_name(int i) { return (i >= 0 && i < demo_count()) ? s_demos[i].
 int demo_build(const char *name, Craft *bp) {
     int i, k;
     char msg[32];
-    for (i = 0; i < demo_count(); i++) {
-        if (strcmp(name, s_demos[i].name) != 0) continue;
+    for (i = 0; i < demo_count() + demo_show_count(); i++) {
+        const char *nm = i < demo_count() ? s_demos[i].name : demo_show_name(i - demo_count());
+        if (strcmp(name, nm) != 0) continue;
         blueprint_clear(bp);
-        if (s_demos[i].build(bp) < 0) return -1;
+        if (i < demo_count() ? s_demos[i].build(bp) < 0 : demo_show_build(nm, bp, NULL) != 0) return -1;
         blueprint_autostage(bp);
         for (k = 0; name[k] && k < (int)sizeof bp->name - 1; k++)
             bp->name[k] = (name[k] >= 'a' && name[k] <= 'z') ? (char)(name[k] - 32) : name[k];

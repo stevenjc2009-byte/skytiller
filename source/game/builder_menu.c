@@ -21,6 +21,14 @@ void bld_bar_rect(int k, float *x, float *y, float *w, float *h) {
     *x = 2.0f + (float)k * 45.3f;
     *y = (float)BL_BAR_Y + 1.0f;
 }
+void bld_strip_rect(int k, float *x, float *y, float *w, float *h) {   // the strip under the part list
+    // SYM OFF, SYM ON, FLIP (text + 6 px); stage mode: +, -
+    static const float k_x[5] = { 2.0f, 52.0f, 96.0f, 2.0f, 67.0f }, k_w[5] = { 48.0f, 42.0f, 34.0f, 63.0f, 63.0f };
+    *w = k_w[k];
+    *h = (float)BL_BAR_H - 2.0f;
+    *x = k_x[k];
+    *y = (float)BL_BAR_Y + 1.0f;
+}
 void bld_menu_btn_rect(float *x, float *y, float *w, float *h) {   // view top-right corner
     *w = *h = 22.0f;
     *x = (float)(BL_VIEW_X + BL_VIEW_W) - 24.0f;
@@ -63,13 +71,16 @@ void bld_open_modal(int m) {
     if (m == BM_MENU) log_printf("builder: menu open");
 }
 
-void bld_toggle_sym(void) {
-    g_bld.sym = !g_bld.sym;
-    bld_toast(g_bld.sym ? "SYMMETRY ON" : "SYMMETRY OFF", 0);
+void bld_set_sym(int on) {
+    if (g_bld.sym == on) return;
+    g_bld.sym = on;
+    bld_toast(on ? "SYMMETRY ON" : "SYMMETRY OFF", 0);
 }
 
-// The menu (top-right button / START): the old bar's BACK SAVE LOAD CLEAR AUTO SYM,
-// plus FLIP PART (was in the tool strip) and RESUME.
+void bld_toggle_sym(void) { bld_set_sym(!g_bld.sym); }
+
+// The menu (top-right button / START): the old bar's BACK SAVE LOAD CLEAR AUTO, plus FLIP PART and
+// RESUME. Symmetry moved to the strip under the part list (2026-12-02).
 static void update_menu(void) {
     if (input_pressed(KEY_B) || input_pressed(KEY_START) || tap_rect(bld_menu_rect, BMI_RESUME)) {
         g_bld.modal = BM_NONE;
@@ -84,7 +95,6 @@ static void update_menu(void) {
         case BMI_LOAD: bld_open_modal(BM_LOAD); break;
         case BMI_CLEAR: bld_open_modal(BM_CLEAR); break;
         case BMI_AUTO: g_bld.modal = BM_NONE; bld_autostage(); break;
-        case BMI_SYM: bld_toggle_sym(); break;   // the menu stays open, showing ON / OFF
         case BMI_FLIP: g_bld.modal = BM_NONE; bld_flip_selected(); break;
         case BMI_QUIT:
             g_bld.modal = BM_NONE;

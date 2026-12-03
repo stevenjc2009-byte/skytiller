@@ -33,7 +33,7 @@ TEST(dock_save_v6_roundtrips_docked_craft) {
     port_ship(&bpb, P_POD1);
     ia = tf_spawn(&w, &bpa);
     tf_place(&w, ia, BODY_EARTH, 1.0, 250000.0, 0, 0.0, sqrt(e->gm / (e->radius + 250000.0)));
-    blueprint_spawn(&bpb, &cb, 0.0, 5);
+    blueprint_spawn(&bpb, &cb, 0.0, 5, 0);
     ib = world_add_craft(&w, &cb);
     w.crafts[ib] = w.crafts[ia];   // same pose, then merged directly (limits are dock_check's job)
     w.crafts[ib].uid = 5;

@@ -3,6 +3,8 @@
 // silhouette, far: lit disc) far to near, and the Earth launch pad.
 #include "planetdraw.h"
 #include "planetdraw_int.h"
+#include "planettex.h"
+#include "skydetail.h"
 #include "fx_int.h"
 #include "../gfx/draw.h"
 #include "../gfx/sprites.h"
@@ -40,7 +42,8 @@ static void draw_sky(const PdView *v, const Body *b, float skyT, float upCos, fl
     draw_gradient_v(0.0f, 0.0f, v->sw, v->sh, pd_u32(top, 1.0f), pd_u32(bot, 1.0f));
 }
 
-static void draw_stars(const PdView *v, float alpha) {
+// glow: the Sun's glow (pd_glow_fade); stars behind it fade out.
+static void draw_stars(const PdView *v, float alpha, const float glow[4]) {
     float rad = 0.5f * sqrtf(v->sw * v->sw + v->sh * v->sh) + 4.0f;
     float cs = (float)v->cs, sn = (float)v->sn;
     float cx = v->sw * 0.5f, cy = v->sh * 0.5f;
@@ -50,6 +53,8 @@ static void draw_stars(const PdView *v, float alpha) {
         if (x < -2.0f || y < -2.0f || x > v->sw + 2.0f || y > v->sh + 2.0f) continue;
         float br = s_star[i][2], w = s_star[i][3];
         float a = alpha * br;
+        a *= pd_glow_fade(glow, x, y);
+        if (a < 0.004f) continue;
         uint32_t r = (uint32_t)(225.0f + 30.0f * (w > 0.0f ? w : 0.0f));
         uint32_t bl = (uint32_t)(225.0f + 30.0f * (w < 0.0f ? -w : 0.0f));
         float s = 0.35f + 0.45f * br;
@@ -59,7 +64,7 @@ static void draw_stars(const PdView *v, float alpha) {
 }
 
 // Sun glow as Gouraud rings (the 128 px glow sprite magnified ~5x drew visible square
-// texels: the FX sheet samples nearest). Same profile as tools/art/fx.py sun_glow():
+// texels: the FX sheet samples nearest). Profile:
 // a = core + 0.75 * (1 - smoothstep(r))^2.2, core = exp(-(r / 0.16)^2), colour from
 // warm orange to near white with the core. Rings are denser where the core falls off.
 #define GLOW_SEG 24
@@ -85,6 +90,21 @@ static void glow_init(void) {
         s_glowSin[j] = sinf(ang);
     }
     s_glowReady = 1;
+}
+
+static float glow_alpha(float r) {
+    if (!s_glowReady) glow_init();
+    if (r >= 1.0f) return 0.0f;
+    int k = 1;
+    while (k < GLOW_RING - 1 && r > k_glowR[k]) k++;
+    float t = (r - k_glowR[k - 1]) / (k_glowR[k] - k_glowR[k - 1]);
+    return s_glowA[k - 1] + (s_glowA[k] - s_glowA[k - 1]) * t;
+}
+
+float pd_glow_fade(const float glow[4], float x, float y) {
+    if (glow[3] <= 0.0f) return 1.0f;
+    float g = 1.6f * glow[3] * glow_alpha(hypotf(x - glow[0], y - glow[1]) / glow[2]);
+    return g < 1.0f ? 1.0f - g : 0.0f;
 }
 
 // Ring colour at radius fraction r, linear between rings (what the Gouraud rings show).
@@ -153,7 +173,7 @@ static void draw_glow(const PdView *v, float cx, float cy, float R, PdCol tint, 
 // body's limb covers the Sun (over the Sun's apparent size + some air).
 static void draw_sun(const PdView *v, Vec2d sunRel, int focus, Vec2d focusRel, float skyT) {
     const Camera *cam = v->cam;
-    double dist = v2d_len(sunRel), vis = 1.0;
+    double dist = fmax(v2d_len(sunRel), 1.0), vis = 1.0;
     Vec2d dir = v2d_scale(sunRel, 1.0 / dist);
     if (focus != BODY_SUN) {
         double p = v2d_dot(focusRel, dir), R = g_bodies[focus].radius;
@@ -220,9 +240,20 @@ void planetdraw_world(const Camera *cam, double t, int focus, float sw, float sh
     }
     draw_sky(&v, fb, skyT, upCos, night);
     float starA = (float)smoothstepd(0.55, 0.92, (double)skyT);
-    if (night * 0.95f > starA) starA = night * 0.95f;
-    if (starA > 0.03f) draw_stars(&v, starA);
+    // Stars come out only once the sky is mostly dark, not in a low-Sun blue sky.
+    float starN = 0.95f * (float)smoothstepd(0.5, 0.9, (double)night);
+    if (starN > starA) starA = starN;
+    if (starA > 0.03f) {
+        double sunPx = dist[BODY_SUN] * (double)cam->scale;
+        float srad = (float)g_bodies[BODY_SUN].radius * cam->scale;
+        double slim = 0.5 * (double)(sw + sh) + (double)srad * 3.0;
+        Vec2f sc = pd_proj(&v, rel[BODY_SUN]);
+        float glow[4] = { sc.x, sc.y, srad * 3.0f + 20.0f, 0.9f * (1.0f - (float)smoothstepd(slim, slim * 2.0, sunPx)) };
+        sk_draw_milky(&v, starA * starA * (0.25f + 0.75f * skyT), glow);
+        draw_stars(&v, starA, glow);
+    }
     draw_sun(&v, rel[BODY_SUN], focus, rel[focus], skyT);
+    sk_draw_clouds(&v, focus, v2d_scale(rel[focus], -1.0), cam->rot - upRot, night, t);
     // Visible bodies, farthest first.
     for (i = 1; i < BODY_COUNT; i++) {
         double margin = g_bodies[i].terrainAmp + g_bodies[i].atmoHeight;
@@ -243,6 +274,10 @@ void planetdraw_world(const Camera *cam, double t, int focus, float sw, float sh
         // Lit disc -> terrain arc: cross-fade (disc drawn over the arc) instead of a pop.
         float arcT = vis == 2 ? 0.0f : (float)smoothstepd(140.0, 180.0, (double)rpx);
         if (arcT > 0.0f) pd_draw_body_arc(&v, b, rel[b], sunDir, skyT);
+        if (arcT > 0.0f && rpx < PT_TEX_FADE1) {   // the planet's own texture until the ground one shows
+            Vec2f pc = pd_proj(&v, rel[b]);
+            planettex_over(b, pc.x, pc.y, rpx, atan2f(-(float)v.sn, (float)v.cs), arcT);
+        }
         if (arcT < 1.0f) {
             pd_draw_body_disc(&v, b, rel[b], sunDir, 1.0f - arcT);
             if (b == BODY_EARTH) pd_sea_begin();   // disc over the arc: no sea over the crafts

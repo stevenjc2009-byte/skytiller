@@ -20,6 +20,8 @@
 #define LEG_HUB 0.46f               // hub radius (share of the leg width)
 #define LEG_TIP 0.08f               // foot contact point below the part top (stowed)
 #define LEG_SWING 2.5307274f        // full swing from straight up (rad, 145 deg)
+#define LEG_TRIM_MAX 0.2f           // legs on uneven ground (legs.c): a leg may get this share of its length longer ...
+#define LEG_TRIM_MIN (-0.3f)        // ... or this much shorter
 
 // Part.attach values
 enum { ATT_ROOT = 0, ATT_TOP, ATT_BOTTOM, ATT_SIDE_L, ATT_SIDE_R };
@@ -41,7 +43,7 @@ enum { ATT_ROOT = 0, ATT_TOP, ATT_BOTTOM, ATT_SIDE_L, ATT_SIDE_R };
 // Fairing (PK_FAIRING) drawing: not PS_ACTIVE => base + shell of height aux above the base top;
 // PS_ACTIVE => base only (shell jettisoned); PS_HALF => one shell half, centred on (x,y).
 // Chute anim: semi-open 0..1 over 1.5 s; when PS_CHUTE_FULL is set anim restarts 0..1
-// (blend semi -> full canopy). Legs: anim 0 stowed .. 1 deployed; aux = foot extension (m).
+// (blend semi -> full canopy). Legs: anim 0 stowed .. 1 deployed; aux = length trim (legs.c).
 
 typedef struct {
     uint8_t def;      // PartId
@@ -54,10 +56,11 @@ typedef struct {
     uint8_t inv;      // 1 = turned 180 deg in the craft frame (a docked craft's far half, dock.c)
     uint8_t dockWith; // docking port: 1 + index of the port it is docked to, 0 = free
     uint8_t seated;   // pods: crew sitting in this pod (dock_crew.c keeps the total = Craft.crew)
+    uint8_t owner;    // multiplayer: player who brought this part, 0 = the craft's owner. Not saved
     float fuel;       // contents: kg propellant / mono / ore, or EC (see part_content)
     float temp;       // K
     float anim;       // 0..1 deploy animation (chutes, legs, fairing split); jet spool 0..1; control surface -1..1
-    float aux;        // fairing: shell height (m); legs: extension (m); control surface: trim -1..1
+    float aux;        // fairing: shell height (m); legs: length trim (legs.c); control surface: trim -1..1
     float exposed;    // 0..1 aero exposure, recomputed each physics step
     float heatFlux;   // W-ish heating this step (for the plasma effect), computed
     float attOff;     // radial / side-face attach: centre y offset from the parent centre (m)
@@ -130,8 +133,25 @@ typedef struct {
     float evaLock;              // s left before a ladder can be grabbed again after letting go
     // the sea (collide_water.c). Transient, never saved: the next physics step sets it again.
     int floating;               // afloat on the sea, not touching the ground (grounded is set too)
+    int legLean;                // legs.c: SAS leans this way (+1 CCW) to put a hanging foot down. Not saved
     float dockLock;             // s left before this craft may dock again (after undocking). Not saved
     char dockName[16];          // name of the craft last docked on (dock_merge); undock gives it back
+    // craft against craft (collide_craft.c). Transient, never saved.
+    int ncGroup;                // crafts that split from one craft share this id (the origin craft's uid)
+    float ncTime;               // s: > 0 they pass through each other; 0 .. -NC_SOFT_S they only push apart
+    Vec2d shatterKick;          // m/s: what a craft hit adds to the pieces that fly off it this step
+    // multiplayer (remote.c). Transient, never saved; all 0 in single player.
+    int remote;                 // player id whose console runs this craft, 0 = mine
+    Vec2d netAcc;               // remote: its acceleration without gravity (m/s^2, world axes)
+    Vec2d netErr;               // remote: shown position - owner's position, blended out (remote_step)
+    double netErrRot;           // the same for rot
+    double netT;                // remote: world time of the newest pose used
+    double netHold;             // remote: poses are ignored until this world time (a hit was predicted here)
+    int netTouch[2];            // uids of the other players' crafts it touched last ...
+    double netTouchT[2];        // ... and the world time of that
+    double netHitT[2];          // the last real crash with them (world time) ...
+    float netHitV[2];           // ... and its closing speed; 0 = none
+    Vec2d netV0, netV1;         // remote, after a predicted hit: its speed before and after (from its body)
 } Craft;
 
 // What a part's `fuel` field holds (each part stores at most one resource):
@@ -192,14 +212,6 @@ int craft_stage_stats(const Craft *c, float g, float *dv, float *twr, int maxSta
 // Same, plus dvSl[] = delta-v at sea-level Isp (what the first stage really gets); dvSl may be NULL.
 int craft_stage_stats2(const Craft *c, float g, float *dv, float *dvSl, float *twr, int maxStages);
 
-// The stage a flying craft is on: the last one fired (stage 0 on the pad).
-int craft_live_stage(const Craft *c);
-// Live readout of that stage with the propellant the craft carries now (flight HUD).
-typedef struct { float dv, twr, burnTime, thrust; } LiveStats;   // m/s, -, s, N
-// g = local gravity (m/s^2); air = 0 (vacuum thrust) .. 1 (sea-level thrust) for the TWR.
-// Returns 0 (all zero) when no engine of the stage has propellant, or for a non-rocket.
-int craft_live_stats(const Craft *c, float g, float air, LiveStats *out);
-
 // Effective rectangle of a part in local space (centre + size): includes an intact fairing
 // shell, a fairing half (PS_HALF), plain w x h otherwise.
 void part_rect(const Part *p, float *cx, float *cy, float *w, float *h);
@@ -208,7 +220,7 @@ float part_mass(const Part *p);
 // Local position of a leg's foot (uses anim). For non-leg parts: bottom centre.
 Vec2f part_leg_foot(const Part *p);
 Vec2f part_leg_hinge(const Part *p);   // legs: the pivot the one-piece leg swings about
-float part_leg_drop(const Part *p);    // legs: how far the foot is below the part bottom (m, >= 0)
+float part_leg_trim(const Part *p);    // legs: how much longer the leg is than normal (share of its length)
 // Seats in command pods of the craft.
 int craft_seats(const Craft *c);
 // Recompute PS_SHIELDED from the intact fairings and engine shrouds (called by craft_recompute).

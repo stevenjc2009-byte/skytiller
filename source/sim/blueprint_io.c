@@ -108,10 +108,10 @@ int blueprint_load(Craft *bp, const char *path) {
     return 0;
 }
 
-void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid) {
+void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid, int pad) {
     int i, nlow = 0;
     float minx, miny, maxx, maxy;
-    double ang = TERRAIN_PAD_ANGLE, ground, lift;
+    double ang = terrain_pad_angle(pad), ground, lift;
     Vec2d up;
     *out = *bp;
     blueprint_layout(out);

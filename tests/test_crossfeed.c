@@ -57,7 +57,7 @@ TEST(crossfeed_line_links_booster_to_core) {
     FeedEdge e[FEED_MAX_EDGES];
     int lab[CRAFT_MAX_PARTS], i, ne, core, boosts = 0;
     asparagus(&bp, 1);
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     sim_label(&c, lab, 1);
     ne = sim_feed_edges(&c, lab, e, FEED_MAX_EDGES);
     core = lab[tf_find(&c, P_TANK_2x4)];
@@ -68,7 +68,7 @@ TEST(crossfeed_line_links_booster_to_core) {
     }
     CHECK(boosts == 2);
     asparagus(&bp, 0);
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     sim_label(&c, lab, 1);
     CHECK(sim_feed_edges(&c, lab, e, FEED_MAX_EDGES) == 0);
 }
@@ -78,7 +78,7 @@ TEST(crossfeed_core_engine_drains_booster_first) {
     double core0, boost0, core, boost, prev;
     int i;
     asparagus(&bp, 1);
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     light(&c);
     tanks(&c, &core0, &boost0);
     CHECK(boost0 > 3000.0);
@@ -103,7 +103,7 @@ TEST(crossfeed_no_line_no_flow) {
     static Craft bp, c;
     double core0, boost0, core, boost;
     asparagus(&bp, 0);
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     light(&c);
     tanks(&c, &core0, &boost0);
     burn(&c, 5.0);
@@ -196,7 +196,7 @@ TEST(crossfeed_uses_resized_tank_size) {
     FeedEdge e[FEED_MAX_EDGES];
     int lab[CRAFT_MAX_PARTS], core;
     asparagus(&bp, 1);
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     core = tf_find(&c, P_TANK_2x4);
     sim_label(&c, lab, 1);
     CHECK(sim_feed_edges(&c, lab, e, FEED_MAX_EDGES) == 2);
@@ -220,7 +220,7 @@ TEST(crossfeed_jet_runs_on_line_fed_fuel) {
     asparagus(&bp, 1);
     for (i = 0; i < bp.nparts; i++)
         if (bp.parts[i].def == P_ENG_HERON) bp.parts[i].def = P_JET_S;
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     jet = tf_find(&c, P_JET_S);
     CHECK(jet >= 0);
     c.parts[tf_find(&c, P_TANK_2x4)].fuel = 0.0f;      // the jet's own tank is empty
@@ -244,7 +244,7 @@ TEST(crossfeed_boosters_drain_evenly) {
     double f[2], f0[2];
     int i, n = 0, ix[2] = { -1, -1 };
     asparagus(&bp, 1);
-    blueprint_spawn(&bp, &c, 0.0, 0);
+    blueprint_spawn(&bp, &c, 0.0, 0, 0);
     for (i = 0; i < c.nparts && n < 2; i++)
         if (c.parts[i].def == P_TANK_1x4) ix[n++] = i;
     CHECK(n == 2);

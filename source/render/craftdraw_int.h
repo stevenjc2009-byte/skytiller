@@ -26,6 +26,10 @@ typedef struct {
     int flags;
 } CdCtx;
 
+// Stacked parts overlap by half of this many screen pixels at each end: without it a joint can fall
+// between two pixels and a line of sky shows through.
+#define CD_SEAM_PX 0.6f
+
 static inline Vec2f cd_pt(const CdCtx *x, float lx, float ly) {
     float dx = lx - x->ox, dy = ly - x->oy;
     float rx = x->bx + dx * x->ca - dy * x->sa, ry = x->by + dx * x->sa + dy * x->ca;
@@ -77,6 +81,12 @@ void cd_draw_legs(const CdCtx *x, const Part *p, uint32_t tint);
 void cd_draw_shell(const CdCtx *x, const Part *p, uint32_t tint);
 // craftdraw_fx.c - flames, plasma, hot glow, jetpack puff.
 void cd_draw_flames(const CdCtx *x);
+// craftdraw_flame.c - one bell's exhaust. (lx, ly) = bell mouth, sg = +1 blowing to local -y, -1
+// the other way; wn = mouth width (m), press = air pressure fraction, pass 0 = normal, 1 = additive.
+void cd_flame(const CdCtx *x, int pass, int share, float lx, float ly, float sg, float wn, float thr, float press, int srb,
+              uint32_t seed);
+// One triangle with a colour at each corner.
+void cd_tri(Vec2f a, uint32_t ca, Vec2f b, uint32_t cb, Vec2f c, uint32_t cc);
 void cd_draw_plasma(const CdCtx *x);
 void cd_draw_jetpack(const CdCtx *x);
 // Multiplicative hot tint for a part from its temperature (white when cool).

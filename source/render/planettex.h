@@ -18,11 +18,10 @@
 // 0 on the Sun side; rises smoothly to PT_RIM_MAX on the side facing away from the Sun.
 float pt_rim_dark(float nx, float ny, float sx, float sy);
 // Opacity of a planet texture on a disc of radius rpx screen px: fades in from 3 to 6 px
-// (sub-pixel discs stay a plain dot) and out from PT_TEX_FADE0 to PT_TEX_FADE1 px (the
-// map's closest zoom, 150 px, is flat colour), so
-// zooming in blends the texture into the flat colour without a pop.
-#define PT_TEX_FADE0 95.0f
-#define PT_TEX_FADE1 145.0f
+// (sub-pixel discs stay a plain dot) and out from PT_TEX_FADE0 to PT_TEX_FADE1 px, where the
+// ground texture (groundtex.h) takes over: a body is never plain.
+#define PT_TEX_FADE0 300.0f
+#define PT_TEX_FADE1 460.0f
 float pt_tex_alpha(float rpx);
 
 // ---- drawing (planettex.c, 3DS only) ----
@@ -32,5 +31,7 @@ float pt_tex_alpha(float rpx);
 // Sun direction on screen (y down), rot = screen rotation of the world's +x axis
 // (citro2d angle, + = clockwise), alpha 0..1 for cross-fades.
 void planettex_draw(int body, float cx, float cy, float r, float sx, float sy, float rot, float alpha);
+// The texture alone (no rim shadow), over ground seen from far off.
+void planettex_over(int body, float cx, float cy, float r, float rot, float alpha);
 
 #endif

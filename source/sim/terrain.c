@@ -7,6 +7,7 @@
 // Earth has an exactly flat launch pad around TERRAIN_PAD_ANGLE.
 // Lookups go through a lazy tile cache (see "Height cache" below): exact noise samples
 // every <= TC_SPACING m, cubic Hermite in between (height + slope at both ends).
+#include <string.h>
 #include "terrain.h"
 #include "bodies.h"
 #include "../core/mathx.h"
@@ -48,8 +49,9 @@ typedef struct {
 
 static TerrCfg s_cfg[BODY_COUNT];
 static int s_ready;
-static double s_padH, s_padDh; // raw Earth height / slope at the pad centre (constant)
-static int s_padDone;
+static double s_padH[TERRAIN_MAX_PADS], s_padDh; // raw Earth height at each pad centre (constant)
+static int s_padDone[TERRAIN_MAX_PADS];
+static int s_pads = 1;         // pads in use (multiplayer turns the second on)
 
 static int cells_for(double circ, double len) {
     double n = floor(circ / len + 0.5);
@@ -219,24 +221,40 @@ double terrain_height_slope(int body, double ang, double *slope) {
     a01 = to01(ang);
     h = s_tcOff ? raw_height(c, a01, &dh) : cached_height(body, c, a01, &dh);
     if (body == BODY_EARTH) {
-        double pad01 = TERRAIN_PAD_ANGLE * INV_TAU;
-        double da = a01 - pad01, dist, sgn, circ = SKY_TAU * g_bodies[body].radius;
-        if (da >= 0.5) da -= 1.0;
-        if (da < -0.5) da += 1.0;
-        sgn = da < 0.0 ? -1.0 : 1.0;
-        dist = da * sgn * circ; // metres of arc from pad centre
-        if (dist < TERRAIN_PAD_HALFWIDTH + PAD_BLEND) {
-            double hp, t = (dist - TERRAIN_PAD_HALFWIDTH) / PAD_BLEND, w, dw;
-            if (!s_padDone) { s_padH = raw_height(c, pad01, &s_padDh); s_padDone = 1; }
-            hp = s_padH;
-            if (t <= 0.0) { w = 0.0; dw = 0.0; }
-            else { w = smooth01(t); dw = smooth01_d(t) / PAD_BLEND * circ * sgn; }
-            dh = dh * w + (h - hp) * dw;
-            h = hp + (h - hp) * w;
+        double circ = SKY_TAU * g_bodies[body].radius;
+        for (int pad = 0; pad < s_pads; pad++) {
+            double pad01 = terrain_pad_angle(pad) * INV_TAU;
+            double da = a01 - pad01, dist, sgn;
+            if (da >= 0.5) da -= 1.0;
+            if (da < -0.5) da += 1.0;
+            sgn = da < 0.0 ? -1.0 : 1.0;
+            dist = da * sgn * circ; // metres of arc from pad centre
+            if (dist < TERRAIN_PAD_HALFWIDTH + PAD_BLEND) {
+                double hp, t = (dist - TERRAIN_PAD_HALFWIDTH) / PAD_BLEND, w, dw;
+                if (!s_padDone[pad]) { s_padH[pad] = raw_height(c, pad01, &s_padDh); s_padDone[pad] = 1; }
+                hp = s_padH[pad];
+                if (t <= 0.0) { w = 0.0; dw = 0.0; }
+                else { w = smooth01(t); dw = smooth01_d(t) / PAD_BLEND * circ * sgn; }
+                dh = dh * w + (h - hp) * dw;
+                h = hp + (h - hp) * w;
+                break;   // the flattened zones of the pads never overlap
+            }
         }
     }
     if (slope) *slope = dh * INV_TAU;
     return h;
+}
+
+double terrain_pad_angle(int pad) {
+    return pad <= 0 ? TERRAIN_PAD_ANGLE : TERRAIN_PAD_ANGLE + TERRAIN_PAD2_ARC / g_bodies[BODY_EARTH].radius;
+}
+
+int terrain_pads(void) { return s_pads; }
+
+void terrain_set_pads(int n) {
+    s_pads = n >= 2 ? 2 : 1;
+    memset(s_tc, 0, sizeof s_tc);   // the cache holds the raw noise, but a clean start costs nothing
+    memset(s_padDone, 0, sizeof s_padDone);
 }
 
 double terrain_height(int body, double ang) {

@@ -23,6 +23,7 @@
 #include <string.h>
 #include "hud_bottom_int.h"
 #include "flight_fmt.h"
+#include "netplay.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
@@ -94,6 +95,7 @@ static Craft *active(void) {
 void hud_bottom_update(void) {
     Craft *c = active();
     int i;
+    if (netplay_riding() >= 0) { netplay_ride_update(); return; }
     if (tap(&R_TAB[0])) g_fl.bottomTab = 0;
     if (tap(&R_TAB[1])) g_fl.bottomTab = 1;
     if (c) {
@@ -236,15 +238,16 @@ static void draw_modes(const Craft *c) {
 static void draw_control_tab(const Craft *c) {
     const World *w = &g_game.world;
     int rocket = c && c->kind == CRAFT_ROCKET, astro = c && c->kind == CRAFT_ASTRONAUT;
+    int base = netplay_warp_base(w), waits = netplay_warp_waiting();   // multiplayer: asked for more than is in force
     char buf[24];
-    button(&R_WARPDN, SPR_UI_WARP_DOWN, NULL, w->warpIndex > 0 ? 0 : UI_DISABLED);
-    button(&R_WARPUP, SPR_UI_WARP_UP, NULL, w->warpIndex < world_warp_count - 1 ? 0 : UI_DISABLED);
+    button(&R_WARPDN, SPR_UI_WARP_DOWN, NULL, base > 0 ? 0 : UI_DISABLED);
+    button(&R_WARPUP, SPR_UI_WARP_UP, NULL, base < world_warp_count - 1 ? 0 : UI_DISABLED);
     ffmt_warp(buf, (int)sizeof buf, w->warpIndex);
-    font_draw(WARP_TEXT_X, 151.0f, 1.0f, UI_DIM, FONT_CENTER, "WARP");
+    font_draw(WARP_TEXT_X, 151.0f, 1.0f, waits ? UI_ACCENT : UI_DIM, FONT_CENTER, waits ? "WAIT" : "WARP");
     font_draw(WARP_TEXT_X, 163.0f, 1.0f, w->warpIndex ? UI_ACCENT : UI_TEXT, FONT_CENTER,
               w->warpIndex ? buf + 5 : "1x");  // "50x" without the "WARP " prefix
     button(&R_MAP, SPR_UI_MAP, "MAP", g_fl.mapOpen ? UI_ON : 0);
-    button(&R_PAUSE, SPR_UI_PAUSE, "PAUSE", 0);
+    button(&R_PAUSE, SPR_UI_PAUSE, g_game.online ? "MENU" : "PAUSE", 0);
     if (astro) {
         button(&R_BOARD, SPR_UI_BOARD, "BOARD", flight_board_near() ? 0 : UI_DISABLED);
         button(&R_FLAG, SPR_UI_FLAG, "FLAG", c->grounded ? 0 : UI_DISABLED);
@@ -293,6 +296,7 @@ static void draw_systems_tab(const Craft *c) {
 void hud_bottom_draw(void) {
     const Craft *c = active();
     int rocket = c && c->kind == CRAFT_ROCKET;
+    if (netplay_riding() >= 0) { netplay_ride_draw(); return; }
     draw_slider(c);
     draw_stage(c);
     draw_toggle_ab(&R_SAS, SPR_UI_SAS, "SAS", (c && c->sas) ? UI_ON : (c ? 0 : UI_DISABLED));

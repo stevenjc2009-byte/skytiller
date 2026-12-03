@@ -1,4 +1,4 @@
-// builder_undo.c - undo / redo of builder edits (ring in sim/undo.c, 25 snapshots, ~72 KB static).
+// builder_undo.c - undo / redo of builder edits (ring in sim/undo.c, UNDO_CAP snapshots, under 128 KB static).
 // bld_undo_push() goes at the top of every edit; UNDO / REDO buttons + D-pad left / right call
 // bld_undo() / bld_redo().
 #include "builder.h"

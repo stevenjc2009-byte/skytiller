@@ -3,6 +3,7 @@
 #include <string.h>
 #include "staging.h"
 #include "bodies.h"
+#include "collide_craft.h"
 #include "simint.h"
 
 typedef struct {
@@ -17,7 +18,7 @@ static void jettison_fairing(World *w, int ci, int f) {
     Part *F = &c->parts[f];
     const PartDef *d = &g_parts[F->def];
     float aux = F->aux;
-    int side;
+    int side, k;
     world_push_event(w, EV_SEPARATE, craft_local_to_world(c, v2f(F->x, F->y)), c->vel, d->w, ci,
                      F->def);
     for (side = 0; side < 2 && aux > 0.0f; side++) {
@@ -48,9 +49,10 @@ static void jettison_fairing(World *w, int ci, int f) {
         h.angv = c->angv - (double)dir * 0.4;
         h.soi = c->soi;
         h.sas = 0;
-        world_add_craft(w, &h);
+        k = world_add_craft(w, &h);
         c = &w->crafts[ci];
         F = &c->parts[f];
+        if (k >= 0) collide_craft_mark_pair(c, &w->crafts[k]);   // the halves start around the payload
     }
     F->state |= PS_ACTIVE;
     F->aux = 0.0f;
@@ -63,7 +65,7 @@ void staging_fire(World *w, int ci) {
     int map[CRAFT_MAX_PARTS];
     int fair[CRAFT_MAX_PARTS];
     int i, s, nsep = 0, nfair = 0;
-    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive) return;
+    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return;
     c = &w->crafts[ci];
     s = c->nextStage;
     if (s > craft_max_stage(c)) return;
@@ -211,7 +213,7 @@ void staging_devices(World *w, int ci, double rho, double speed, double vRadial,
 void staging_arm_chutes(World *w, int ci) {
     Craft *c;
     int i;
-    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive) return;
+    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return;
     c = &w->crafts[ci];
     for (i = 0; i < c->nparts; i++) {
         Part *p = &c->parts[i];
@@ -223,7 +225,7 @@ void staging_arm_chutes(World *w, int ci) {
 int staging_cut_chutes(World *w, int ci) {
     Craft *c;
     int i, n = 0;
-    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive) return 0;
+    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return 0;
     c = &w->crafts[ci];
     for (i = 0; i < c->nparts; i++) {
         Part *p = &c->parts[i];
@@ -239,7 +241,7 @@ int staging_cut_chutes(World *w, int ci) {
 void staging_toggle_legs(World *w, int ci) {
     Craft *c;
     int i, anyStowed = 0;
-    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive) return;
+    if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return;
     c = &w->crafts[ci];
     for (i = 0; i < c->nparts; i++)
         if (part_alive(&c->parts[i]) && g_parts[c->parts[i].def].kind == PK_LEGS &&

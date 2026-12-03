@@ -1,0 +1,28 @@
+# hud_moon: lander on the Moon, EVA walking, plane
+cmd demo lander_top
+wait 20
+cmd land Moon
+cmd alt 6 Moon
+wait 420
+shot hud_moon_landed
+touch 134 212 2
+wait 60
+hold CPAD_RIGHT 60
+release ALL
+wait 20
+shot hud_moon_eva
+cmd fstate
+touch 67 212 2
+wait 6
+shot hud_moon_eva_systems
+touch 67 160 2
+wait 4
+cmd demo plane
+wait 40
+cmd alt 1500 Earth
+cmd vel 160 0
+cmd throttle 0.5
+wait 60
+shot hud_plane
+cmd fstate
+quit

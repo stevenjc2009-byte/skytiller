@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "flight.h"
+#include "netplay.h"
 #include "worldsave.h"
 #include "../platform/log.h"
 #include "../platform/save.h"
@@ -41,6 +42,7 @@ void flight_autosave_step(float dt) {
     const World *w = &g_game.world;
     int timed, soi;
     s_realGap += dt;
+    if (g_game.online) return;   // the shared world is kept by the session, never in my save files
     // A wreck or a lost craft never replaces the last good autosave; nothing changed = nothing to write.
     if (!flight_active_ok() || w->time == s_lastT) return;
     timed = w->time - s_lastT >= s_intervalS && s_realGap >= s_minRealS;
@@ -58,6 +60,7 @@ void flight_autosave_step(float dt) {
 }
 
 void flight_act_quicksave(void) {
+    if (netplay_refuse()) return;
     if (!flight_active_ok()) {
         flight_msg("NOTHING TO SAVE", UI_BAD);
         return;
@@ -85,6 +88,7 @@ static void quick_read_done(void *data, size_t size, bool found, int user) {
 }
 
 void flight_act_quickload(void) {
+    if (netplay_refuse()) return;
     if (s_quickLoading) return;
     if (worldsave_read_async(WORLDSAVE_QUICK, quick_read_done, 0)) s_quickLoading = 1;
     else snprintf(g_fl.pauseNote, sizeof g_fl.pauseNote, "CANNOT LOAD");

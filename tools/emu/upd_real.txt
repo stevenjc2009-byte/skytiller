@@ -1,0 +1,7 @@
+# upd_real: the real GitHub address over HTTPS
+wait 60
+cmd scene update
+wait 1500
+cmd upd_status
+shot real
+quit

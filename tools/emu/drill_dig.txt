@@ -1,0 +1,57 @@
+# drill_dig.txt - short mining crafts: the drills reach the ground and dig
+cmd nohud 1
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick ore_1
+cmd bp_drop 0 -1.2
+cmd bp_pick drill_small
+cmd bp_drop 0.75 -1.1
+wait 6
+cmd bp_stats
+shot dg_build
+touch 295 226
+wait 40
+cmd land Moon
+wait 200
+cmd zoom 50
+wait 40
+shot dg_0
+cmd toggle 21
+wait 120
+shot dg_a
+wait 3
+shot dg_b
+wait 3
+shot dg_c
+wait 3
+shot dg_d
+cmd fstate
+cmd land Mars
+wait 260
+shot dg_mars
+cmd demo show3
+wait 60
+cmd land Moon
+wait 100
+cmd zoom 30
+cmd toggle 21
+wait 160
+shot dg_s3
+cmd demo show7
+wait 60
+cmd land Moon
+wait 100
+cmd zoom 24
+cmd toggle 21
+wait 160
+shot dg_s7
+cmd demo maxparts
+wait 100
+cmd zoom 12
+wait 60
+shot dg_max
+quit

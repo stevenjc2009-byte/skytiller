@@ -26,8 +26,8 @@ static inline float leg_ext(float a) {
 #define DROGUE_SEMI_MAXV 650.0
 #define DROGUE_FULL_ALT 8000.0
 #define DROGUE_RIP_V 800.0
-#define EVA_THRUST 600.0f           // N
-#define EVA_FUEL_S 8.0f             // s of jetpack
+#define EVA_THRUST 360.0f           // N (4 m/s^2)
+#define EVA_FUEL_S 13.5f            // s of jetpack
 #define EVA_WALK_V 2.0              // m/s
 #define EVA_BRAKE_A 6.0             // m/s^2 tangential stop when walk is let go (eva_ground)
 #define EVA_BOARD_DIST 4.0          // m

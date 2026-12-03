@@ -193,6 +193,7 @@ int bpe_graft(Craft *bp, const Craft *held, int parent, int attach, float off, i
     int n0 = bp->nparts;
     if (!held || held->nparts <= 0) return -1;
     const Part *h0 = &held->parts[0];
+    if (bp->nparts + 2 * held->nparts > CRAFT_MAX_PARTS) symmetry = 0;   // no room for a whole twin: none
     int idx = blueprint_attach(bp, h0->def, parent, attach, off, symmetry);
     if (idx < 0) return -1;
     int twin = bp->nparts - n0 == 2 ? idx + 1 : -1;

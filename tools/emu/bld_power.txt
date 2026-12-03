@@ -1,0 +1,18 @@
+# bld_power.txt - builder top screen: solar and isotope power are separate rows.
+wait 40
+cmd scene builder
+wait 30
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+wait 4
+shot pow_pod
+cmd bp_pick isotope core
+cmd bp_drop 1.0 0.0
+wait 6
+shot pow_isotope
+cmd bp_pick sun tile
+cmd bp_drop 1.0 -0.4
+wait 6
+shot pow_both
+quit

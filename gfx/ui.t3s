@@ -1,4 +1,4 @@
---atlas -f rgba8888 -z auto
+--atlas -f rgba8888 -z auto --border edge
 ui/stage.png
 ui/map.png
 ui/eva.png

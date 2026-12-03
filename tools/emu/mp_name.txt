@@ -1,0 +1,9 @@
+# joins a server on this PC by NAME (not numbers): proves the emulator can look names up
+wait 40
+cmd net_join localhost:25592 FRIEND SECRET
+cmd net_wait 15
+cmd net_status
+cmd scene netlobby
+wait 60
+shot mpn_lobby
+quit

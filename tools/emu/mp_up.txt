@@ -1,0 +1,22 @@
+wait 40
+cmd net_join 127.0.0.1:25592 SECRET
+cmd net_wait 15
+cmd demo basic
+wait 120
+cmd orbit Earth 100000
+wait 30
+cmd orbit Earth 100000
+wait 20
+shot mpu_up
+press SELECT
+wait 30
+shot mpu_map
+touch 27 227
+wait 30
+shot mpu_crafts
+press SELECT
+wait 20
+press SELECT
+wait 20
+cmd net_status
+quit

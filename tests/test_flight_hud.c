@@ -71,6 +71,14 @@ TEST(flighthud_cam_jump_and_ease) {
     CHECK(v2d_len(off) == 0.0);
 }
 
+// Another ship far away comes into focus: straight there, no second of empty sky.
+TEST(flighthud_cam_goes_straight_to_a_far_craft) {
+    Vec2d off = flight_cam_ease(v2d(700000.0, 0.0), 1.0f / 60.0f);
+    CHECK_MSG(v2d_len(off) == 0.0, "still %.0f m away", v2d_len(off));
+    off = flight_cam_ease(v2d(2000.0, 0.0), 1.0f / 60.0f);   // a near one is still eased to
+    CHECK(v2d_len(off) > 1000.0 && v2d_len(off) < 2000.0);
+}
+
 TEST(flighthud_board_reach_matches_world_board) {
     static World w, cp;
     Craft bp;
@@ -226,4 +234,41 @@ TEST(flighthud_demos_build) {
     CHECK(demo_build("basic", &bp) == 0);
     CHECK(bp.parts[tf_find(&bp, P_ENG_HERON)].stage == 0);
     CHECK(bp.parts[tf_find(&bp, P_CHUTE)].stage == craft_max_stage(&bp));
+}
+
+TEST(flighthud_speed_number_and_choice) {
+    char b[32];
+    int surf = -1;
+    double v;
+    // one number in m/s, never km/s, capped at 99999
+    ffmt_speed_big(b, sizeof b, 85.2);
+    CHECK(strcmp(b, "85 m/s") == 0);
+    ffmt_speed_big(b, sizeof b, 7800.0);
+    CHECK(strcmp(b, "7800 m/s") == 0);
+    ffmt_speed_big(b, sizeof b, 99999.0);
+    CHECK(strcmp(b, "99999 m/s") == 0);
+    ffmt_speed_big(b, sizeof b, 250000.0);
+    CHECK(strcmp(b, "99999 m/s") == 0);
+    ffmt_speed_big(b, sizeof b, -3.0);
+    CHECK(strcmp(b, "3 m/s") == 0);
+    ffmt_speed_big(b, sizeof b, 0.2);
+    CHECK(strcmp(b, "0 m/s") == 0);
+    // Earth (air to 30 km): surface speed up to 15 km, orbital speed above
+    v = ffmt_hud_speed(310.0, 2000.0, 30000.0, 0, &surf);
+    CHECK(surf == 1 && v == 310.0);
+    v = ffmt_hud_speed(7700.0, 120000.0, 30000.0, 0, &surf);
+    CHECK(surf == 0 && v == 7700.0);
+    ffmt_hud_speed(1.0, 14000.0, 30000.0, 0, &surf);
+    CHECK(surf == 1);
+    ffmt_hud_speed(1.0, 16000.0, 30000.0, 0, &surf);
+    CHECK(surf == 0);
+    // landed: always surface, whatever the height
+    ffmt_hud_speed(0.0, 90000.0, 30000.0, 1, &surf);
+    CHECK(surf == 1);
+    // airless Moon: surface below 5 km, orbital above
+    ffmt_hud_speed(60.0, 800.0, 0.0, 0, &surf);
+    CHECK(surf == 1);
+    v = ffmt_hud_speed(1650.0, 60000.0, 0.0, 0, &surf);
+    CHECK(surf == 0 && v == 1650.0);
+    CHECK(ffmt_hud_speed(5.0, 10.0, 0.0, 0, NULL) == 5.0);   // NULL flag is allowed
 }

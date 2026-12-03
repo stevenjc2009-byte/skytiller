@@ -2,10 +2,13 @@
 // REVERT TO LAUNCH / BACK TO BUILDER / MAIN MENU, by touch or D-pad + A. When the active craft is lost
 // the same menu style shows CRAFT DESTROYED with SWITCH TO NEAREST CRAFT (only while another
 // craft survives) / REVERT / BUILDER / MENU. Any button skips the wait before it appears.
+// Multiplayer: the menu stops nothing, has no saving, REVERT or DEBUG, and LEAVE SESSION asks first.
 #include <3ds.h>
 #include <stdio.h>
 #include "flight.h"
 #include "debugmenu.h"
+#include "netgame.h"
+#include "netplay.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/gfx.h"
@@ -22,7 +25,7 @@
 #define DESTROYED_DELAY 1.5f   // s of watching the wreck before the panel appears (any button skips it)
 #define DESTROYED_GUARD 0.25f  // s after it appears that A is ignored: a mashed staging key must not pick REVERT
 
-enum { A_RESUME, A_SAVE, A_QSAVE, A_QLOAD, A_GOALS, A_REVERT, A_BUILDER, A_MENU, A_DEBUG, A_SWITCH };
+enum { A_RESUME, A_SAVE, A_QSAVE, A_QLOAD, A_GOALS, A_REVERT, A_BUILDER, A_MENU, A_DEBUG, A_SWITCH, A_LEAVE, A_STAY, A_LEAVE_YES };
 
 // SAVE chosen: 1 = "SAVING..." shows for a frame, then the save is queued; 2 = the save
 // worker is writing job s_saveJob ("SAVING..." stays up until the file is on the card).
@@ -55,18 +58,57 @@ static const PauseItem s_pauseDbg[] = {
     { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
     { "DEBUG", SPR_UI_MAP, A_DEBUG },
 };
+// Multiplayer.
+static const PauseItem s_pauseNet[] = {
+    { "RESUME", SPR_UI_PLAY, A_RESUME },
+    { "GOALS", SPR_UI_MAP, A_GOALS },
+    { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
+    { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
+    { "LEAVE SESSION", SPR_UI_ARROW_RIGHT, A_LEAVE },
+};
+static const PauseItem s_ask[] = {
+    { "NO", SPR_UI_BACK, A_STAY },
+    { "YES", SPR_UI_ARROW_RIGHT, A_LEAVE_YES },
+};
 static const PauseItem s_dead[] = {
     { "SWITCH TO NEAREST CRAFT", SPR_UI_ARROW_RIGHT, A_SWITCH },   // dropped when nothing survives
     { "REVERT TO LAUNCH", SPR_UI_LAUNCH, A_REVERT },
     { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
     { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
 };
+static const PauseItem s_deadNet[] = {   // no REVERT: the world is shared
+    { "SWITCH TO NEAREST CRAFT", SPR_UI_ARROW_RIGHT, A_SWITCH },
+    { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
+    { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
+};
+static int s_asking;   // LEAVE SESSION? is up
 
 int flight_destroyed_panel(void) {
     return !g_fl.paused && g_fl.destroyedT >= DESTROYED_DELAY;
 }
 
+static const PauseItem *items_net(int *n, float *y0) {
+    if (!g_fl.paused) s_asking = 0;   // the menu was closed under the question
+    if (s_asking) {
+        *n = 2;
+        *y0 = 120.0f;
+        return s_ask;
+    }
+    if (g_fl.paused) {
+        *n = (int)(sizeof s_pauseNet / sizeof s_pauseNet[0]);
+        *y0 = 12.0f;
+        return s_pauseNet;
+    }
+    *n = (int)(sizeof s_deadNet / sizeof s_deadNet[0]);
+    *y0 = 62.0f;
+    if (world_nearest_craft(&g_game.world) >= 0) return s_deadNet;
+    *n -= 1;
+    *y0 = 78.0f;
+    return s_deadNet + 1;
+}
+
 static const PauseItem *items(int *n, float *y0) {
+    if (g_game.online) return items_net(n, y0);
     if (g_fl.paused && g_game.settings.debugMenu) {
         *n = (int)(sizeof s_pauseDbg / sizeof s_pauseDbg[0]);
         *y0 = 6.0f;
@@ -93,8 +135,7 @@ static void switch_nearest(void) {
     World *w = &g_game.world;
     int idx = world_nearest_craft(w);
     char buf[40], nm[24];
-    if (idx < 0) return;
-    world_set_active(w, idx);
+    if (idx < 0 || !netplay_fly(w, idx)) return;
     wsfmt_display_name(nm, (int)sizeof nm, w->crafts[idx].name, "CRAFT");
     snprintf(buf, sizeof buf, "SWITCHED TO %s", nm);
     flight_msg_drop("CRASHED");   // another craft is flown now
@@ -120,6 +161,13 @@ static void run(int act) {
     case A_BUILDER: g_fl.paused = 0; flight_act_scene("builder"); break;
     case A_MENU: g_fl.paused = 0; flight_act_scene("menu"); break;
     case A_DEBUG: debugmenu_open(); break;
+    case A_LEAVE: s_asking = 1; g_fl.pauseSel = 0; break;   // NO is picked
+    case A_STAY: s_asking = 0; g_fl.pauseSel = 0; break;
+    case A_LEAVE_YES:
+        s_asking = 0;
+        g_fl.paused = 0;
+        netplay_leave();
+        break;
     case A_SWITCH: switch_nearest(); break;
     default: break;
     }
@@ -147,6 +195,10 @@ void flight_pause_update(void) {
         if (st == SAVE_JOB_FAILED) flight_msg("SAVE FAILED", UI_BAD);
         s_savePending = 0;
         s_saveJob = 0;
+        return;
+    }
+    if (s_asking && input_pressed(KEY_B)) {
+        s_asking = 0;
         return;
     }
     if (g_fl.paused && (input_pressed(KEY_START) || input_pressed(KEY_B))) {
@@ -190,11 +242,12 @@ void flight_pause_draw_top(void) {
     draw_rect(0.0f, 0.0f, (float)TOP_W, (float)TOP_H, RGBA(0, 0, 0, 120));
     if (g_fl.paused) {
         font_draw(200.0f, 112.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG | FONT_SHADOW,
-                  s_savePending ? "SAVING..." : flight_quickload_busy() ? "LOADING..." : "PAUSED");
+                  s_savePending ? "SAVING..." : flight_quickload_busy() ? "LOADING..."
+                  : g_game.online ? "GAME IS NOT PAUSED" : "PAUSED");
         if (g_fl.pauseNote[0])
             font_draw(200.0f, 140.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_SHADOW, g_fl.pauseNote);
     } else {
-        ui_panel(110.0f, 92.0f, 180.0f, 56.0f);
+        ui_panel(98.0f, 92.0f, 204.0f, 56.0f);
         font_draw(200.0f, 102.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "CRAFT DESTROYED");
         font_draw(200.0f, 126.0f, 1.0f, UI_DIM, FONT_CENTER, "CHOOSE ON THE TOUCH SCREEN");
     }
@@ -211,6 +264,12 @@ void flight_pause_draw_bottom(void) {
     draw_rect(0.0f, 0.0f, (float)BOT_W, 240.0f, RGB(14, 16, 20));
     if (!g_fl.paused)
         font_draw(160.0f, 40.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "CRAFT DESTROYED");
+    if (s_asking) {
+        font_draw(160.0f, 36.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "LEAVE SESSION?");
+        font_draw(160.0f, 66.0f, 1.0f, UI_TEXT, FONT_CENTER, "YOU GO BACK TO YOUR OWN GAME.");
+        if (netgame_mode() == NG_HOST)
+            font_draw(160.0f, 82.0f, 1.0f, UI_TEXT, FONT_CENTER, "IT ENDS FOR BOTH PLAYERS.");
+    }
     for (i = 0; i < n; i++)
         ui_button(BTN_X, y0 + (float)i * pitch(n), BTN_W, btn_h(n), it[i].icon, it[i].label,
                   UI_ROW | (i == g_fl.pauseSel ? UI_ON : 0));

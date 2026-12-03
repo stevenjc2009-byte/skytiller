@@ -1,0 +1,133 @@
+# showcase.txt - every display craft (demo_show.c) on the pad: whole, then closer.
+cmd fps 30
+wait 40
+cmd nohud 1
+cmd demo show1
+wait 40
+cmd zoom 9
+wait 20
+shot sh1_w
+cmd zoom 18
+wait 20
+shot sh1_c
+cmd demo show2
+wait 40
+cmd zoom 9
+wait 20
+shot sh2_w
+cmd zoom 18
+wait 20
+shot sh2_c
+cmd demo show3
+wait 40
+cmd zoom 9
+wait 20
+shot sh3_w
+cmd zoom 18
+wait 20
+shot sh3_c
+cmd demo show4
+wait 40
+cmd zoom 9
+wait 20
+shot sh4_w
+cmd zoom 18
+wait 20
+shot sh4_c
+cmd demo show5
+wait 40
+cmd zoom 9
+wait 20
+shot sh5_w
+cmd zoom 18
+wait 20
+shot sh5_c
+cmd demo show6
+wait 40
+cmd zoom 9
+wait 20
+shot sh6_w
+cmd zoom 18
+wait 20
+shot sh6_c
+cmd demo show7
+wait 40
+cmd zoom 9
+wait 20
+shot sh7_w
+cmd zoom 18
+wait 20
+shot sh7_c
+cmd demo show8
+wait 40
+cmd zoom 9
+wait 20
+shot sh8_w
+cmd zoom 18
+wait 20
+shot sh8_c
+cmd demo show9
+wait 40
+cmd zoom 9
+wait 20
+shot sh9_w
+cmd zoom 18
+wait 20
+shot sh9_c
+cmd demo show10
+wait 40
+cmd zoom 9
+wait 20
+shot sh10_w
+cmd zoom 18
+wait 20
+shot sh10_c
+cmd demo show11
+wait 40
+cmd zoom 9
+wait 20
+shot sh11_w
+cmd zoom 18
+wait 20
+shot sh11_c
+cmd demo show12
+wait 40
+cmd zoom 9
+wait 20
+shot sh12_w
+cmd zoom 18
+wait 20
+shot sh12_c
+cmd demo show13
+wait 40
+cmd zoom 9
+wait 20
+shot sh13_w
+cmd zoom 18
+wait 20
+shot sh13_c
+cmd demo show14
+wait 40
+cmd zoom 9
+wait 20
+shot sh14_w
+cmd zoom 18
+wait 20
+shot sh14_c
+cmd demo show15
+wait 40
+cmd zoom 9
+wait 20
+shot sh15_w
+cmd zoom 18
+wait 20
+shot sh15_c
+cmd demo show16
+wait 40
+cmd zoom 9
+wait 20
+shot sh16_w
+cmd zoom 18
+wait 20
+shot sh16_c
+quit

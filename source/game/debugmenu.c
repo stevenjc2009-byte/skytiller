@@ -19,7 +19,6 @@
 #include "../sim/terrain.h"
 #include "../sim/world.h"
 #include "../ui/ui.h"
-
 #define PI_D 3.14159265358979323846
 #define T_SPAWN 290.0f      // K, cold craft (same as a fresh launch)
 #define SLOPE_OK 0.12       // tan of the steepest ground we will happily stand on (~7 degrees)
@@ -136,7 +135,7 @@ static void finish_move(Craft *c, int body, int landed) {
     g_fl.gforce = 0.0f;
     g_fl.wasGrounded = 0;
     g_fl.destroyedT = -1.0f;
-    g_fl.mapOpen = 0;
+    flight_map_close();
     g_fl.jetTouch = 0;
     g_fl.camUid = 0;            // follow the active craft ...
     g_fl.camLastUid = 0;        // ... straight there: no slide across the system
@@ -364,7 +363,8 @@ void debugmenu_draw_bottom(void) {
     }
     toggle(ACT_X, "AUTOPILOT", s_autopilot ? "ON" : "OFF", s_autopilot);
     toggle(ACT_X + TOG_W + 4.0f, "CLEAN", "DEBRIS", 0);
-    font_draw(ACT_X, 148.0f, 1.0f, UI_DIM, FONT_LEFT, "ORBIT: CIRCULAR, SUNLIT\nLAND: UPRIGHT, AT REST\nVIEW: WHOLE PLANET");
+    static const char *const k_help[3] = { "ORBIT: CIRCULAR, SUNLIT", "LAND: UPRIGHT, AT REST", "VIEW: WHOLE PLANET" };
+    for (i = 0; i < 3; i++) font_draw(ACT_X, 145.0f + 10.0f * (float)i, 1.0f, UI_DIM, FONT_LEFT, k_help[i]);
     if (s_msg[0]) font_draw(ACT_X + ACT_W * 0.5f, 178.0f, 1.0f, s_msgCol, FONT_CENTER, s_msg);
     ui_button(ACT_X, BACK_Y, ACT_W, 34.0f, -1, NULL, 0);
     font_draw(ACT_X + ACT_W * 0.5f, BACK_Y + 17.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "BACK");

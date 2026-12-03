@@ -40,19 +40,6 @@ static inline double mv_nice_step(double v) {
     return (m >= 5.0 ? 5.0 : m >= 2.0 ? 2.0 : 1.0) * p;
 }
 
-// Zoom limits (pixels per metre) for a focus body: widest = the Jupiter-sized
-// Sun system on the 400 px screen, closest = body radius fills ~300 px.
-#define MV_SCALE_MIN 2.0e-9f
-static inline float mv_scale_max(int body) {
-    double r = body >= 0 && body < BODY_COUNT ? g_bodies[body].radius : 1e6;
-    double s = 150.0 / (r > 1.0 ? r : 1.0);
-    return (float)(s > 1.0 ? 1.0 : s);
-}
-static inline float mv_scale_clamp(float s, int body) {
-    float hi = mv_scale_max(body);
-    return s < MV_SCALE_MIN ? MV_SCALE_MIN : (s > hi ? hi : s);
-}
-
 // Radius (m) that should just fit in ~110 px when a body is focused:
 // the body with its whole moon system, or 6 radii when it has no moons.
 static inline double mv_fit_radius(int body) {
