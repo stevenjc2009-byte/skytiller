@@ -1,0 +1,7 @@
+# title_shot
+wait 60
+shot title
+press A
+wait 60
+shot menu
+quit

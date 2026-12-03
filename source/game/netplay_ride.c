@@ -33,7 +33,13 @@ static void button(const Rect *r, int icon, const char *label, int flags) {
 static void ask_undock(void) {
     int i = netplay_riding(), rc;
     NetSync *s = netgame_sync();
-    if (i < 0 || !s || netplay_locked()) return;
+    if (i < 0 || !s) return;
+    if (netgame_engines_locked()) {   // the pilot warps, and a rider cannot stop it
+        char b[40];
+        snprintf(b, sizeof b, "WAIT: %s IS WARPING", netplay_other());
+        flight_msg(b, UI_ACCENT);
+        return;
+    }
     rc = netsync_request_undock(s, g_game.world.crafts[i].uid, 0xFFFF);
     log_printf("netplay: undock asked uid=%d rc=%d", (int)g_game.world.crafts[i].uid, rc);
     flight_msg(rc ? "UNDOCK ASKED" : "NO CONNECTION", rc ? UI_ACCENT : UI_BAD);   // 1 = sent
