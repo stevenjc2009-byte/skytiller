@@ -97,8 +97,21 @@ float cd_pressure_frac(const CdCtx *x);
 void cd_draw_solar(const CdCtx *x, const Part *p, uint32_t tint);   // before the body
 void cd_draw_drill(const CdCtx *x, const Part *p, uint32_t tint);   // before the body
 int cd_draw_antenna(const CdCtx *x, const Part *p, uint32_t tint);   // 1 = drew the whole part (open)
+// 0 = night .. 1 = day where the craft is (shadowed in orbit counts as night); 1 in the builder.
+float cd_day(const CdCtx *x);
 void cd_draw_lamp(const CdCtx *x, const Part *p);                   // after the body (additive)
 void cd_draw_flag(const CdCtx *x, const Part *p, uint32_t tint);    // after the body
 void cd_draw_rcs(const CdCtx *x);                                    // once per craft
+// craftdraw_paint.c - rocket paint. cd_paint_box / _native: cd_box / cd_native and then the part's stripe.
+uint32_t cd_paint_tint(const CdCtx *x, const Part *p, uint32_t tint);   // tint with a solid paint in it
+uint8_t cd_ghost_paint(void);
+void cd_paint_band(const CdCtx *x, const Part *p, int spr, float mid, float lx, float ly, float w, float h,
+                   float px, float py, int flip, uint32_t tint, float extraRot);
+void cd_paint_box(const CdCtx *x, const Part *p, int spr, float lx, float ly, float w, float h, float px,
+                  float py, int flip, uint32_t tint, float extraRot);
+void cd_paint_native(const CdCtx *x, const Part *p, int spr, float lx, float ly, float w, float h, float px,
+                     float py, int flip, uint32_t tint);
+void cd_paint_leg(const CdCtx *x, const Part *p, int spr, Vec2f hinge, float rot, float k, float ky,
+                  uint32_t tint);
 
 #endif

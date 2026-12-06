@@ -173,6 +173,7 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     a->nparts = n0 + b->nparts;
     dock_ships_join(a, n0, b);  // b's name, records and bodies visited wait here: undock hands them back
     a->crew += b->crew;
+    a->teleported |= b->teleported;   // either half moved by the debug menu: the joined ship counts for nothing
     a->fuelMove = 0;            // what is docked has changed: moving fuel is asked for again
     faceW = craft_local_to_world(a, ta);
     b->alive = 0;

@@ -12,6 +12,8 @@ seeded noise and features:
   io        sulphur yellow, red / black volcano spots    europa    white ice, red-brown cracks
   ganymede  dark old ground + pale grooved bands         callisto  dark, bright pits, ringed basin
   saturn    soft cream bands, tipped with its rings  titan     orange haze, dark dune belt
+  ceres     dark grey, craters, two bright salt spots    vesta     pale grey-brown, one giant basin
+  eros      tan, lumpy, a few soft craters
 
 The average colour of each face is pulled onto the body's map colour (source/sim/bodies.c)
 so the texture fades into the flat disc colour without a jump when zooming in.
@@ -41,9 +43,10 @@ MAP = {
     "deimos": (160, 146, 130), "jupiter": (210, 176, 134), "io": (232, 214, 96),
     "europa": (222, 228, 238), "ganymede": (156, 144, 128), "callisto": (100, 92, 84),
     "saturn": (222, 200, 150), "titan": (212, 158, 78),
+    "ceres": (112, 108, 104), "vesta": (166, 158, 146), "eros": (178, 148, 108),
 }
 ORDER = ["sun", "mercury", "venus", "moon", "mars", "phobos", "deimos", "jupiter", "io", "europa",
-         "ganymede", "callisto", "saturn", "titan"]   # atlas index = 1 + position (earth.png is 0)
+         "ganymede", "callisto", "saturn", "titan", "ceres", "vesta", "eros"]   # atlas index = 1 + position (earth.png is 0)
 
 
 def face():
@@ -292,9 +295,40 @@ def titan():
     return col, inside, 1.0
 
 
+def ceres():
+    u, v, lat, lon, inside, xyz = face()
+    n = pe.fbm(lat, lon, 2.2, 2001, 3)
+    col = pal([(pe.clean(n > 0.58), (122, 118, 112)), (pe.clean(n < 0.42), (90, 86, 82))], (106, 102, 98))
+    craters(xyz, np.random.default_rng(201), 30, 0.04, 0.18, col, 0.80, 1.16)
+    for cc, r in (((0.5, 0.2, 0.25), 0.05), ((0.45, 0.32, 0.2), 0.03)):   # the bright salt spots
+        c = np.array(cc); c /= np.linalg.norm(c)
+        col[ang_dist(xyz, c) < r] = (236, 234, 226)
+    return col, inside, 1.0
+
+
+def vesta():
+    u, v, lat, lon, inside, xyz = face()
+    n = pe.fbm(lat, lon, 2.0, 2101, 3)
+    col = pal([(pe.clean(n > 0.58), (178, 170, 156)), (pe.clean(n < 0.42), (140, 132, 120))], (160, 152, 140))
+    c = np.array([0.3, -0.2, -0.9]); c /= np.linalg.norm(c)
+    d = ang_dist(xyz, c) / 0.9               # the giant south basin
+    col[d < 0.85] *= 0.80
+    col[(d >= 0.85) & (d < 1.0)] = np.minimum(col[(d >= 0.85) & (d < 1.0)] * 1.2, 255.0)
+    craters(xyz, np.random.default_rng(211), 24, 0.04, 0.16, col, 0.82, 1.15)
+    return col, inside, 1.0
+
+
+def eros():
+    u, v, lat, lon, inside, xyz = face()
+    n = pe.fbm(lat, lon, 1.6, 2201, 3)
+    col = pal([(pe.clean(n > 0.58), (190, 160, 118)), (pe.clean(n < 0.42), (150, 122, 88))], (172, 142, 102))
+    craters(xyz, np.random.default_rng(221), 16, 0.06, 0.22, col, 0.80, 1.15)
+    return col, inside, 1.0
+
+
 MAKERS = {"sun": sun, "mercury": mercury, "venus": venus, "moon": moon, "mars": mars, "phobos": phobos,
           "deimos": deimos, "jupiter": jupiter, "io": io, "europa": europa, "ganymede": ganymede,
-          "callisto": callisto, "saturn": saturn, "titan": titan}
+          "callisto": callisto, "saturn": saturn, "titan": titan, "ceres": ceres, "vesta": vesta, "eros": eros}
 
 
 def main():

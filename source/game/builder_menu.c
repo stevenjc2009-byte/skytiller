@@ -5,8 +5,10 @@
 #include "game.h"
 #include "netteam.h"
 #include "scene.h"
+#include "../core/uiopt.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
+#include "../sim/terrain.h"
 #include "../ui/ui.h"
 
 static int tap_rect(void (*rect)(int, float *, float *, float *, float *), int k) {
@@ -19,7 +21,7 @@ static int tap_rect(void (*rect)(int, float *, float *, float *, float *), int k
 void bld_bar_rect(int k, float *x, float *y, float *w, float *h) {
     *w = 44.0f;
     *h = (float)BL_BAR_H - 2.0f;
-    *x = 2.0f + (float)k * 45.3f;
+    *x = uiopt_mx(2.0f + (float)k * 45.3f, *w);
     *y = (float)BL_BAR_Y + 1.0f;
 }
 void bld_strip_rect(int k, float *x, float *y, float *w, float *h) {   // the strip under the part list
@@ -27,17 +29,17 @@ void bld_strip_rect(int k, float *x, float *y, float *w, float *h) {   // the st
     static const float k_x[5] = { 2.0f, 52.0f, 96.0f, 2.0f, 67.0f }, k_w[5] = { 48.0f, 42.0f, 34.0f, 63.0f, 63.0f };
     *w = k_w[k];
     *h = (float)BL_BAR_H - 2.0f;
-    *x = k_x[k];
+    *x = bl_left_x() + k_x[k];
     *y = (float)BL_BAR_Y + 1.0f;
 }
 void bld_menu_btn_rect(float *x, float *y, float *w, float *h) {   // view top-right corner
     *w = *h = 22.0f;
-    *x = (float)(BL_VIEW_X + BL_VIEW_W) - 24.0f;
+    *x = uiopt_mx((float)(BL_VIEW_X + BL_VIEW_W) - 24.0f, *w);
     *y = (float)BL_VIEW_Y + 2.0f;
 }
 void bld_zoom_rect(int k, float *x, float *y, float *w, float *h) {   // view: 0 + / 1 -, left of the menu
     *w = *h = 22.0f;
-    *x = (float)(BL_VIEW_X + BL_VIEW_W) - 48.0f - (float)k * 24.0f;
+    *x = uiopt_mx((float)(BL_VIEW_X + BL_VIEW_W) - 48.0f - (float)k * 24.0f, *w);
     *y = (float)BL_VIEW_Y + 2.0f;
 }
 void bld_modal_rect(int k, float *x, float *y, float *w, float *h) {
@@ -60,7 +62,6 @@ void bld_menu_rect(int k, float *x, float *y, float *w, float *h) {   // menu ro
 }
 int bld_menu_enabled(int k) {
     const Craft *bp = &g_game.blueprint;
-    if (k == BMI_TEAM) return g_game.online;
     if (k == BMI_CLEAR) return bp->nparts > 0;
     if (k == BMI_FLIP)
         return g_bld.sel >= 0 && g_bld.sel < bp->nparts &&
@@ -99,6 +100,11 @@ static void update_menu(void) {
         case BMI_AUTO: g_bld.modal = BM_NONE; bld_autostage(); break;
         case BMI_FLIP: g_bld.modal = BM_NONE; bld_flip_selected(); break;
         case BMI_TEAM:
+            if (!g_game.online) {   // BMI_PAD: the next pad, the menu stays open
+                g_game.launchPad = (g_game.launchPad + 1) % TERRAIN_MAX_PADS;
+                log_printf("builder: launch pad %d", g_game.launchPad + 1);
+                break;
+            }
             netteam_show(NTM_MAIN);
             g_bld.modal = netteam_page() ? BM_TEAM : BM_NONE;
             break;

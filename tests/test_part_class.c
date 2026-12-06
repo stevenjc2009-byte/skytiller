@@ -135,6 +135,21 @@ TEST(partclass_labels) {
     CHECK(strcmp(b, "SIDE") == 0);
 }
 
+// An adapter's name gives its two sizes in the same order as the picker's tag: top, then bottom (ASK-A9).
+TEST(partclass_adapter_name_matches_badge) {
+    int adapters = 0;
+    for (int i = 0; i < P_COUNT; i++) {
+        const PartDef *d = &g_parts[i];
+        if (d->kind != PK_ADAPTER) continue;
+        char badge[8];
+        part_size_badge(i, badge, (int)sizeof badge);
+        const char *sizes = strrchr(d->name, ' ');   // "Adapter 1-2" -> "1-2"
+        CHECK_MSG(sizes && badge[0] == 'S' && strcmp(badge + 1, sizes + 1) == 0, "%s has badge %s", d->name, badge);
+        adapters++;
+    }
+    CHECK_MSG(adapters == 8, "%d adapters", adapters);
+}
+
 // The list is sorted by class within each category; the same parts as before are still in it.
 TEST(partclass_list_sorted_by_class) {
     int total = 0, built = 0;

@@ -6,6 +6,10 @@
 
 #include "world.h"
 
+// Feet hold on to a tiny moon where gravity is under this, m/s^2 (Phobos 0.0057, Deimos 0.003, the
+// next one is the Moon's 1.62). Also where physics.c lets the player's wheels tip a landed ship.
+#define GRIP_G 0.05
+
 typedef struct {
     Vec2d force;     // world-frame total contact force (N)
     double torque;   // N*m about the com (CCW +)

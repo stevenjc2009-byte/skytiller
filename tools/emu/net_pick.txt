@@ -1,0 +1,52 @@
+# net_pick.txt - map TEAM / MARK buttons and marks, and the list of docked pairs (pilot, then rider).
+# Needs a local server (27410, code abc) and one bot running build/net_bot.txt.
+wait 40
+cmd scene menu
+wait 10
+cmd net_set name
+cmd net_join 127.0.0.1:27410 abc
+cmd net_wait 30
+cmd dockhub
+wait 40
+cmd orbit Earth 250000
+wait 120
+press SELECT
+wait 40
+shot mk_map_partner
+touch 293 65 3
+wait 10
+shot mk_armed
+touch 90 150 3
+wait 20
+shot mk_own
+press SELECT
+wait 20
+# pilot: two ships of mine on the hub
+cmd dockspawn 0.4 0.2
+cmd dockwait 1 20
+wait 60
+cmd dockspawn 0.4 0.2
+cmd dockwait 2 20
+wait 30
+cmd undock
+wait 20
+shot pk_pilot
+touch 160 89 3
+wait 20
+shot pk_pilot_done
+cmd dockstate
+cmd orbit Earth 250000
+# the bot flies in and docks to the free port
+cmd dockwait 2 400
+cmd dockstate
+wait 120
+shot pk_ride
+touch 160 86 3
+wait 20
+shot pk_rider
+touch 160 47 3
+cmd dockwait 1 60
+wait 60
+shot pk_rider_done
+cmd dockstate
+quit

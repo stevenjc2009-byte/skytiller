@@ -6,6 +6,8 @@
 #include "netgame.h"
 #include "netplay.h"
 #include "netteam.h"
+#include "undock_pick.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
@@ -26,16 +28,19 @@ static const Rect R_ZOUT = { 193.0f, 188.0f, 60.0f, 48.0f };
 static const Rect R_ZIN = { 256.0f, 188.0f, 60.0f, 48.0f };
 static float s_rest;     // s until UNDOCK may be tapped again
 
-static bool tap(const Rect *r) { return ui_tap(r->x, r->y, r->w, r->h); }
-static bool held(const Rect *r) { return ui_touching(r->x, r->y, r->w, r->h); }
+// LEFT-HANDED mirrors the rectangles (the two centred ones stay where they are).
+static float left_of(const Rect *r) { return uiopt_mx(r->x, r->w); }
+static bool tap(const Rect *r) { return ui_tap(left_of(r), r->y, r->w, r->h); }
+static bool held(const Rect *r) { return ui_touching(left_of(r), r->y, r->w, r->h); }
 static void button(const Rect *r, int icon, const char *label, int flags) {
-    ui_button(r->x, r->y, r->w, r->h, icon, label, flags);
+    ui_button(left_of(r), r->y, r->w, r->h, icon, label, flags);
 }
 
 static void ask_undock(void) {
     int i = netplay_riding(), rc;
     NetSync *s = netgame_sync();
     if (i < 0 || !s) return;
+    if (undock_pick_start(i)) return;   // three or more ships: he chooses the pair
     if (netgame_engines_locked()) {   // the pilot warps, and a rider cannot stop it
         char b[40];
         snprintf(b, sizeof b, "WAIT: %s IS WARPING", netplay_name(g_game.world.crafts[i].remote));

@@ -22,6 +22,12 @@ hold CPAD_LEFT 90
 release ALL
 wait 30
 cmd fstate
+# hop up to the hatch with the jetpack, then board
+hold CPAD_UP
+hold A 60
+release A
+wait 60
+release ALL
 press B
 wait 30
 shot flight_moon_boarded

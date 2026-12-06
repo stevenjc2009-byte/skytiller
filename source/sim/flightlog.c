@@ -35,6 +35,7 @@ void flightrec_step(World *w) {
         FlightRec *r = &c->rec;
         int rest, up;
         if (!c->alive || c->remote || c->kind != CRAFT_ROCKET || c->soi < 0 || c->soi >= BODY_COUNT) continue;
+        if (c->teleported) continue;   // moved by the debug menu: its records stay as they were
         if (!r->by) r->by = w->net.player;
         rest = c->parked || (c->grounded && c->restFrames >= FLIGHTREC_REST);
         // really up: a bounce of a ship standing on the ground is no flight

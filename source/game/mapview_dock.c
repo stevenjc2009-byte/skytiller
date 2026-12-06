@@ -11,8 +11,11 @@
 #include "debugmenu.h"
 #include "flight_ap.h"
 #include "netplay.h"
+#include "worldsave_fmt.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
+#include "../sim/dock.h"
 #include "../sim/dockap.h"
 #include "../ui/ui.h"
 
@@ -54,6 +57,8 @@ static int uid_index(const World *w, int uid) {
 }
 
 static float list_x(int list) { return list ? LXB : LXA; }
+// START, CANCEL, BACK: mirrored when LEFT-HANDED (the two lists stay).
+static float btn_x(int k) { return uiopt_mx(k_btn[k][0], k_btn[k][2]); }
 
 static void clamp_top(int list, int n) {
     if (s_top[list] > n - ROWS) s_top[list] = n - ROWS;
@@ -99,12 +104,12 @@ void mv_dock_update(World *w) {
     wa = dockap_why_a(w, w->active);
     bi = uid_index(w, s_selB);
     wb = bi >= 0 ? dockap_why_b(w, w->active, bi) : "NO TARGET";
-    if (ui_tap(k_btn[0][0], k_btn[0][1], k_btn[0][2], k_btn[0][3]) && !wa && !wb && !flight_ap_running()) s_req = bi;
-    if (ui_tap(k_btn[1][0], k_btn[1][1], k_btn[1][2], k_btn[1][3])) {
+    if (ui_tap(btn_x(0), k_btn[0][1], k_btn[0][2], k_btn[0][3]) && !wa && !wb && !flight_ap_running()) s_req = bi;
+    if (ui_tap(btn_x(1), k_btn[1][1], k_btn[1][2], k_btn[1][3])) {
         if (flight_ap_running()) flight_ap_stop(1);
         else s_selB = -1;
     }
-    if (ui_tap(k_btn[2][0], k_btn[2][1], k_btn[2][2], k_btn[2][3])) mv_dock_show(0);
+    if (ui_tap(btn_x(2), k_btn[2][1], k_btn[2][2], k_btn[2][3])) mv_dock_show(0);
 }
 
 int mapview_dock_request(void) {
@@ -126,13 +131,16 @@ static void draw_list(const World *w, int list) {
         int sel = list == 0 ? i == w->active : c->uid == s_selB;
         float y = LY + RH * (float)r;
         if (sel) draw_rect(x - 1.0f, y, LW + 2.0f, RH - 1.0f, RGBA(255, 168, 64, 55));
-        snprintf(b, sizeof b, "%.13s", c->name);
+        wsfmt_display_name(b, 14, c->name, "CRAFT");   // 13 characters, as before
         font_draw(x + 4.0f, y + 2.0f, 1.0f, why_ ? UI_DIM : sel ? UI_ACCENT : UI_TEXT, 0, b);
         if (mv_craft_ok(w, w->active) && i != w->active) {
             mv_fmt_dist(b, sizeof b, v2d_len(v2d_sub(c->pos, w->crafts[w->active].pos)));
             font_draw(x + LW - 2.0f, y + 2.0f, 1.0f, UI_DIM, FONT_RIGHT, b);
         } else if (i == w->active) font_draw(x + LW - 2.0f, y + 2.0f, 1.0f, UI_ACCENT, FONT_RIGHT, "ACTIVE");
-        font_draw(x + 4.0f, y + 12.0f, 1.0f, why_ ? RGB(205, 120, 105) : UI_GOOD, 0, why_ ? why_ : "READY");
+        {   // the flyer is docked with its only port: say DOCKED in green, not a red refusal
+            int dk = list == 0 && i == w->active && why_ && dock_pairs(c) > 0 && strcmp(why_, "NO FREE DOCKING PORT") == 0;
+            font_draw(x + 4.0f, y + 12.0f, 1.0f, dk ? UI_GOOD : why_ ? RGB(205, 120, 105) : UI_GOOD, 0, dk ? "DOCKED" : why_ ? why_ : "READY");
+        }
         if (why_) draw_rect(x - 1.0f, y, LW + 2.0f, RH - 1.0f, RGBA(6, 8, 14, 90));
     }
     if (n == 0) font_draw(x + LW * 0.5f, LY + 30.0f, 1.0f, UI_DIM, FONT_CENTER, "NO CRAFT");
@@ -154,15 +162,24 @@ void mv_dock_draw_bottom(const World *w) {
     draw_list(w, 0);
     draw_list(w, 1);
     ui_panel(4.0f, 142.0f, 312.0f, 40.0f);
-    snprintf(b, sizeof b, "%.13s  TO  %.13s", a ? a->name : "---", bi >= 0 ? w->crafts[bi].name : "---");
+    {
+        char na[16], nb[16];
+        wsfmt_display_name(na, (int)sizeof na, a ? a->name : NULL, "---");
+        wsfmt_display_name(nb, (int)sizeof nb, bi >= 0 ? w->crafts[bi].name : NULL, "---");
+        snprintf(b, sizeof b, "%.13s  TO  %.13s", na, nb);
+    }
     font_draw(10.0f, 146.0f, 1.0f, UI_TEXT, 0, b);
-    if (run && flight_ap_dock()) snprintf(b, sizeof b, "%s", flight_ap_status());
-    else if (wa) snprintf(b, sizeof b, "FLYER: %s", wa);
-    else snprintf(b, sizeof b, "%s", wb ? wb : "READY: PRESS START");
-    font_draw(10.0f, 158.0f, 1.0f, run && flight_ap_dock() ? UI_ACCENT : (wa || wb) ? UI_BAD : UI_GOOD, 0, b);
-    ui_button(k_btn[0][0], k_btn[0][1], k_btn[0][2], k_btn[0][3], -1, run && flight_ap_dock() ? "DOCKING" : "START",
+    {   // just docked with its only port: say so, not a red refusal
+        int docked = wa && a && dock_pairs(a) > 0 && strcmp(wa, "NO FREE DOCKING PORT") == 0;
+        if (run && flight_ap_dock()) snprintf(b, sizeof b, "%s", flight_ap_status());
+        else if (docked) snprintf(b, sizeof b, "DOCKED. UNDOCK TO DOCK AGAIN");
+        else if (wa) snprintf(b, sizeof b, "FLYER: %s", wa);
+        else snprintf(b, sizeof b, "%s", wb ? wb : "READY: PRESS START");
+        font_draw(10.0f, 158.0f, 1.0f, run && flight_ap_dock() ? UI_ACCENT : docked ? UI_GOOD : (wa || wb) ? UI_BAD : UI_GOOD, 0, b);
+    }
+    ui_button(btn_x(0), k_btn[0][1], k_btn[0][2], k_btn[0][3], -1, run && flight_ap_dock() ? "DOCKING" : "START",
               run && flight_ap_dock() ? UI_ON : (wa || wb) ? UI_DISABLED : 0);
-    ui_button(k_btn[1][0], k_btn[1][1], k_btn[1][2], k_btn[1][3], -1, "CANCEL", 0);
-    ui_button(k_btn[2][0], k_btn[2][1], k_btn[2][2], k_btn[2][3], -1, "BACK", 0);
+    ui_button(btn_x(1), k_btn[1][1], k_btn[1][2], k_btn[1][3], -1, "CANCEL", 0);
+    ui_button(btn_x(2), k_btn[2][1], k_btn[2][2], k_btn[2][3], -1, "BACK", 0);
     font_draw(160.0f, 226.0f, 1.0f, UI_DIM, FONT_CENTER, "TAP A CRAFT   DRAG: SCROLL   B: BACK");
 }

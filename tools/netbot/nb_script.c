@@ -101,6 +101,15 @@ static void do_undock(Bot *b) {
     } else nb_say(b, "undock: nothing to undock");
 }
 
+// point <name> [dx dy]: "look here" on that craft, or on a fixed spot dx, dy metres from it
+static void do_point(Bot *b, char **a, int n) {
+    int i = nb_find_name(b->w, a[1], 1);
+    NetMark m;
+    if (i < 0) { nb_say(b, "point: no craft %s", a[1]); return; }
+    netsync_mark_at(b->w, n > 3 ? -1 : i, n > 3 ? v2d_add(b->w->crafts[i].pos, v2d(atof(a[2]), atof(a[3]))) : b->w->crafts[i].pos, &m);
+    nb_say(b, "point %s: %d", a[1], netsync_mark(b->ns, &m));
+}
+
 static void do_leave(Bot *b);   // netbot.c owns the socket
 
 static void run_line(Bot *b, char *text) {
@@ -157,6 +166,7 @@ static void run_line(Bot *b, char *text) {
     else if (!strcmp(a[0], "say") && n > 1) nb_say(b, "say: %d", netsync_say(b->ns, atoi(a[1])));
     else if (!strcmp(a[0], "race") && n > 2) nb_say(b, "race: %d", netsync_race_op(b->ns, atoi(a[1]), atoi(a[2])));
     else if (!strcmp(a[0], "hand")) nb_say(b, "hand: %d", netsync_hand_over(b->ns));
+    else if (!strcmp(a[0], "point") && n > 1) do_point(b, a, n);
     else if (!strcmp(a[0], "leave")) do_leave(b);
     else if (!strcmp(a[0], "rejoin")) b->rejoin = 1;
     else if (!strcmp(a[0], "print")) { b->logNext = 0.0; nb_log_state(b); b->nsLogMs = b->now - 2000u; nb_log_status(b); }

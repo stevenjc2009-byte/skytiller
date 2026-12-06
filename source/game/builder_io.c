@@ -78,6 +78,7 @@ static unsigned design_hash(const Craft *bp) {
                           (unsigned)(int)(p->sizeW * 1000.0f), (unsigned)(int)(p->sizeH * 1000.0f),
                           (unsigned)(int)(p->emptyFrac * 1000.0f) };
         for (int k = 0; k < 9; k++) h = (h ^ v[k]) * 16777619u;
+        if (p->paint) h = (h ^ p->paint) * 16777619u;
         if (p->parent < 0 && loose) {   // where a piece that is not joined on stands
             h = (h ^ (unsigned)(int)lroundf(p->x * 100.0f)) * 16777619u;
             h = (h ^ (unsigned)(int)lroundf(p->y * 100.0f)) * 16777619u;

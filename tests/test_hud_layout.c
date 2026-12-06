@@ -7,6 +7,7 @@
 #include "sim/bodies.h"
 #include "game/hud_layout.h"
 #include "game/flight_fmt.h"
+#include "game/hud_nums.h"
 
 typedef struct { const char *name; int x, y, w, h; } LRect;
 
@@ -103,8 +104,39 @@ TEST(hudlayout_orbit_and_craft_rows_fit) {
     CHECK(6 * (int)(strlen("SAS R-OUT") + 1 + strlen("100000x")) <= inner);
     CHECK(6 * (int)strlen("123.4 G") <= 44);
     CHECK(44 + 6 * 3 + 2 <= inner - 6 * (int)strlen("HEAT 100%"));
+    // TWR / DV row: both at their widest, with a gap between
+    {
+        char l[24], r[24];
+        hudn_twr_text(1234.5, l, sizeof l);
+        hudn_dv_text(123456.0, r, sizeof r);
+        CHECK_MSG(6 * (int)(strlen(l) + 1 + strlen(r)) <= inner, "'%s' and '%s' too wide", l, r);
+        hudn_twr_text(9.999, l, sizeof l);
+        CHECK(6 * (int)(strlen(l) + 1 + strlen(r)) <= inner);
+    }
+    // the taller rocket panel still ends above the other player's line, and that above the race lines
+    CHECK(HUD_CRAFT_Y + HUD_CRAFT_H <= HUD_NET_Y);
+    CHECK(HUD_NET_Y + HUD_NET_MAXH <= HUD_RACE_Y);
+    CHECK(HUD_RACE_Y + HUD_RACE_H <= HUD_ORB_Y);
     // name row: longest name + "EVA"
     CHECK(6 * ((inner - 6) / 6 - 3 + 3) + 6 <= inner);
+}
+
+TEST(hudlayout_speed_row_and_burn_lines_fit) {
+    char b[32];
+    int inner = HUD_LW - 2 * HUD_PAD, i;
+    double v[] = { 0.7, 9.99, 123.0, 9999.4, 123456.0, 9.9e12 };
+    for (i = 0; i < (int)(sizeof v / sizeof v[0]); i++) {   // "SPEED", a gap, the arrow (9 px), the rate
+        hudn_vert(-v[i], b, sizeof b);
+        CHECK_MSG(6 * (int)strlen("SPEED") + 6 + 9 + 6 * (int)strlen(b) <= inner, "rate '%s' too wide", b);
+    }
+    double wait[] = { 0.2, 59.0, 3599.0, 86399.0, 9.0e8 };
+    for (i = 0; i < (int)(sizeof wait / sizeof wait[0]); i++) {
+        hudn_burn_text(wait[i], 0.0, b, sizeof b);
+        CHECK_MSG(6 * (int)strlen(b) <= HUD_AP_W - 10, "'%s' too wide", b);
+    }
+    hudn_burn_text(0.0, 123456.0, b, sizeof b);
+    CHECK_MSG(6 * (int)strlen(b) <= HUD_AP_W - 10, "'%s' too wide", b);
+    CHECK(6 * (int)strlen("PLANNED BURN 99") <= HUD_AP_W - 10);
 }
 
 TEST(hudlayout_rdv_rows_fit) {

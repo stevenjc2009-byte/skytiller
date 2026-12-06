@@ -44,6 +44,7 @@ static int port_gap(const Craft *a, const Craft *b, double *gap) {
 }
 
 static void rdv_row(float y, const char *label, uint32_t col, const char *value) {
+    y -= (float)(font_small_h() - FONT_SMALL_H) * 0.5f;   // bigger text: stay off the bottom edge
     font_draw((float)(HUD_LX + HUD_PAD), y, 1.0f, UI_DIM, FONT_LEFT, label);
     font_draw((float)(HUD_LX + HUD_LW - HUD_PAD), y, 1.0f, col, FONT_RIGHT, value);
 }

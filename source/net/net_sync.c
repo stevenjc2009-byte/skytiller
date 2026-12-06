@@ -157,6 +157,7 @@ static void on_welcome(NetSync *s, const uint8_t *d, size_t n) {
     s->pad = pad % NET_PLAYERS;
     s->state = NS_ON;
     memset(&s->race, 0, sizeof s->race);                    // the relay tells it again, if there is one
+    memset(s->mark, 0, sizeof s->mark);
     s->heldBy = 0;
     s->share = WORLD_MAX_CRAFTS;
     s->everOn = 1;
@@ -211,6 +212,7 @@ void ns_dispatch(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
     case NM_PONG: ns_on_pong(s, d, n); break;
     case NM_CLOCK: ns_on_clock(s, d, n); break;
     case NM_SAY: ns_say_rx(s, d, n); break;
+    case NM_MARK: ns_mark_rx(s, d, n); break;
     case NM_RACE: ns_race_rx(s, d, n); break;
     case NM_SYNCED:
         s->syncing = 0;

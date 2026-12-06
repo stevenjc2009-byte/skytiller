@@ -5,8 +5,11 @@
 #include <math.h>
 #include <string.h>
 #include "hud_layout.h"
+#include "hud_extra.h"
+#include "death_why.h"
 #include "flight.h"
 #include "nethud.h"
+#include "photo.h"
 #include "flight_ap.h"
 #include "flight_fmt.h"
 #include "flight_log.h"
@@ -19,11 +22,13 @@
 #include "netplay.h"
 #include "worldsave.h"
 #include "../gfx/draw.h"
+#include "../gfx/font.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
 #include "../platform/timing.h"
 #include "../render/fx.h"
 #include "../sim/bodies.h"
+#include "../sim/drive.h"
 #include "../ui/ui.h"
 
 #pragma weak mapview_update
@@ -150,6 +155,7 @@ static void flight_controls(float dt) {
         else flight_cycle_target();
     }
     if (locked) g_fl.jetTouch = 0;   // the touch screen shows the map: no finger on JET
+    if (c) c->driveInput = 0.0f;     // set below only while a rover is on the ground
     if (c && c->kind == CRAFT_ASTRONAUT) {
         c->evaWalkDir = c->grounded ? flight_walk_dir(cx) : 0;
         c->evaClimb = flight_rcs_axis(cy);   // +1 = up a ladder (eva.c grabs within 0.5 m)
@@ -164,10 +170,15 @@ static void flight_controls(float dt) {
             c->rcsX = flight_rcs_axis(cx);
             c->rcsY = flight_rcs_axis(cy);
             c->rotInput = flight_lr_rot(fl_held(KEY_L), fl_held(KEY_R), g_game.settings.invertRotate);
+        } else if (drive_on_ground(c)) {   // motor wheels on the ground: circle pad left / right drives
+            c->rcsX = c->rcsY = 0.0f;
+            c->driveInput = flight_rcs_axis(cx);
+            c->rotInput = 0.0f;
         } else {
             c->rcsX = c->rcsY = 0.0f;
             c->rotInput = flight_rot_input(cx, g_game.settings.invertRotate);
         }
+        c->handTurn = 1;   // his own stick: it may tip a ship landed on a tiny moon
         flight_log_rcs(c);
         c->evaWalkDir = 0;
         c->throttle = nt;
@@ -195,6 +206,7 @@ static void flight_controls(float dt) {
         if (keyZoom && fl_held(KEY_R)) g_fl.zoomTarget *= 1.0f + 2.0f * dt;
         g_fl.zoomTarget = clampf(g_fl.zoomTarget, FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         hud_bottom_update();
+        hud_extra_step(w);
     }
     tutorial_step(dt);
     // Throttle raised by any input (keys, touch slider, jetpack): leave rails warp.
@@ -207,6 +219,7 @@ static void flight_controls(float dt) {
 static void flight_events(World *w) {
     char buf[40];
     int i;
+    death_why_note(w);
     for (i = 0; i < w->nevents; i++) {
         const WorldEvent *e = &w->events[i];
         uint32_t col = UI_TEXT;
@@ -337,7 +350,12 @@ static void flight_update(float dt) {
 }
 
 static void flight_draw_top(void) {
+    if (g_game.online || debugmenu_active()) font_set_tall(false);   // bigger text: not on these screens
     const World *w = &g_game.world;
+    if (photo_frame()) {   // PHOTO: this frame is the view alone, no read-outs
+        flight_view_draw();
+        return;
+    }
     if (debugmenu_photo()) {
         debugmenu_draw_photo();
     } else if (g_fl.mapOpen && mapview_draw_top) {
@@ -363,6 +381,7 @@ static void flight_draw_top(void) {
 }
 
 static void flight_draw_bottom(void) {
+    if (g_game.online || debugmenu_active()) font_set_tall(false);   // bigger text: not on these screens
     const World *w = &g_game.world;
     if (debugmenu_active()) debugmenu_draw_bottom();
     else if (g_fl.paused || flight_destroyed_panel()) flight_pause_draw_bottom();

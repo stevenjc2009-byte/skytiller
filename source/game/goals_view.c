@@ -13,10 +13,10 @@
 #include "../ui/ui.h"
 
 #define ROW_Y0 50.0f
-#define ROW_H 12.0f
-_Static_assert(50 + 12 * BODY_COUNT <= 240, "the goals table does not fit the screen");
+#define ROW_H 10.0f
+_Static_assert(50 + 10 * BODY_COUNT <= 240, "the goals table does not fit the screen");
 #define NAME_X 14.0f
-#define COL_X(k) (94.0f + (float)(k) * 40.0f)
+#define COL_X(k) (84.0f + (float)(k) * 37.0f)   // 9 kinds: DRIVE ends at 395
 
 void flight_goals_update(void) {
     if (input_pressed(KEY_B) || input_pressed(KEY_START) || ui_tap(60.0f, 190.0f, 200.0f, 36.0f))
@@ -66,6 +66,7 @@ void flight_goals_draw_bottom(void) {
     static const char *const what[GOAL_KINDS] = {
         "STAY UP IN AN ORBIT", "TOUCH DOWN", "PLANT A FLAG", "NO CREW: IN ORBIT, ANTENNA OPEN",
         "BACK TO EARTH FROM THERE", "COME DOWN IN THE SEA", "JOIN TWO SHIPS THERE", "FIRST TIME ABOVE THE AIR",
+        "DRIVE 1 KM ON MOTOR WHEELS",
     };
     const World *w = &g_game.world;
     int k, b, done, total;
@@ -79,9 +80,9 @@ void flight_goals_draw_bottom(void) {
         int d = 0, t = 0;
         for (b = 0; b < BODY_COUNT; b++)
             if (goals_possible(b) & (1u << k)) { t++; d += goals_done(w, b, (GoalKind)k); }
-        font_draw(16.0f, 76.0f + (float)k * 13.0f, 1.0f, UI_TEXT, FONT_LEFT, goals_kind_name((GoalKind)k));
-        font_draw(62.0f, 76.0f + (float)k * 13.0f, 1.0f, UI_DIM, FONT_LEFT, what[k]);
-        font_drawf(304.0f, 76.0f + (float)k * 13.0f, 1.0f, d == t ? UI_GOOD : UI_ACCENT, FONT_RIGHT, "%d/%d", d, t);
+        font_draw(16.0f, 76.0f + (float)k * 12.0f, 1.0f, UI_TEXT, FONT_LEFT, goals_kind_name((GoalKind)k));
+        font_draw(62.0f, 76.0f + (float)k * 12.0f, 1.0f, UI_DIM, FONT_LEFT, what[k]);
+        font_drawf(304.0f, 76.0f + (float)k * 12.0f, 1.0f, d == t ? UI_GOOD : UI_ACCENT, FONT_RIGHT, "%d/%d", d, t);
     }
     ui_button(60.0f, 190.0f, 200.0f, 36.0f, -1, "BACK", 0);
 }

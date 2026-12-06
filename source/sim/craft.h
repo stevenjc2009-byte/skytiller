@@ -20,6 +20,7 @@
 #define LEG_HUB 0.46f               // hub radius (share of the leg width)
 #define LEG_TIP 0.08f               // foot contact point below the part top (stowed)
 #define LEG_SWING 2.5307274f        // full swing from straight up (rad, 145 deg)
+#define LEG_REACH 0.35f             // a leg gets this share longer as it swings out (stowed it looks the same)
 #define LEG_TRIM_MAX 0.2f           // legs on uneven ground (legs.c): a leg may get this share of its length longer ...
 #define LEG_TRIM_MIN (-0.3f)        // ... or this much shorter
 
@@ -58,6 +59,7 @@ typedef struct {
     uint8_t seated;   // pods: crew sitting in this pod (dock_crew.c keeps the total = Craft.crew)
     uint8_t owner;    // multiplayer: player who brought this part, 0 = the craft's owner. Not saved
     uint8_t ship;     // which ship it came with (dock_ships.h): 0 = the craft's own, k + 1 = Craft.ships[k]. Saved (v7)
+    uint8_t paint;    // paint colour / stripe (paint.h), 0 = as built. Saved (v8)
     float fuel;       // contents: kg propellant / mono / ore, or EC (see part_content)
     float temp;       // K
     float anim;       // 0..1 deploy animation (chutes, legs, fairing split); jet spool 0..1; control surface -1..1
@@ -86,6 +88,11 @@ typedef struct {
     double farLand;   // m from the launch place to the farthest landing
     int by;           // multiplayer: player whose records these are, 0 = single player
 } FlightRec;
+
+// Debug menu toggles (World.dbgCheat, Craft.cheat): tanks / gas / mono never run down; parts never
+// burn off from heat (they hold at their limit instead).
+#define CHEAT_FUEL 1
+#define CHEAT_HEAT 2
 
 #define CRAFT_SHIPS 12   // most ships docked on one craft that keep their own name and records
 // One of them (dock_ships.c): what it gets back when it undocks.
@@ -157,6 +164,9 @@ typedef struct {
     // the sea (collide_water.c). Transient, never saved: the next physics step sets it again.
     int floating;               // afloat on the sea, not touching the ground (grounded is set too)
     int legLean;                // legs.c: SAS leans this way (+1 CCW) to put a hanging foot down. Not saved
+    // reaction wheels may tip a ship landed on a tiny moon (collide.c GRIP_G). Not saved
+    int handTurn;               // rotInput comes from the player's own stick (flight.c), not an autopilot
+    int tipping;                // physics.c: his wheels are turning it there, so its feet let go
     float dockLock;             // s left before this craft may dock again (after undocking). Not saved
     // craft against craft (collide_craft.c). Transient, never saved.
     int ncGroup;                // crafts that split from one craft share this id (the origin craft's uid)
@@ -185,8 +195,16 @@ typedef struct {
     uint32_t been;              // goals.c: bit per body this craft has orbited or come down on. Saved (v7)
     FlightRec rec;              // flightlog.c: the craft's own records. Saved (v7)
     DockShip ships[CRAFT_SHIPS];   // dock_ships.h: the ships docked on this one. Saved (v7)
+    int teleported;             // 1 = moved by the debug menu: ticks no goals, sets no records. Saved (v8)
+    int cheat;                  // debug toggles in force on this craft (CHEAT_*), set by world_step. Not saved
     int fuelMove;               // dock_fuel.h: FMOVE_* while fuel moves over a docked join. Not saved
     double fuelOwed;            // kg the float tanks rounded off while moving, paid back next step. Not saved
+    // rover motor wheels (drive.c, NEW-7 / NEW-8)
+    float driveInput;           // -1..1 drive input this frame (circle-pad x on the ground, +1 = right). Not saved
+    float driveNow;             // the drive physics uses this step (0: no motor, no charge). Not saved
+    int driveTouch;             // motor tyre contacts with the ground in the last step. Not saved
+    float driveM;               // m driven on body driveBody, for its DRIVE goal. Saved (v8)
+    int driveBody;              // body driveM was driven on. Saved (v8)
 } Craft;
 
 // What a part's `fuel` field holds (each part stores at most one resource):
@@ -240,6 +258,7 @@ void craft_bounds(const Craft *c, float *minx, float *miny, float *maxx, float *
 
 // Highest stage number used (+1 = number of stages). -1 if none.
 int craft_max_stage(const Craft *c);
+int craft_next_live_stage(const Craft *c);   // first stage >= nextStage with a live part, or -1
 
 // Rough delta-v (m/s) and TWR (at body surface g) per stage for the builder stats.
 // Fills up to maxStages entries; returns number of stages.
@@ -256,6 +275,7 @@ float part_mass(const Part *p);
 Vec2f part_leg_foot(const Part *p);
 Vec2f part_leg_hinge(const Part *p);   // legs: the pivot the one-piece leg swings about
 float part_leg_trim(const Part *p);    // legs: how much longer the leg is than normal (share of its length)
+float part_leg_stretch(const Part *p); // legs: drawn and reaching length / folded length (deploy and trim)
 // Seats in command pods of the craft.
 int craft_seats(const Craft *c);
 // Recompute PS_SHIELDED from the intact fairings and engine shrouds (called by craft_recompute).

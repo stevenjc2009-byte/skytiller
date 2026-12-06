@@ -1,0 +1,70 @@
+# lay_flight: every bottom-screen flight state plus the top HUD (left-hand / bigger text / dim panels).
+wait 90
+cmd opt 1 1 1
+cmd demo twostage
+wait 60
+shot fl_control
+touch 253 212 2
+wait 8
+shot fl_systems
+touch 253 160 2
+wait 8
+touch 32 24 2
+wait 4
+touch 209 67 2
+wait 4
+shot fl_rcs_sas
+press START
+wait 15
+shot fl_pause
+press START
+wait 10
+cmd eva
+wait 40
+shot fl_eva
+cmd demo plane
+wait 60
+shot fl_plane
+cmd demo lander
+wait 30
+touch 253 212 2
+wait 8
+shot fl_lander_systems
+touch 253 160 2
+wait 8
+cmd dockcraft
+wait 20
+cmd tp Earth orbit
+wait 30
+cmd zoom 14
+cmd dockspawn 25 0.5
+wait 30
+shot fl_dock
+cmd autopilot on
+press SELECT
+wait 40
+shot fl_map
+touch 242 228 3
+wait 20
+shot fl_map_bodies
+touch 208 136 3
+wait 60
+shot fl_map_nav
+press B
+wait 6
+touch 292 228 3
+wait 20
+shot fl_map_crafts
+touch 292 228 3
+wait 10
+press B
+touch 178 228 3
+cmd node new
+wait 20
+shot fl_map_node
+cmd warp 2
+wait 4
+press B
+wait 15
+shot fl_map_msg
+quit

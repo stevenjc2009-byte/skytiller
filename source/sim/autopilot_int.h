@@ -62,6 +62,8 @@ void dockap_fmt_dist(char *out, int len, double m);
 // Landing run (autopilot_land.c, autopilot_down.c).
 void ap_land(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
 void ap_land_down(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k);
+// Before a run (autopilot_landchk.c): NULL, or why the batteries will not last to the ground.
+const char *ap_land_power(const World *w, const Craft *c, const Orbit *o, const LandAp *la);
 // Flattest dry place from `back` m behind ang to `ahead` m past it (angle).
 double ap_land_pick(int body, double ang, double ahead, double back, double step);
 // 1 = a heat shield is fitted and something is still below it.

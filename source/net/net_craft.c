@@ -22,9 +22,10 @@
 #include "net/net_proto.h"
 #include "sim/bodies.h"
 #include "sim/dock_ships.h"
+#include "sim/paint.h"
 #include "sim/resources.h"
 
-#define NC_FMT 2                // 1 (before 2026-12-03) had no records and no docked ships: still read
+#define NC_FMT 3                // 1 had no records and no docked ships, 2 no paint: both still read
 enum { CF_RAILS = 1, CF_PARKED = 2, CF_GROUNDED = 4, CF_SAS = 8, CF_RCS = 16, CF_DESTROYED = 32 };
 enum { PM_FUEL = 1, PM_ANIM = 2, PM_AUX = 4, PM_OFF = 8, PM_SW = 16, PM_SH = 32, PM_EMPTY = 64, PM_HEAT = 128 };
 #define NC_MAX_SPEED 1e7        // m/s relative to the SOI body
@@ -105,6 +106,7 @@ int net_craft_write(NetW *w, const Craft *c, double t) {
     nw_u32(w, (uint32_t)(c->restFrames < 0 ? 0 : c->restFrames));
     for (int i = 0; i < c->nparts; i++) w_part(w, &c->parts[i]);
     w_ships(w, c);
+    for (int i = 0; i < c->nparts; i++) nw_u8(w, c->parts[i].paint);   // format 3
     return w->err ? -1 : 0;
 }
 
@@ -226,6 +228,10 @@ int net_craft_read(NetR *r, Craft *out, double *tOut) {
     s.nparts = np;
     for (int i = 0; i < np && !r->err; i++) r_part(r, &s.parts[i], np);
     if (!r->err && fmt >= 2) r_ships(r, &s);
+    for (int i = 0; fmt >= 3 && i < np && !r->err; i++) {
+        s.parts[i].paint = nr_u8(r);
+        if (!paint_ok(s.parts[i].paint)) r->err = 1;
+    }
     if (r->err || nr_left(r) != 0 || !tree_ok(&s)) return -1;
     s.alive = 1;
     s.onRails = (fl & CF_RAILS) != 0; s.parked = (fl & CF_PARKED) != 0; s.grounded = (fl & CF_GROUNDED) != 0;

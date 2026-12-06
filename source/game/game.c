@@ -8,8 +8,10 @@
 #include "netplay.h"
 #include "scene.h"
 #include "../core/snd_logic.h"
+#include "../core/uiopt.h"
 #include "../sim/bodies.h"
 #include "../sim/blueprint.h"
+#include "../sim/terrain.h"
 #include "../platform/log.h"
 #include "../platform/save.h"
 #include "../platform/timing.h"
@@ -50,6 +52,7 @@ void game_init(void) {
     g_game.settings.soundVol = SND_VOL_SOUND;
     g_game.settings.musicVol = SND_VOL_MUSIC;
     game_settings_load();
+    uiopt_set(g_game.settings.leftHand, g_game.settings.bigText, g_game.settings.dimPanels);
     flight_log_load();
     timing_force_mode(g_game.settings.fpsMode);   // 0 adaptive, 30, 60
 }
@@ -58,8 +61,10 @@ int game_launch(char *msg, int msgLen) {
     if (!blueprint_validate(&g_game.blueprint, msg, msgLen)) return -1;
     if (g_game.online) return netplay_launch(msg, msgLen);   // into the running shared world
     world_init(&g_game.world);
+    g_game.world.pad = (uint8_t)(g_game.launchPad + 1);
+    terrain_set_pads(TERRAIN_MAX_PADS);   // all of them, so there is somewhere to fly to
     Craft c;
-    blueprint_spawn(&g_game.blueprint, &c, g_game.world.time, g_game.world.nextUid++, 0);
+    blueprint_spawn(&g_game.blueprint, &c, g_game.world.time, g_game.world.nextUid++, g_game.launchPad);
     int idx = world_add_craft(&g_game.world, &c);
     if (idx < 0) { snprintf(msg, (size_t)msgLen, "WORLD FULL"); return -1; }
     world_set_active(&g_game.world, idx);
@@ -78,10 +83,8 @@ int game_settings_save(void (*done)(bool ok, int user)) {
     enum { CAP = 256 };
     char *buf = malloc(CAP);
     if (!buf) return -1;
-    Settings *s = &g_game.settings;
-    int n = snprintf(buf, CAP, "showFps %d\nfpsMode %d\ninvertRotate %d\ndebugMenu %d\nsoundVol %d\nmusicVol %d\nnoShake %d\n",
-                     s->showFps, s->fpsMode, s->invertRotate, s->debugMenu, s->soundVol, s->musicVol, s->noShake);
-    if (n < 0 || n >= CAP) {
+    int n = settings_format(&g_game.settings, buf, CAP);
+    if (n < 0) {
         free(buf);
         return -1;
     }
@@ -92,16 +95,7 @@ int game_settings_load(void) {
     size_t n = 0;
     char *buf = save_read_file(GAME_DIR "/settings.txt", &n);
     if (!buf) return -1;
-    Settings *s = &g_game.settings;
-    // Old files may still carry hudScale / tutorialSeen lines: unknown keys are ignored.
-    const char *keys[] = { "showFps", "fpsMode", "invertRotate", "debugMenu", "soundVol", "musicVol", "noShake" };
-    int *vals[] = { &s->showFps, &s->fpsMode, &s->invertRotate, &s->debugMenu, &s->soundVol, &s->musicVol, &s->noShake };
-    for (int i = 0; i < 7; i++) {
-        const char *p = strstr(buf, keys[i]);
-        if (p) sscanf(p + strlen(keys[i]), "%d", vals[i]);
-    }
+    settings_parse(buf, &g_game.settings);
     free(buf);
-    s->soundVol = snd_vol_clamp(s->soundVol);
-    s->musicVol = snd_vol_clamp(s->musicVol);
     return 0;
 }

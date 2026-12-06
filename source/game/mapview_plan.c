@@ -7,6 +7,7 @@
 #include "mapview_int.h"
 #include "flight_ap.h"
 #include "../gfx/draw.h"
+#include "../gfx/font.h"
 #include "../platform/log.h"
 #include "../sim/bodies.h"
 #include "../sim/transfer.h"
@@ -277,6 +278,7 @@ void mv_plan_draw_chips(const World *w) {
     char b[24];
     int k;
     if (!mv_plan_chips()) return;
+    const bool was = font_set_tall(false);   // bigger text: no room in a chip for two taller lines
     for (k = 0; k < g_plan.count; k++) {
         const MvNode *n = &g_plan.n[k];
         float x = chip_x(k), m = x + CHIP_W * 0.5f;
@@ -289,4 +291,5 @@ void mv_plan_draw_chips(const World *w) {
         else short_time(b, (int)sizeof b, n->t - w->time);
         font_draw(m, CHIP_Y + 11.0f, 1.0f, n->bad ? UI_BAD : UI_TEXT, FONT_CENTER, b);
     }
+    font_set_tall(was);
 }

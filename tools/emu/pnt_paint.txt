@@ -1,0 +1,292 @@
+# pnt_paint.txt - NEW-9: paint parts in the builder (swatch taps are real touches), drag ghost,
+# undo/redo, STAGES and PAINT, the painted rocket in flight with its gear opened, and a
+# painted fairing.
+wait 40
+cmd scene builder
+wait 30
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick chute
+cmd bp_drop 0 1
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -10.8
+cmd bp_pick heron
+cmd bp_drop 0 -15.5
+cmd bp_pick fin
+cmd bp_drop 1.3 -13.5
+cmd bp_pick legs_small
+cmd bp_drop 1.2 -4
+cmd bp_pick solar_wing
+cmd bp_drop 1.2 -1.8
+cmd bp_sym 0
+cmd bp_pick ant_dish
+cmd bp_drop -1.2 -9
+cmd bp_sym 1
+wait 6
+shot pnt_bare
+cmd bp_stats
+# PAINT button: nothing picked yet
+cmd bp_select 30 30
+touch 158 13
+wait 8
+shot pnt_mode_nopick
+# a real tap on the rocket picks a part
+touch 227 106
+wait 8
+shot pnt_mode_tap
+# upper tank: blue (resizable: the size panel must stay away)
+cmd bp_select 0 -2.7
+wait 3
+touch 49 78
+wait 8
+shot pnt_blue_tank
+# lower tank: red stripe
+cmd bp_select 0 -11.9
+wait 3
+touch 97 114
+wait 3
+touch 49 46
+wait 8
+shot pnt_red_stripe
+# fins orange solid, both
+cmd bp_select 1.4 -13.5
+wait 3
+touch 33 114
+wait 3
+touch 81 46
+wait 8
+shot pnt_fins_solid
+# fins green stripe, both
+touch 97 114
+wait 3
+touch 17 78
+wait 8
+shot pnt_fins_stripe
+# legs: yellow stripe
+cmd bp_select 1.17 -3.76
+wait 3
+touch 97 114
+wait 3
+touch 113 46
+wait 3
+# main engine green, upper engine purple stripe, pod dark stripe, chute purple
+cmd bp_select 0 -17.3
+wait 3
+touch 33 114
+wait 3
+touch 17 78
+wait 3
+cmd bp_select 0 -6.3
+wait 3
+touch 97 114
+wait 3
+touch 81 78
+wait 3
+cmd bp_select 0 0
+wait 3
+touch 97 114
+wait 3
+touch 113 78
+wait 3
+cmd bp_select 0 0.86
+wait 3
+touch 33 114
+wait 3
+touch 81 78
+wait 3
+# antenna red stripe, solar wings purple stripe
+cmd bp_select -1.2 -9
+wait 3
+touch 97 114
+wait 3
+touch 49 46
+wait 3
+cmd bp_select 1.15 -1.8
+wait 3
+touch 97 114
+wait 3
+touch 81 78
+wait 8
+shot pnt_all
+cmd bp_stats
+# closer
+touch 283 13
+wait 3
+touch 283 13
+wait 8
+shot pnt_zoom
+touch 283 13
+wait 3
+touch 283 13
+wait 8
+shot pnt_zoom2
+touch 259 13
+wait 3
+touch 259 13
+wait 3
+touch 259 13
+wait 3
+touch 259 13
+wait 3
+# solar wings: solid orange (the deployed panels are looked at in flight)
+cmd bp_select 1.15 -1.8
+wait 3
+touch 33 114
+wait 3
+touch 81 46
+wait 8
+shot pnt_solar_solid
+# upper tank blue -> green; undo and redo, the panel text reads the paint back
+cmd bp_select 0 -2.7
+wait 3
+touch 33 114
+wait 3
+touch 17 78
+wait 8
+shot pnt_green
+touch 159 226
+wait 5
+cmd bp_select 0 -2.7
+wait 8
+shot pnt_undo
+touch 205 226
+wait 5
+cmd bp_select 0 -2.7
+wait 8
+shot pnt_redo
+# a part dragged off the rocket onto the paints is deleted, like onto the part list
+cmd bp_carry 1.4 -13.5 60 60
+wait 8
+shot pnt_del_over
+cmd bp_carry_end
+wait 6
+cmd bp_stats
+touch 159 226
+wait 8
+shot pnt_del_undone
+drag 237 144 60 60 20
+wait 8
+shot pnt_drag_del
+cmd bp_stats
+touch 159 226
+wait 8
+# DONE: the part list is back
+touch 65 150
+wait 8
+shot pnt_done
+# drag a painted fin: the ghost keeps its paint
+cmd bp_carry 1.4 -13.5 262 150
+wait 8
+shot pnt_ghost
+cmd bp_carry_end
+wait 6
+cmd bp_stats
+# STAGES, then PAINT from there, then STAGES from PAINT
+touch 250 226
+wait 8
+shot pnt_stages
+touch 158 13
+wait 8
+shot pnt_from_stages
+touch 250 226
+wait 8
+shot pnt_back_stages
+touch 250 226
+wait 5
+# launch it
+touch 296 226
+wait 30
+shot pnt_go
+wait 60
+cmd nohud 1
+cmd zoom 12
+wait 20
+shot pnt_flight
+cmd nohud 0
+# open the gear: legs, solar wings and antenna
+cmd tp Moon orbit
+wait 20
+cmd alt 6 Moon
+wait 4
+touch 67 212 2
+wait 6
+cmd fui
+cmd zoom 12
+touch 121 160 2
+wait 8
+touch 233 160 2
+wait 4
+touch 289 160 2
+wait 4
+touch 177 160 2
+wait 120
+cmd fui
+cmd nohud 1
+shot pnt_open
+cmd zoom 30
+wait 10
+shot pnt_open_near
+cmd nohud 0
+# ---- fairing: base ring and shell halves ----
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick probe
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.3
+cmd bp_pick heron
+cmd bp_drop 0 -5.6
+cmd bp_pick fairing_2
+cmd bp_drop 0 0.5
+cmd bp_pick tank 1x2
+cmd bp_drop 0 1.7
+cmd bp_pick fairing_half
+cmd bp_drop -0.5 2.0
+press B
+wait 4
+cmd bp_stats
+touch 158 13
+wait 4
+cmd bp_select -0.9 1.5
+wait 3
+touch 97 114
+wait 3
+touch 49 46
+wait 3
+cmd bp_select 0 0.5
+wait 3
+touch 33 114
+wait 3
+touch 49 78
+wait 8
+shot pnt_fair_build
+cmd bp_stats
+touch 65 150
+wait 5
+touch 296 226
+wait 12
+# the flight above is still there: yes, replace it
+touch 90 160
+wait 60
+cmd orbit earth 120000
+wait 30
+cmd zoom 16
+wait 20
+cmd nohud 1
+shot pnt_fair_closed
+cmd nohud 0
+touch 120 24 2
+wait 20
+touch 120 24 2
+wait 8
+cmd nohud 1
+shot pnt_fair_open1
+wait 40
+shot pnt_fair_open2
+quit

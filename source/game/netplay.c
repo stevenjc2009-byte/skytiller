@@ -1,6 +1,7 @@
 // netplay.c - see netplay.h. The pure parts are in netplay_logic.c.
 #include "netplay.h"
 #include "netteam.h"
+#include "undock_pick.h"
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
@@ -52,7 +53,7 @@ static void restore(void) {
     else memset(&g_plan, 0, sizeof g_plan);
     free(s_plan);
     s_plan = NULL;
-    terrain_set_pads(1);
+    terrain_set_pads(g_game.world.pad ? TERRAIN_MAX_PADS : 1);   // the single player flight's own ground
     fx_clear();
     log_printf("netplay: session over, single player flight back (active=%d t=%.1f)", g_game.flightActive, g_game.world.time);
 }
@@ -90,6 +91,7 @@ void netplay_settle(int fromFlight) {
 void netplay_frame(void) {
     edges();
     netteam_frame();
+    undock_pick_frame();
     if (!g_game.online) return;
     if (!netgame_on()) {
         if (!in_flight()) restore();

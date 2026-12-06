@@ -43,7 +43,7 @@ shot tab_mining_1
 # part cards: a part in hand from each new category (real tap on a grid cell)
 touch 82 33
 wait 6
-touch 22 67
+touch 22 146
 wait 6
 shot top_hand_power_sun_tile
 cmd bp_pick sun array
@@ -54,7 +54,7 @@ wait 6
 shot top_hand_power_fuel_cell
 touch 115 33
 wait 6
-touch 22 67
+touch 22 106
 wait 6
 shot top_hand_mining_drill
 cmd bp_pick ore refinery
@@ -63,7 +63,7 @@ shot top_hand_mining_refinery
 cmd bp_pick puffer quad
 wait 6
 shot top_hand_rcs_quad
-cmd bp_pick mono tank 1m
+cmd bp_pick mono tank size 1
 wait 6
 shot top_hand_mono_tank
 cmd bp_pick heron
@@ -82,7 +82,7 @@ cmd bp_clear
 cmd bp_sym 1
 cmd bp_pick acorn pod
 cmd bp_drop 0 0
-cmd bp_pick battery 1m
+cmd bp_pick battery size 1
 cmd bp_drop 0 -0.9
 cmd bp_pick tank 1x4
 cmd bp_drop 0 -3.5

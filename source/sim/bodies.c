@@ -22,6 +22,9 @@
 #define R_CALLISTO 120515.0
 #define R_SATURN   2911600.0
 #define R_TITAN    128735.0
+#define R_CERES    23485.0
+#define R_VESTA    13135.0
+#define R_EROS     421.0
 
 #define C(r, g, b) { r, g, b }
 
@@ -89,6 +92,20 @@ const Body g_bodies[BODY_COUNT] = {
       60000.0, 5.4, 8000.0, 1, 900.0, 0.0, 0x717a2u,
       C(150, 106, 56), C(110, 76, 42), C(70, 48, 30),
       C(220, 148, 60), C(78, 46, 24), C(212, 158, 78) },
+    // Asteroids (ASK-A1): small, airless, land-on-able. Ceres and Vesta in the main belt, Eros just
+    // inside Mars's orbit (real mean distances / 20, circular).
+    { "Ceres", BODY_SUN, R_CERES, GMOF(0.28, R_CERES), 2.0697e10, 0.2, 3828595.138,
+      0.0, 0.0, 1.0, 1, 800.0, 0.8, 0xce4e5u,
+      C(104, 100, 96), C(78, 74, 70), C(54, 52, 50),
+      C(0, 0, 0), C(0, 0, 0), C(112, 108, 104) },
+    { "Vesta", BODY_SUN, R_VESTA, GMOF(0.25, R_VESTA), 1.7667e10, 2.9, 1962091.489,
+      0.0, 0.0, 1.0, 1, 1200.0, 0.7, 0x4e57au,
+      C(158, 150, 138), C(120, 112, 102), C(84, 78, 72),
+      C(0, 0, 0), C(0, 0, 0), C(166, 158, 146) },
+    { "Eros", BODY_SUN, R_EROS, GMOF(0.0059, R_EROS), 1.0906e10, 4.4, 17261.09546,
+      0.0, 0.0, 1.0, 1, 40.0, 0.5, 0xe2051u,
+      C(170, 140, 100), C(130, 106, 76), C(90, 74, 54),
+      C(0, 0, 0), C(0, 0, 0), C(178, 148, 108) },
 };
 
 void bodies_init(void) {

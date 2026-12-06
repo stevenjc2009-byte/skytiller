@@ -61,10 +61,12 @@ void bld_draw_ghost(const Camera *cam) {
         for (int k = 1; held && k < held->nparts; k++) {   // what comes along, where it will be
             const Part *q = &held->parts[k];
             float dx = q->x - held->parts[0].x;
+            craftdraw_ghost_paint(q->paint);
             craftdraw_part(cam, q->def, v2d((double)(x + (m ? -dx : dx)),
                            (double)(g_bld.gSy + q->y - held->parts[0].y)), 0.0,
                            m ? !q->flip : q->flip, okay, 110);
         }
+        craftdraw_ghost_paint(held ? held->parts[0].paint : 0);
         if (d->kind == PK_SHELL && g_bld.gValid) {   // a fairing half: the size it will get (box only)
             const Craft *bp = &g_game.blueprint;
             gw = part_w(&bp->parts[g_bld.gParent]) * 0.5f;
@@ -72,6 +74,7 @@ void bld_draw_ghost(const Camera *cam) {
         } else {
             craftdraw_part(cam, def, v2d((double)x, (double)g_bld.gSy), 0.0, flip, okay, 170);
         }
+        craftdraw_ghost_paint(0);
         Vec2f p = camera_to_screen(cam, v2d((double)(x - gw * 0.5f), (double)(g_bld.gSy + gh * 0.5f)));
         float w = gw * cam->scale, h = gh * cam->scale;
         draw_rect(p.x, p.y, w, h, (col & 0x00FFFFFFu) | 0x30000000u);
@@ -96,7 +99,7 @@ void bld_draw_top(void) {
     if (bp->nparts) {
         int selStage = g_bld.sel >= 0 ? bp->parts[g_bld.sel].stage : -1;
         craftdraw_set_highlight(g_bld.sel, selStage);
-        craftdraw_craft(cam, bp, 0.0, CD_LOCAL | (g_bld.sel >= 0 ? CD_STAGEHUE : 0));
+        craftdraw_craft(cam, bp, 0.0, CD_LOCAL | (g_bld.sel >= 0 && !bld_paint_mode() ? CD_STAGEHUE : 0));
         craftdraw_set_highlight(-1, -1);
         sel_outline(cam);
         bld_draw_marks(cam);
@@ -110,12 +113,12 @@ void bld_draw_top(void) {
     draw_panel(AREA_CX - 56.0f, 226.0f, 112.0f, 12.0f, RGBA(10, 12, 16, 215), RGBA(255, 255, 255, 40));
     font_draw(AREA_CX, 232.0f, 1.0f, RGBA(220, 225, 232, 230), FONT_CENTER | FONT_VCENTER, "L/R ZOOM  PAD PAN");
     if (bp->nparts) bld_draw_marks_key(3.0f, 226.0f, 229.0f);
-    if (g_bld.msgT > 0.0f && g_bld.msg[0]) {   // just above the hint
+    if (g_bld.msgT > 0.0f && g_bld.msg[0]) {   // along the top: the rocket stands down by the hint
         float w = font_width(g_bld.msg, 1.0f, 0) + 12.0f;
         if (w > 216.0f) w = 216.0f;
-        draw_panel(AREA_CX - w * 0.5f, 205.0f, w, 18.0f, RGBA(20, 22, 26, 240),
+        draw_panel(AREA_CX - w * 0.5f, 1.0f, w, 18.0f, RGBA(20, 22, 26, 240),
                    g_bld.msgBad ? UI_BAD : UI_GOOD);
-        font_draw(AREA_CX, 214.0f, 1.0f, g_bld.msgBad ? UI_BAD : UI_TEXT,
+        font_draw(AREA_CX, 10.0f, 1.0f, g_bld.msgBad ? UI_BAD : UI_TEXT,
                   FONT_CENTER | FONT_VCENTER, g_bld.msg);
     }
     if (g_game.settings.showFps) timing_draw_overlay(100.0f, 20.0f);

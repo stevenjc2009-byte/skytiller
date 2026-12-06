@@ -13,6 +13,9 @@
 #include "../sim/goals.h"
 #include "../sim/fairing.h"
 #include "../sim/blueprint.h"
+#include "../sim/runway.h"
+#include "../sim/legs.h"
+#include "../sim/terrain.h"
 
 void ws_put32(unsigned char *p, uint32_t v) {
     p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8);
@@ -101,6 +104,8 @@ static void io_part(WsIo *s, Part *p) {
     if (s->ver >= WSFMT_V_DOCK) { io_u8(s, &p->inv); io_u8(s, &p->dockWith); io_u8(s, &p->seated); }
     // v7: which docked ship it belongs to (older: wsio_upgrade)
     if (s->ver >= WSFMT_V_GOALS2) io_u8(s, &p->ship);
+    // v8: rocket paint (older: unpainted)
+    if (s->ver >= WSFMT_V_PAINT) io_u8(s, &p->paint);
 }
 
 static void io_orbit(WsIo *s, Orbit *o) {
@@ -155,6 +160,10 @@ static void io_craft(WsIo *s, Craft *c) {
     if (s->ver == WSFMT_V_DOCK) io_str(s, c->ships[0].name, sizeof c->ships[0].name);
     // v7 (goals): bodies visited, the flight records and the docked ships (older files: none yet)
     if (s->ver >= WSFMT_V_GOALS2) { io_u32(s, &c->been); io_rec(s, &c->rec); io_ships(s, c); }
+    // v8: moved by the debug menu (older files: no craft was marked)
+    if (s->ver >= WSFMT_V_TELEPORT) io_int(s, &c->teleported); else if (s->rd) c->teleported = 0;
+    // v8 (NEW-8): metres driven on one body for its DRIVE goal (older files: none yet)
+    if (s->ver >= WSFMT_V_DRIVE) { io_f32(s, &c->driveM); io_int(s, &c->driveBody); }
 }
 
 // Files before v3 kept no charge, monopropellant or ore in Part.fuel (those parts held 0):
@@ -215,10 +224,20 @@ void wsio_upgrade(Craft *bp, World *w, int ver) {
         upgrade_ships(bp);
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) upgrade_ships(&w->crafts[i]);
     }
+    {   // seat the ships on the ground of the save's own pads, then give back the ones in play
+        int live = terrain_pads();
+        terrain_set_pads(w->pad ? TERRAIN_MAX_PADS : 1);
+        if (ver < WSFMT_V_DRIVE) runway_reseat_old(w);   // v8: the runway changed the ground beside the pad
+        // legs reach further since 2026-12-03 (no new field, so every version): no feet left in the ground
+        for (i = 0; i < WORLD_MAX_CRAFTS; i++) legs_unbury(&w->crafts[i], w->time);
+        terrain_set_pads(live);
+    }
 }
 
 static void io_flag(WsIo *s, Flag *f) {
     io_int(s, &f->body); io_f64(s, &f->ang); io_str(s, f->label, sizeof f->label);
+    // v8: planted by a debug-moved astronaut (older files: an ordinary flag)
+    if (s->ver >= WSFMT_V_TELEPORT) io_u8(s, &f->noGoal); else if (s->rd) f->noGoal = 0;
 }
 
 // Events are per-frame and never saved (a loaded world starts with none).
@@ -237,10 +256,27 @@ static void io_world(WsIo *s, World *w) {
     if (s->ver >= 4) {
         n = io_count(s, BODY_COUNT, BODY_COUNT);
         for (int i = 0; i < n; i++) {
-            io_u8(s, &w->goals[i]);
-            if (s->rd) w->goals[i] &= (uint8_t)goals_possible(i);   // junk bits never count
+            uint8_t lo = (uint8_t)w->goals[i];   // the first 8 kinds
+            io_u8(s, &lo);
+            if (s->rd) w->goals[i] = (uint16_t)(lo & goals_possible(i));   // junk bits never count
             if (s->rd && s->ver < WSFMT_V_GOALS2) w->goals[i] &= GOALS_V4_MASK;   // kinds that did not exist yet
         }
+    }
+    // v8 (NEW-8): the goal kinds past the first 8 (DRIVE), one more byte per body (older files: not done)
+    if (s->ver >= WSFMT_V_DRIVE) {
+        n = io_count(s, BODY_COUNT, BODY_COUNT);
+        for (int i = 0; i < n; i++) {
+            uint8_t hi = (uint8_t)(w->goals[i] >> 8);
+            io_u8(s, &hi);
+            if (s->rd) w->goals[i] = (uint16_t)((w->goals[i] | (unsigned)hi << 8) & goals_possible(i));
+        }
+    }
+    // v8: the player's own name for this flight in the saves list (older files: none)
+    if (s->ver >= 8) io_str(s, w->saveName, sizeof w->saveName);
+    // v8: the launch pad (older files: 0 = flown with the one pad, ground as it was)
+    if (s->ver >= WSFMT_V_PAD) {
+        io_u8(s, &w->pad);
+        if (s->rd && w->pad > TERRAIN_MAX_PADS) w->pad = 0;
     }
 }
 

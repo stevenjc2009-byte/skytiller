@@ -33,7 +33,7 @@ def _airfoil(w, h, x0, n=40, root=False):
 def _wing(wm, hm, flap=True, rail=True, ribs=(), seed=3):
     w, h = px(wm), px(hm)
     cv = Cv(w, h)
-    x0 = 0.6 if rail else 0.0
+    x0 = 0.0   # the root edge on the sprite's edge: an inset left a see-through column (a seam at the hull)
     pts, cx, hw = _airfoil(w, h, x0, root=rail)
     body = cv.mask().poly(pts).smooth(0.25)
     cv.fill(body, SKIN, xr=(cx, hw), outline=False)

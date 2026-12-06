@@ -197,6 +197,12 @@ TEST(flighthud_event_text) {
     CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "ENTERING MOON SOI") == 0);
     ev.type = EV_CHUTE_OPEN;
     CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "CHUTES DEPLOYED") == 0);
+    ev.type = EV_GOAL;   // first time above the air: plain words, not "SPACE EARTH"
+    ev.part = BODY_EARTH;
+    ev.size = (float)GOAL_ALT;
+    CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "GOAL: REACH SPACE") == 0);
+    ev.size = (float)GOAL_ORBIT;
+    CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "GOAL: ORBIT EARTH") == 0);
     ev.type = EV_BURNUP;
     CHECK(flight_event_text(&w, &ev, -1, b, sizeof b) && strcmp(b, "PART BURNED UP") == 0);
     ev.craft = ci + 1;  // a dropped tank burning up / its chute: not the player's warning

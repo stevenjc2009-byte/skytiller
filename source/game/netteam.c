@@ -10,6 +10,7 @@
 #include "nethud.h"
 #include "netplay.h"
 #include "scene.h"
+#include "../core/uiopt.h"
 #include "../gfx/font.h"
 #include "../platform/log.h"
 #include "../platform/timing.h"
@@ -168,10 +169,14 @@ void netteam_ask_label(char *out, int n) {
 
 #define NO_W 52.0f
 
+// The ask covers the gauges: YES (wide) and NO, which sits on the outer side for either hand.
+static float yes_x(float x) { return uiopt_left() ? x + NO_W + 4.0f : x; }
+static float no_x(float x, float w) { return uiopt_left() ? x : x + w - NO_W; }
+
 int netteam_ask_update(float x, float y, float w, float h) {
     if (!g_nt.askShown) return 0;
-    if (ui_tap(x, y, w - NO_W - 4.0f, h)) netteam_warp();
-    else if (ui_tap(x + w - NO_W, y, NO_W, h)) {
+    if (ui_tap(yes_x(x), y, w - NO_W - 4.0f, h)) netteam_warp();
+    else if (ui_tap(no_x(x, w), y, NO_W, h)) {
         ng_ask_hide(&g_nt.ask);
         g_nt.askShown = 0;
     }
@@ -180,14 +185,14 @@ int netteam_ask_update(float x, float y, float w, float h) {
 
 int netteam_ask_draw(float x, float y, float w, float h) {
     char b[40], c[40];
-    float mid = x + (w - NO_W - 4.0f) * 0.5f;
+    float mid = yes_x(x) + (w - NO_W - 4.0f) * 0.5f;
     if (!g_nt.askShown) return 0;
     netteam_ask_label(b, sizeof b);
     snprintf(c, sizeof c, "%s ASKS - TAP FOR YES", netplay_name(g_nt.ask.player));
-    ui_button(x, y, w - NO_W - 4.0f, h, -1, NULL, UI_ON);
+    ui_button(yes_x(x), y, w - NO_W - 4.0f, h, -1, NULL, UI_ON);
     font_draw(mid, y + 5.0f, 1.0f, UI_ACCENT, FONT_CENTER | FONT_BIG, b);
     font_draw(mid, y + 27.0f, 1.0f, nethud_color(g_nt.ask.player), FONT_CENTER, c);
-    ui_button(x + w - NO_W, y, NO_W, h, -1, "NO", 0);
+    ui_button(no_x(x, w), y, NO_W, h, -1, "NO", 0);
     return 1;
 }
 

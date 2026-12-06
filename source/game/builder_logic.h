@@ -12,6 +12,8 @@
 // over the full height (menu + zoom buttons in its top-right corner, STAGES + GO in
 // its bottom-right corner), "+" / "-" stage buttons bottom-left in STAGES mode.
 // Every readout lives on the top screen.
+// Left-handed layout (core/uiopt.h): the column and the view swap sides; the X values below are the
+// normal layout, bl_left_x() / bl_view_x() give where they are now.
 #define BL_TAB_Y 0
 #define BL_TAB_H 22
 #define BL_TAB_COLS 4                 // 8 categories: 2 rows of 4
@@ -34,6 +36,10 @@
 #define BL_BAR_H 28
 #define BL_SROW_H 26                  // stage list row height
 #define BL_SLIST_H (BL_GRID_Y + BL_GRID_H)   // stage list: tabs + grid area (top 0)
+
+// Left edge of the part picker column and of the build view.
+float bl_left_x(void);
+float bl_view_x(void);
 
 // 1 if (x,y) is over the part-selection area (tabs + grid / stage list): a part
 // dragged off the rocket and released here is deleted.
@@ -110,6 +116,9 @@ void bl_res_stats(const Craft *bp, BlRes *r);
 // Split text for a line of at most maxChars: returns the length of the first line,
 // breaking at the last space that fits (hard cut if none); *next = start of the rest.
 int bl_wrap(const char *text, int maxChars, const char **next);
+// The same split by width: widthFn(text, n) = width of the first n characters of text.
+typedef float (*BlWidthFn)(const char *text, int n);
+int bl_wrap_fn(const char *text, float maxW, BlWidthFn widthFn, const char **next);
 
 // Renumber used stages to 0..n-1 keeping their order (after removals).
 void bl_compact_stages(Craft *bp);

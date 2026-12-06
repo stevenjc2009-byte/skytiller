@@ -18,7 +18,7 @@
 enum { SR_LEN = 0, SR_WID, SR_FILL };
 #define ROW_H 26.0f
 #define TITLE_H 14.0f
-#define PANEL_X 2.0f
+#define PANEL_X (bl_left_x() + 2.0f)
 #define PANEL_W ((float)BL_LEFT_W - 6.0f)
 
 static const float k_tankW[4] = { 0.6f, 1.2f, 2.0f, 3.0f };
@@ -33,7 +33,7 @@ static Part *sel_part(void) {
 static int rows(int *r) {
     const Part *p = sel_part();
     int n = 0;
-    if (!p || g_bld.stageMode || g_bld.picked >= 0 || g_bld.carrying) return 0;
+    if (!p || g_bld.stageMode || bld_paint_mode() || g_bld.picked >= 0 || g_bld.carrying) return 0;
     if (part_resizable(p->def)) { r[n++] = SR_LEN; r[n++] = SR_WID; }
     if (part_fillable(p->def)) r[n++] = SR_FILL;
     return n;

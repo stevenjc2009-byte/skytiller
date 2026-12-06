@@ -103,6 +103,8 @@ typedef enum {
     P_LEGS_TRUSS, P_LEGS_SHELL, P_LEGS_XL,
     // landing gear wheel (PLANE-1, 2026-12-03)
     P_WHEEL,
+    // rover motor wheel (NEW-7, wave 4): drives along the ground on electric charge
+    P_ROVER_WHEEL,
     P_COUNT
 } PartId;
 
@@ -164,6 +166,9 @@ typedef struct {
     float nozW;             // exit width of one nozzle (m); 0 = from botW
     float jetMach;          // > 0: air-breathing jet (PK_ENGINE): no thrust in vacuum / thin air or
                             // at or above this Mach; spools up (Part.anim = spool 0..1), jet.c
+    // ---- NEW-7 rover wheels ----
+    float driveF;           // PK_WHEEL with a motor: push at the tyre at full drive (N), 0 = rolls
+                            // freely; uses -ecRate EC/s at full drive (drive.c)
 } PartDef;
 
 extern const PartDef g_parts[P_COUNT];

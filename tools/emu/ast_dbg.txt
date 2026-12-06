@@ -1,0 +1,74 @@
+# ast_dbg.txt - helper ast (ASK-A6): the debug menu reached the real way, FUEL / HEAT toggles
+# off, on and off again; a debug teleport ticks no goal; the goals screen with 18 bodies.
+# Settings are reached by scene name (the main menu grows a CONTINUE row once a flight exists).
+# Turns DEBUG MENU back OFF at the end.
+wait 90
+cmd scene settings
+wait 20
+shot ast_settings_before
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+shot ast_settings_on
+press B
+wait 10
+cmd demo lander_top
+wait 40
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 10
+shot ast_dbg_off
+touch 194 148 3
+wait 10
+touch 240 148 3
+wait 10
+shot ast_dbg_on
+touch 194 148 3
+wait 10
+touch 240 148 3
+wait 10
+shot ast_dbg_off_again
+press B
+wait 10
+press B
+wait 10
+cmd tp Moon orbit
+wait 60
+cmd goals
+cmd tpcheck
+shot ast_moon_orbit_tp
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 20
+shot ast_goals
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 8
+shot ast_settings_off
+quit

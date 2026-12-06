@@ -20,6 +20,7 @@ static void modal_btn(int k, int icon, const char *label) {
 }
 
 void bld_qr_draw_top(void) {
+    font_set_tall(false);   // bigger text: the stats and card panels have 9 px rows, no room
     if (g_bqr.view == QV_SHARE) {
         draw_rect(0.0f, 0.0f, (float)TOP_W, (float)TOP_H, COL_WHITE);
         if (g_bqr.ms > 0) {   // whole pixels: every module the same size on screen

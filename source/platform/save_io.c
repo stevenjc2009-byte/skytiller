@@ -24,6 +24,7 @@ bool save_init_dirs(void)
     if (s_dirs_ok) return true;
     static const char *dirs[] = {
         SAVE_ROOT, SAVE_ROOT "/crafts", SAVE_ROOT "/shots", SAVE_ROOT "/saves",
+        SAVE_ROOT "/photos",
     };
     bool ok = true;
     for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) {

@@ -115,3 +115,14 @@ float pd_sky_night(double d, float skyT) {
     float air = 1.0f - (float)smoothstepd(0.5, 0.95, (double)skyT);
     return (1.0f - pd_day_factor(d)) * air;
 }
+
+// Star field strength 0..1: out in space (skyT -> 1) and in a dark night sky, but not in a
+// low-Sun blue sky. Titan's thick orange haze hides them from the ground, day or night;
+// they come back near the top of its air.
+float pd_star_alpha(int body, float skyT, float night) {
+    float a = (float)smoothstepd(0.55, 0.92, (double)skyT);
+    float n = 0.95f * (float)smoothstepd(0.5, 0.9, (double)night);
+    if (n > a) a = n;
+    if (body == BODY_TITAN) a *= (float)smoothstepd(0.8, 0.98, (double)skyT);
+    return a;
+}

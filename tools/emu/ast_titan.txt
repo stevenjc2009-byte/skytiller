@@ -1,0 +1,20 @@
+# ast_titan.txt - helper ast (ASK-A4): Titan's ground round the day (no stars under the haze)
+# and above its air (stars back).
+cmd demo lander_top
+wait 30
+cmd land Titan 1.57
+wait 150
+shot ast_titan_a1
+cmd land Titan 3.14
+wait 150
+shot ast_titan_a2
+cmd land Titan 4.71
+wait 150
+shot ast_titan_a3
+cmd alt 50000 Titan
+wait 6
+shot ast_titan_alt50
+cmd alt 75000 Titan
+wait 6
+shot ast_titan_alt75
+quit

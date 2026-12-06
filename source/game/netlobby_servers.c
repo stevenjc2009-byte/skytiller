@@ -10,12 +10,13 @@
 #include "../ui/ui.h"
 #include "game/netgame_int.h"
 #include "game/netlobby_int.h"
+#include "../core/uiopt.h"
 
 #define ROW_H 23.0f
 #define BTN_W 92.0f
 
 static float row_y(int i) { return 36.0f + 25.5f * (float)i; }
-static float btn_x(int i) { return LB_X + 100.0f * (float)i; }
+static float btn_x(int i) { return uiopt_mx(LB_X + 100.0f * (float)i, BTN_W); }
 
 static void say(const char *s) { snprintf(g_lb.msg, sizeof g_lb.msg, "%s", s); }
 

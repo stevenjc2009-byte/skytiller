@@ -10,7 +10,7 @@ int pt_tex_index(int body) {
         [BODY_EARTH] = 0, [BODY_SUN] = 1, [BODY_MERCURY] = 2, [BODY_VENUS] = 3, [BODY_MOON] = 4,
         [BODY_MARS] = 5, [BODY_PHOBOS] = 6, [BODY_DEIMOS] = 7, [BODY_JUPITER] = 8, [BODY_IO] = 9,
         [BODY_EUROPA] = 10, [BODY_GANYMEDE] = 11, [BODY_CALLISTO] = 12, [BODY_SATURN] = 13,
-        [BODY_TITAN] = 14,
+        [BODY_TITAN] = 14, [BODY_CERES] = 15, [BODY_VESTA] = 16, [BODY_EROS] = 17,
     };
     _Static_assert(sizeof k_idx == BODY_COUNT, "one texture per body");
     return (body >= 0 && body < BODY_COUNT) ? k_idx[body] : -1;

@@ -26,6 +26,7 @@ void pd_star(int i, float *ux, float *uy, float *bright, float *warm);
 float pd_day_factor(double d);          // 0 night .. 1 day, smooth terminator
 float pd_lit(double d, float z);        // ground brightness, night floor 0.28 (far) .. 0.52 (z = 1)
 float pd_sky_night(double d, float skyT);  // 1 = night sky (0 in space)
+float pd_star_alpha(int body, float skyT, float night);  // star field 0..1 (none under Titan's haze)
 
 // Colour helpers (citro2d RGBA layout, see draw.h).
 typedef struct { float r, g, b; } PdCol;

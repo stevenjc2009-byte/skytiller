@@ -73,3 +73,52 @@ TEST(staging_manual_chutes_and_legs) {
     CHECK(!(w.crafts[ci].parts[il].state & PS_ACTIVE));
     staging_arm_chutes(&w, -1);   // bad index: no crash
 }
+
+// A press fires the next stage that still holds a live part: stages emptied by a separation
+// (their parts left with the dropped piece) are skipped, not burned one press each.
+static int gap_craft(World *w, Craft *bp, int chuteStage) {
+    int pod, ci, ic;
+    blueprint_clear(bp);
+    pod = blueprint_place_root(bp, P_POD1);
+    blueprint_attach(bp, P_CHUTE, pod, ATT_TOP, 0.0f, 0);
+    blueprint_autostage(bp);
+    ci = tf_spawn(w, bp);
+    ic = tf_find(&w->crafts[ci], P_CHUTE);
+    w->crafts[ci].parts[ic].stage = (int8_t)chuteStage;
+    w->crafts[ci].nextStage = 0;
+    return ci;
+}
+
+TEST(staging_press_skips_empty_stages) {
+    static World w;
+    Craft bp;
+    int ci = gap_craft(&w, &bp, 2);
+    CHECK(w.crafts[ci].nextStage == 0);
+    world_stage(&w);                                   // ONE press
+    CHECK(chute_state(&w) & PS_ARMED);                 // stage 2 fired, stages 0 and 1 were empty
+    CHECK(w.crafts[ci].nextStage == 3);
+}
+
+TEST(staging_press_with_nothing_left_does_nothing) {
+    static World w;
+    Craft bp;
+    int ci = gap_craft(&w, &bp, 2);
+    world_stage(&w);
+    world_stage(&w);                                   // no live stage after the first press
+    CHECK(w.crafts[ci].nextStage == 3);
+}
+
+TEST(craft_next_live_stage_finds_the_live_one) {
+    static World w;
+    Craft bp;
+    int ci = gap_craft(&w, &bp, 2);
+    Craft *c = &w.crafts[ci];
+    CHECK(craft_next_live_stage(c) == 2);              // stages 0 and 1 hold nothing
+    c->nextStage = 2;
+    CHECK(craft_next_live_stage(c) == 2);              // dense case: unchanged
+    c->nextStage = 3;
+    CHECK(craft_next_live_stage(c) == -1);             // nothing left
+    c->nextStage = 0;
+    c->parts[tf_find(c, P_CHUTE)].state |= PS_DESTROYED;
+    CHECK(craft_next_live_stage(c) == -1);             // a destroyed part does not count
+}

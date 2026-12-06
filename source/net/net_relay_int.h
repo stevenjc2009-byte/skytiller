@@ -43,6 +43,7 @@ typedef struct {
     uint32_t goneQ[RL_GONE_N];              // GONE that did not fit
     uint8_t goneWhy[RL_GONE_N], ngone, latePlayers, flags, lateRace;
     uint32_t sayMilli, sayLast, raceMilli, raceLast;   // rate buckets of SAY and RACE
+    uint32_t markMilli, markLast;                      // ... and of MARK
     uint32_t lostAt;                        // when his console went away in a race
     uint8_t used, connected, established, scene, pad, want, can, burstOn;
     double stopAt;
@@ -103,6 +104,8 @@ int rl_owner_of(NetRelay *r, uint32_t uid);          // 0 = not stored
 double rl_warp_mult(int level);
 void rl_clock_advance(NetRelay *r, uint32_t now);
 int rl_clock_bytes(const NetRelay *r, uint32_t now, uint8_t *b, size_t cap);
+// net_relay_mark.c
+void rl_on_mark(NetRelay *r, int from, const uint8_t *d, size_t n, uint32_t now);
 // net_relay_race.c
 void rl_on_say(NetRelay *r, int from, const uint8_t *d, size_t n, uint32_t now);
 void rl_on_race(NetRelay *r, int from, const uint8_t *d, size_t n, uint32_t now);

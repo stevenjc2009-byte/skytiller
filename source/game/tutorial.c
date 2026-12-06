@@ -5,6 +5,7 @@
 #include "tutor_step.h"
 #include "flight.h"
 #include "hud_bottom_int.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../platform/log.h"
@@ -15,8 +16,8 @@
 #define PX 3.0f
 #define PY 139.0f
 #define PW 126.0f
-// SKIP stands on the third column of the gauges.
-#define SX 226.0f
+// SKIP stands on the third column of the gauges (LEFT-HANDED: the gauges move, it moves with them).
+#define SX (uiopt_left() ? 186.0f : 226.0f)
 #define SY 90.0f
 #define SW 90.0f
 #define SH 42.0f
@@ -27,12 +28,15 @@ static float s_t;
 int tutorial_launch(void) {
     static Craft edited;   // the builder's design stays as the player left it
     char msg[48], name[sizeof g_game.bpName];
-    int rc;
+    int rc, pad;
     if (g_game.online) return -1;
     edited = g_game.blueprint;
     memcpy(name, g_game.bpName, sizeof name);
     rc = tutor_rocket(&g_game.blueprint);
+    pad = g_game.launchPad;
+    g_game.launchPad = 0;   // the tutorial always starts on pad 1
     if (rc == 0) rc = game_launch(msg, (int)sizeof msg);
+    g_game.launchPad = pad;
     g_game.blueprint = edited;
     memcpy(g_game.bpName, name, sizeof name);
     if (rc != 0) return rc;
@@ -109,11 +113,12 @@ void tutorial_draw_bottom(void) {
     switch (s_tu.arrow) {   // each in a spot that covers no label
     case TA_SLIDER_UP: arrow(cx, r[1] + r[3] * 0.5f - 12.0f, 0.0f, -1.0f); break;
     case TA_SLIDER_DOWN: arrow(cx, r[1] + r[3] * 0.5f + 12.0f, 0.0f, 1.0f); break;
-    case TA_STAGE: arrow(134.2f, r[1] + r[3] + 2.0f, 0.0f, -1.0f); break;
+    case TA_STAGE: arrow(r[0] + 90.2f, r[1] + r[3] + 2.0f, 0.0f, -1.0f); break;
     case TA_PROGRADE: case TA_RETRO: arrow(cx, r[1] - 1.0f, 0.0f, 1.0f); break;
     case TA_WARP_UP: case TA_WARP_DOWN:
-        if (g_fl.bottomTab) arrow(cx, r[1] - 1.0f, 0.0f, 1.0f);   // the way back to the warp buttons
-        else if (s_tu.arrow == TA_WARP_UP) arrow(r[0] - 2.0f, r[1] + 41.0f, 1.0f, 0.0f);
+        if (g_fl.bottomTab)   // the way back to the warp buttons; right-handed: at the tab's edge, off the POWER label
+            arrow(uiopt_left() ? cx : r[0] + r[2] - 3.0f, r[1] - 1.0f, 0.0f, 1.0f);
+        else if ((s_tu.arrow == TA_WARP_UP) != uiopt_left()) arrow(r[0] - 2.0f, r[1] + 41.0f, 1.0f, 0.0f);   // from outside the pair
         else arrow(r[0] + r[2] + 2.0f, r[1] + 41.0f, -1.0f, 0.0f);
         break;
     default: break;

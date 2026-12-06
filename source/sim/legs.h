@@ -16,4 +16,8 @@ void legs_adapt(Craft *c, Vec2d r, double rot, double angv, double vUp, int touc
 // the lean never makes it hop.
 double legs_lean_rate(double g, double halfExtent);
 
+// A craft saved before the legs reached further has its feet in the ground: lift it out (no speed).
+// Does nothing for a craft without legs, or one whose feet are already on or above the ground.
+void legs_unbury(Craft *c, double time);
+
 #endif

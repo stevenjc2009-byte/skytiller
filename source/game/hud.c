@@ -9,7 +9,10 @@
 #include "flight.h"
 #include "flight_fmt.h"
 #include "hud_aoa.h"
+#include "hud_extra.h"
+#include "hud_nums.h"
 #include "hud_layout.h"
+#include "builder_logic.h"
 #include "worldsave_fmt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
@@ -103,15 +106,28 @@ static void panel_alt(const Craft *c, Vec2d r, Vec2d v) {
     const float x = (float)HUD_LX + (float)HUD_PAD, xr = (float)(HUD_LX + HUD_LW - HUD_PAD);
     alt = ffmt_hud_alt_at(c->soi, r);
     ui_panel((float)HUD_LX, (float)HUD_ALT_Y, (float)HUD_LW, (float)HUD_ALT_H);
-    font_draw(x, 6.0f, 1.0f, UI_DIM, FONT_LEFT, "ALTITUDE");
+    // bigger text: the two small labels move up a pixel, clear of the big numbers under them
+    const float up = (float)(font_small_h() - FONT_SMALL_H) * 0.5f;
+    font_draw(x, 6.0f - up, 1.0f, UI_DIM, FONT_LEFT, "ALTITUDE");
     upper(nm, (int)sizeof nm, b->name);
-    font_draw(xr, 6.0f, 1.0f, UI_DIM, FONT_RIGHT, nm);
+    font_draw(xr, 6.0f - up, 1.0f, UI_DIM, FONT_RIGHT, nm);
     ffmt_dist(buf, (int)sizeof buf, alt);
     font_draw(x, 14.0f, 1.0f, UI_TEXT, FONT_BIG, buf);
     sp = ffmt_hud_speed(v2d_len(v), alt, b->atmoHeight, c->grounded || c->parked, NULL);
-    font_draw(x, 33.0f, 1.0f, UI_DIM, FONT_LEFT, "SPEED");
+    font_draw(x, 33.0f - up, 1.0f, UI_DIM, FONT_LEFT, "SPEED");
     ffmt_speed_big(buf, (int)sizeof buf, sp);
     font_draw(x, 41.0f, 1.0f, UI_TEXT, FONT_BIG, buf);
+    if (!c->grounded && !c->parked && !c->floating) {   // rising or sinking, right of the SPEED label
+        double rl = v2d_len(r);
+        int dir = hudn_vert(rl > 0.0 ? v2d_dot(r, v) / rl : 0.0, buf, (int)sizeof buf);
+        if (dir) {
+            const float ax = xr - font_width(buf, 1.0f, 0) - 9.0f, tip = dir > 0 ? 33.0f : 40.0f;
+            const float base = dir > 0 ? 40.0f : 33.0f;
+            const uint32_t col = dir > 0 ? UI_GOOD : UI_ACCENT;
+            draw_tri(ax, tip, ax - 3.5f, base, ax + 3.5f, base, col);
+            font_draw(xr, 33.0f - up, 1.0f, col, FONT_RIGHT, buf);
+        }
+    }
 }
 
 static void panel_craft(const Craft *c, float heat) {
@@ -121,7 +137,8 @@ static void panel_craft(const Craft *c, float heat) {
     const float y = (float)HUD_CRAFT_Y;
     int tw = c->kind == CRAFT_ASTRONAUT ? 3 : 0;   // chars of the right-hand text on the name row
     int maxc = (HUD_RW - 2 * HUD_PAD - 6) / 6 - tw;   // keep a 6 px gap between them
-    ui_panel((float)HUD_RX, y, (float)HUD_RW, (float)HUD_CRAFT_H);
+    const float h = (float)(c->kind == CRAFT_ASTRONAUT ? HUD_EVA_H : HUD_CRAFT_H);
+    ui_panel((float)HUD_RX, y, (float)HUD_RW, h);
     if (c->kind == CRAFT_ASTRONAUT) font_draw(xr, y + 4.0f, 1.0f, UI_TEXT, FONT_RIGHT, "EVA");
     wsfmt_display_name(nm, (int)sizeof nm, c->name, "CRAFT");
     if (maxc < 1) maxc = 1;
@@ -138,7 +155,14 @@ static void panel_craft(const Craft *c, float heat) {
     if (c->rcsOn) font_draw(x + 44.0f, y + 24.0f, 1.0f, UI_GOOD, FONT_LEFT, "RCS");
     snprintf(buf, sizeof buf, "HEAT %d%%", (int)(clampf(heat, 0.0f, 1.0f) * 100.0f + 0.5f));
     font_draw(xr, y + 24.0f, 1.0f, heat > 0.6f ? UI_BAD : UI_DIM, FONT_RIGHT, buf);
-    ui_bar(x, y + 35.0f, xr - x, 5.0f, heat, heat > 0.6f ? UI_BAD : UI_ACCENT);
+    if (c->kind != CRAFT_ASTRONAUT) {   // can the lit engines lift it here, and what is left in the tanks
+        double twr = hudn_twr(w, c);
+        hudn_twr_text(twr, buf, (int)sizeof buf);
+        font_draw(x, y + 34.0f, 1.0f, twr < 0.0 ? UI_DIM : twr < 1.0 ? UI_BAD : UI_TEXT, FONT_LEFT, buf);
+        hudn_dv_text(hud_extra_dv(w), buf, (int)sizeof buf);
+        font_draw(xr, y + 34.0f, 1.0f, UI_TEXT, FONT_RIGHT, buf);
+    }
+    ui_bar(x, y + h - 9.0f, xr - x, 5.0f, heat, heat > 0.6f ? UI_BAD : UI_ACCENT);
 }
 
 // Slim throttle strip; stage fuel, jetpack fuel and the other gauges are on the bottom screen.
@@ -181,9 +205,10 @@ static void panel_aoa(const Craft *c, Vec2d r, Vec2d v) {
     int stall;
     if (!hud_aoa(c, r, v, &deg, &stall)) return;
     ui_panel((float)HUD_AOA_X, y, (float)HUD_AOA_W, (float)HUD_AOA_H);
+    const float top = y + 3.0f - (float)(font_small_h() - FONT_SMALL_H) * 0.5f;   // 1 px more gap for bigger text
     if (stall && (g_fl.frames / 15u) % 2u == 0u)
-        font_draw(cx, y + 3.0f, 1.0f, UI_BAD, FONT_CENTER, "STALL");
-    else if (!stall) font_draw(cx, y + 3.0f, 1.0f, UI_DIM, FONT_CENTER, "AOA");
+        font_draw(cx, top, 1.0f, UI_BAD, FONT_CENTER, "STALL");
+    else if (!stall) font_draw(cx, top, 1.0f, UI_DIM, FONT_CENTER, "AOA");
     snprintf(buf, sizeof buf, "%d DEG", (int)(deg + 0.5));
     font_draw(cx, y + 12.0f, 1.0f, stall ? UI_BAD : UI_TEXT, FONT_CENTER, buf);
 }
@@ -238,6 +263,14 @@ static void panel_orbit(const Craft *c, Vec2d r, Vec2d v) {
 // the craft (the fit zoom puts its nose near y 64), wrapped at spaces to fit.
 #define MSG_GAP_W ((float)HUD_MSG_W)
 
+static float msg_width(const char *t, int n) {
+    char b[48];
+    if (n > (int)sizeof b - 1) n = (int)sizeof b - 1;
+    memcpy(b, t, (size_t)n);
+    b[n] = '\0';
+    return font_width(b, 1.0f, 0);
+}
+
 void hud_draw_messages(void) {
     int i;
     float cx = g_fl.mapOpen ? (float)MAP_MSG_CX : (float)HUD_MSG_CX;
@@ -252,14 +285,10 @@ void hud_draw_messages(void) {
         col = (m->col & 0x00FFFFFFu) | ((uint32_t)(a * 255.0f) << 24);
         while (*s) {
             char line[sizeof m->text];
-            size_t n = strlen(s), cut = n;
-            memcpy(line, s, n + 1);
-            while (font_width(line, 1.0f, 0) > MSG_GAP_W) {  // drop the last word
-                char *sp = strrchr(line, ' ');
-                if (!sp) break;  // one long word: draw it as it is
-                *sp = '\0';
-                cut = (size_t)(sp - line);
-            }
+            const char *rest;
+            size_t cut = (size_t)bl_wrap_fn(s, MSG_GAP_W, msg_width, &rest);   // a last line is never one word alone
+            memcpy(line, s, cut);
+            line[cut] = '\0';
             {   // dim backing: readable over a white craft or a bright sky, fades with the text
                 float lw = font_width(line, 1.0f, 0);
                 draw_rect(cx - lw * 0.5f - 3.0f, y - 1.5f, lw + 6.0f, 11.0f,
@@ -267,8 +296,7 @@ void hud_draw_messages(void) {
             }
             font_draw(cx, y, 1.0f, col, FONT_CENTER | FONT_SHADOW, line);
             y += 11.0f;
-            s += cut;
-            while (*s == ' ') s++;
+            s = rest;
         }
     }
 }
@@ -294,6 +322,7 @@ void hud_draw_top(void) {
     panel_aoa(c, r, v);
     draw_dial(c, v);
     power_warning(c);
+    hud_extra_draw(w);
     hud_draw_messages();
     if (c->soi == BODY_SUN && heat <= 0.85f && v2d_len(r) < heat_sun_warn_radius() && (g_fl.frames / 30u) % 2u == 0u)
         font_draw((float)HUD_MSG_CX, 160.0f, 1.0f, UI_ACCENT, FONT_CENTER | FONT_SHADOW, "TOO CLOSE TO THE SUN");

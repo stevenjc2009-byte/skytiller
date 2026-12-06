@@ -77,6 +77,7 @@ int world_eva_pod(World *w, int part) {
     pd = &g_parts[pod->def];
     memset(&a, 0, sizeof a);
     a.alive = 1;
+    a.teleported = c->teleported;   // out of a debug-moved craft: counts for nothing either
     a.kind = CRAFT_ASTRONAUT;
     strcpy(a.name, "ASTRONAUT");
     a.nparts = 1;
@@ -177,6 +178,7 @@ int world_plant_flag(World *w) {
     f->body = a->soi;
     f->ang = atan2(r.y, r.x);
     snprintf(f->label, sizeof f->label, "FLAG %d", w->nflags % 100);
+    f->noGoal = a->teleported != 0;
     world_push_event(w, EV_FLAG, a->pos, a->vel, 1.0f, w->active, P_ASTRONAUT);
     goals_mark(w, f->body, GOAL_FLAG, w->active);
     return 1;

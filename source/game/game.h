@@ -5,17 +5,8 @@
 #define SKY_GAME_H
 
 #include <stdbool.h>
+#include "../core/settings_text.h"
 #include "../sim/world.h"
-
-typedef struct {
-    int showFps;        // debug overlay (timing_draw_overlay) on the top screen
-    int fpsMode;        // 0 adaptive 60/30, 30 = locked 30, 60 = locked 60
-    int invertRotate;   // 1 = circle pad left turns the craft right
-    int soundVol;       // 0 (off) .. 10
-    int musicVol;       // 0 (off) .. 10
-    int debugMenu;      // 1 = flight pause menu offers DEBUG (teleport to every body); default 0
-    int noShake;        // 1 = no camera shake at liftoff / in a crash; default 0 (shake on)
-} Settings;
 
 typedef struct {
     Craft blueprint;        // the design in the builder (local coords, see blueprint.h)
@@ -27,6 +18,7 @@ typedef struct {
     Settings settings;
     double savedTime;       // world.time when the flight was last saved / loaded; -1 = never
     int online;             // 1 = world is the shared one of a multiplayer session (netplay.h)
+    int launchPad;          // single player: the pad (0..3) the next new rocket starts on; not saved
 } GameState;   // in memory only: never written to the SD card
 
 extern GameState g_game;

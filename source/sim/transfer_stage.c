@@ -46,6 +46,7 @@ static int ts_walk(const Craft *c, double *dv, double *ve, double *mdot, double 
     int s, i, n = 0, s0, smax = craft_max_stage(c);
     cp = *c;
     s0 = c->nextStage > 0 ? c->nextStage - 1 : 0;
+    if (smax < s0) smax = s0;   // the last stage's own parts may be gone: what it lit still burns
     for (s = s0; s <= smax && n < TS_MAX; s++) {
         int lab[CRAFT_MAX_PARTS], lit[CRAFT_MAX_PARTS];
         double m = 0.0, burn = 0.0, f = 0.0, md = 0.0;

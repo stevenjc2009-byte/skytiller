@@ -31,6 +31,7 @@ int flight_ap_check_input(int mapOpen, float px, float py);
 void flight_ap_step(World *w, float dt);
 // Status panel (top screen, under the altitude panel): while running and a few s after.
 void flight_ap_draw_status(float y);
+int flight_ap_status_shown(void);   // 1 = that panel has something to show
 // Autotest: one log line with phase, status, SOI, Pe, Ap.
 void flight_ap_log_state(const World *w);
 

@@ -165,13 +165,14 @@ void ns_dock_tx(NetSync *s) {
     fly_next(s);
 }
 
-// The port to let go of for player p: the one asked for, else the first joint between p's parts and others.
-// -1: there is none, or p brought nothing to this ship.
+// The port to let go of for player p. A port asked for by number may be any pair in the ship, his or not;
+// 0xFFFF = the first joint between p's parts and others.
+// -1: there is none, the port asked for is no longer docked, or p brought nothing to this ship.
 static int undock_port(const Craft *c, int port, int p) {
     int i;
     for (i = 0; i < c->nparts && c->parts[i].owner != p; i++) {}
     if (i == c->nparts) return -1;
-    if (port >= 0 && port < c->nparts && dock_is_docked(c, port)) return port;
+    if (port != 0xFFFF) return port >= 0 && port < c->nparts && dock_is_docked(c, port) ? port : -1;
     for (i = 0; i < c->nparts; i++)
         if (c->parts[i].dockWith && c->parts[i].owner == p && c->parts[c->parts[i].dockWith - 1].owner != p) return i;
     return -1;

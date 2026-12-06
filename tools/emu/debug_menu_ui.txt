@@ -2,14 +2,11 @@
 # open it, pick the Moon, LAND; then Mars VIEW (picture), back, Mars ORBIT. Turns the setting
 # back OFF at the end (the sdmc settings file must not stay changed).
 wait 90
-press A
-wait 20
-press DDOWN
-press DDOWN
-wait 6
-press A
+# by name: the title menu gains a CONTINUE row once a flight exists
+cmd scene settings
 wait 20
 shot dbgui_settings_before
+press DDOWN
 press DDOWN
 press DDOWN
 press DDOWN
@@ -77,6 +74,7 @@ shot dbgui_touch_orbit
 cmd fstate
 cmd scene settings
 wait 20
+press DDOWN
 press DDOWN
 press DDOWN
 press DDOWN

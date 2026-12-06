@@ -28,6 +28,12 @@ double terrain_surface(int body, double ang);
 // The launch pad angle on Earth (flat pad 2*TERRAIN_PAD_HALFWIDTH = 80 m wide is carved into the terrain).
 #define TERRAIN_PAD_ANGLE (3.14159265358979323846 * 0.5)
 #define TERRAIN_PAD_HALFWIDTH 40.0
+// The runway: on the side planes take off (-angle from pad 0, away from pads 1..3) the pad's flat ground
+// runs on to this many metres from its centre, then blends back over the same 200 m.
+#define TERRAIN_STRIP_LEN 1200.0
+// How far the runway raised the ground at angle ang of Earth (m; below 0 = it cut the ground down).
+// Used to move ships that older saves left standing where the runway now is.
+double terrain_strip_rise(double ang);
 // More pads (multiplayer only): each 600 m of arc along +angle from the one before. The flat zones (pad +
 // 200 m blend each side) are 480 m wide together, so they never overlap. All four stand on dry land.
 #define TERRAIN_PAD2_ARC 600.0

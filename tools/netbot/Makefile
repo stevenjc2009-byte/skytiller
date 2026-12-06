@@ -27,7 +27,7 @@ endif
 
 SIMSRC := $(wildcard $(SRC)/core/*.c) $(wildcard $(SRC)/sim/*.c) $(wildcard $(SRC)/net/*.c)
 BOTSRC := $(wildcard *.c)
-RELAY  := net_buf net_link net_link_rx net_relay net_relay_join net_relay_msg net_relay_rate net_relay_save net_relay_warp net_relay_late net_relay_check net_relay_race
+RELAY  := net_buf net_link net_link_rx net_relay net_relay_join net_relay_msg net_relay_rate net_relay_save net_relay_warp net_relay_late net_relay_check net_relay_race net_relay_mark
 SRVSRC := $(SRV)/main.c $(SRV)/store.c $(SRV)/selftest.c $(RELAY:%=$(SRC)/net/%.c)
 
 SIMOBJ := $(foreach f,$(SIMSRC),$(OBJ)/$(subst /,_,$(patsubst %.c,%.o,$(subst ../,,$(f)))))

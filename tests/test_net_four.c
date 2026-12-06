@@ -247,7 +247,7 @@ TEST(net_four_versions_refuse_each_other) {
         CHECK(relay_players(k->relay) == (ver[v] == NET_PROTO_VER));
         kit_free(k);
     }
-    CHECK(NET_PROTO_VER == 2 && NET_WIRE_VER == 1);            // the first byte an old game looks at has not changed
+    CHECK(NET_PROTO_VER == 3 && NET_WIRE_VER == 1);            // the first byte an old game looks at has not changed
 }
 
 // Random bytes in the messages of this protocol: the relay stands, and its race and crafts stay sane.

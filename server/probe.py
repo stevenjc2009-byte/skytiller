@@ -13,7 +13,7 @@ import struct
 import sys
 import time
 
-MAGIC, PROTO, GAME = 0x5354, 1, 2     # PROTO: net_proto.h NET_WIRE_VER; GAME: NET_PROTO_VER
+MAGIC, PROTO, GAME = 0x5354, 1, 3     # PROTO: net_proto.h NET_WIRE_VER; GAME: NET_PROTO_VER
 NM_HELLO, NM_WELCOME, NM_REFUSE, NM_CLOCK, NM_BYE = 1, 2, 3, 7, 19
 
 

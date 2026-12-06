@@ -7,7 +7,10 @@
 #define SKY_SHOT_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 bool shot_capture(const char *name);
+// The top screen of the frame just ended, as a whole BMP file in a malloc'd buffer, or NULL.
+void *shot_top_bmp(size_t *size);
 
 #endif

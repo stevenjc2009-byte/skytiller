@@ -1,13 +1,10 @@
 # DOCK autopilot, short run: the station 1 km ahead in the same orbit, so the run goes straight to close-in.
 # Pictures of the lists, CLOSING IN, LINING UP PORTS, DOCKING and DOCKED.
 wait 90
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press DDOWN
-press DDOWN
-wait 6
-press A
-wait 20
 press DDOWN
 press DDOWN
 press DDOWN

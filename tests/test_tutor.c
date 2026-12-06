@@ -206,6 +206,8 @@ TEST(tutor_texts_fit) {
         CHECK(strlen(title) < TUTOR_LINE_LEN);
         for (i = 0; i < TUTOR_LINES && k_text[s].line[i]; i++)
             CHECK_MSG(strlen(k_text[s].line[i]) < TUTOR_LINE_LEN, "'%s'", k_text[s].line[i]);
+        if (i > 1)   // no single word left alone on the last line
+            CHECK_MSG(strchr(k_text[s].line[i - 1], ' ') != NULL, "step %d ends '%s'", s, k_text[s].line[i - 1]);
     }
 }
 

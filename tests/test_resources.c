@@ -2,6 +2,7 @@
 // refinery. Crafts are put together part by part (no builder rules) so each test controls exactly
 // where every part sits.
 #include "test_resources_util.h"
+#include "sim/terrain.h"
 
 TEST(res_solar_sun_shade_far_side_and_distance) {
     Craft c;
@@ -186,6 +187,20 @@ TEST(res_fuelcell_burns_fuel) {
     CHECK(res_toggle(&w.crafts[ci], PK_FUELCELL, why, sizeof why) == 0 && strcmp(why, "NO FUEL") == 0);
 }
 
+// Puts craft ci on `body`, nose up at the top of the body, its open drill bit's tip 0.1 m in the ground.
+static void bit_on(World *w, int ci, int body) {
+    Craft *c = &w->crafts[ci];
+    const Part *p;
+    double tipY, ang = SKY_PI * 0.5;
+    int i;
+    for (i = 0; i < c->nparts && g_parts[c->parts[i].def].kind != PK_DRILL; i++) {}
+    p = &c->parts[i];
+    tipY = (double)p->y - (double)g_parts[p->def].h * 0.5 - (double)g_parts[p->def].deployLen - (double)c->com.y;
+    c->soi = body;
+    c->rot = 0.0;
+    c->pos = v2d_add(body_pos(body, 0.0), v2d(0.0, g_bodies[body].radius + terrain_surface(body, ang) - 0.1 - tipY));
+}
+
 TEST(res_drill_only_landed) {
     static World w;
     Craft c;
@@ -210,6 +225,11 @@ TEST(res_drill_only_landed) {
     CHECK_NEAR(pool(&w.crafts[ci], 3), 0.0, 0.0);        // still opening (1.5 s)
     CHECK(res_why(&w.crafts[ci], PK_DRILL) && strcmp(res_why(&w.crafts[ci], PK_DRILL), "OPENING") == 0);
     for (int k = 0; k < 60; k++) res_step(&w, ci, 0.0, TF_DT, 0.0, 1);
+    o0 = pool(&w.crafts[ci], 3);                         // "landed" 50 km up: the bit is in the air
+    for (int k = 0; k < 600; k++) res_step(&w, ci, 0.0, TF_DT, 0.0, 1);
+    CHECK_NEAR(pool(&w.crafts[ci], 3), o0, 0.0);
+    CHECK(res_why(&w.crafts[ci], PK_DRILL) && strcmp(res_why(&w.crafts[ci], PK_DRILL), "BIT ABOVE GROUND") == 0);
+    bit_on(&w, ci, BODY_MOON);
     o0 = pool(&w.crafts[ci], 3);
     for (int k = 0; k < 600; k++) res_step(&w, ci, 0.0, TF_DT, 0.0, 1);
     CHECK_NEAR(pool(&w.crafts[ci], 3) - o0, 2.0 * 1.0 * 10.0, 1e-3);   // 2 kg/s x Moon 1.0
@@ -218,11 +238,11 @@ TEST(res_drill_only_landed) {
     for (int k = 0; k < 600; k++) res_step(&w, ci, 0.0, TF_DT, 0.0, 0);   // lifted off
     CHECK_NEAR(pool(&w.crafts[ci], 3), o0, 0.0);
     CHECK(res_why(&w.crafts[ci], PK_DRILL) && strcmp(res_why(&w.crafts[ci], PK_DRILL), "NOT LANDED") == 0);
-    w.crafts[ci].soi = BODY_EARTH;                       // Earth ore: 0.2 x as rich
+    bit_on(&w, ci, BODY_EARTH);                          // Earth ore: 0.2 x as rich
     o0 = pool(&w.crafts[ci], 3);
     for (int k = 0; k < 600; k++) res_step(&w, ci, 0.0, TF_DT, 0.0, 1);
     CHECK_NEAR(pool(&w.crafts[ci], 3) - o0, 2.0 * 0.2 * 10.0, 1e-3);
-    w.crafts[ci].soi = BODY_MOON;
+    bit_on(&w, ci, BODY_MOON);
     // no ore on gas giants or the Sun; richer moons
     CHECK(res_ore_richness(BODY_SUN) == 0.0f && res_ore_richness(BODY_JUPITER) == 0.0f);
     CHECK(res_ore_richness(BODY_MOON) > res_ore_richness(BODY_EARTH));

@@ -1,5 +1,6 @@
 // ui.c - see ui.h.
 #include "ui.h"
+#include "../core/tapmute.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
 #include "../platform/audio.h"
@@ -20,7 +21,7 @@ void ui_drop_touch(void) { s_down_x = s_down_y = -1000; }
 bool ui_tap(float x, float y, float w, float h) {
     bool hit = input_touch_up() && inside(s_down_x, s_down_y, x, y, w, h) &&
                inside(input_touch_x(), input_touch_y(), x, y, w, h);
-    if (hit) audio_play(SND_TAP, 1.0f);
+    if (hit && !tapmute_silent(input_touch_x(), input_touch_y())) audio_play(SND_TAP, 1.0f);   // greyed: silent
     return hit;
 }
 
@@ -35,21 +36,24 @@ bool ui_touching(float x, float y, float w, float h) {
 int ui_touch_y(void) { return input_touch_y(); }
 
 void ui_panel(float x, float y, float w, float h) {
+    tapmute_add(x, y, w, h, 0);
     draw_panel(x, y, w, h, UI_PANEL_FILL, UI_PANEL_EDGE);
 }
 
 void ui_button(float x, float y, float w, float h, int icon, const char *label, int flags) {
+    tapmute_add(x, y, w, h, flags & UI_DISABLED);
     bool pressed = !(flags & UI_DISABLED) && ui_touching(x, y, w, h);
     uint32_t fill = pressed ? RGBA(70, 78, 88, 230)
                   : (flags & UI_ON) ? RGBA(84, 62, 34, 225) : UI_PANEL_FILL;
     uint32_t edge = (flags & UI_ON) ? UI_ACCENT : UI_PANEL_EDGE;
     draw_panel(x, y, w, h, fill, edge);
     uint32_t col = (flags & UI_DISABLED) ? UI_DIM : ((flags & UI_ON) ? UI_ACCENT : UI_TEXT);
-    float th = label ? (float)FONT_SMALL_H : 0.0f;
+    float th = label ? (float)font_small_h() : 0.0f;
     float iw = 0.0f, ih = 0.0f;
     if (icon >= 0) draw_sprite_size(SHEET_UI, icon, &iw, &ih);
     if ((flags & UI_ROW) && icon >= 0 && label) {
-        draw_sprite(SHEET_UI, icon, x + 24.0f, y + h * 0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, col, false);
+        float s = ih > h - 4.0f && ih > 0.0f ? (h - 4.0f) / ih : 1.0f;   // short rows: the icon shrinks to fit
+        draw_sprite(SHEET_UI, icon, x + 24.0f, y + h * 0.5f, 0.5f, 0.5f, 0.0f, s, s, col, false);
         font_draw(x + 46.0f, y + h * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, label);
         return;
     }

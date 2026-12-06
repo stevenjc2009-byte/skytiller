@@ -39,7 +39,7 @@ cmd scene builder
 wait 40
 cmd bp_stats
 shot pl_builder
-cmd bp_pick battery 1m
+cmd bp_pick battery size 1
 cmd bp_drop 0 30
 wait 4
 shot pl_limit_toast

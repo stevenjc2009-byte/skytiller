@@ -60,6 +60,7 @@ static int s_ready;
 static double s_padH[TERRAIN_MAX_PADS], s_padDh; // raw Earth height at each pad centre (constant)
 static int s_padDone[TERRAIN_MAX_PADS];
 static int s_pads = 1;         // pads in use (multiplayer turns the others on)
+static int s_noStrip;          // 1 = the ground as it was before the runway (terrain_strip_rise)
 
 static int cells_for(double circ, double len) {
     double n = floor(circ / len + 0.5);
@@ -204,13 +205,13 @@ static double to01(double ang) {
 // (a tile pushed out is simply recomputed when needed). Error vs the noise: < 1 cm
 // (tests/test_terrain_cache.c), C1 continuous like the noise itself.
 typedef struct {
-    uint32_t key;              // (tile << 4 | body) + 1, 0 = empty
+    uint32_t key;              // (tile << 5 | body) + 1, 0 = empty
     uint32_t mask;             // bit j: sample j filled
     float h[(1 << TC_TILE_LG) + 1];   // m
     float d[(1 << TC_TILE_LG) + 1];   // m per sample gap
 } TcSlot;
 
-_Static_assert(BODY_COUNT <= 16, "the cache key holds the body in 4 bits");
+_Static_assert(BODY_COUNT <= 32, "the cache key holds the body in 5 bits");
 static TcSlot s_tc[TC_SLOTS];
 static int s_tcOff;            // test hook: 1 = bypass the cache (before/after benchmark)
 
@@ -231,7 +232,7 @@ static double cached_height(int body, const TerrCfg *c, double a01, double *dh) 
     t = u - (double)i;
     tile = i >> TC_TILE_LG;
     j = (int)(i & ((1u << TC_TILE_LG) - 1u));
-    key = ((tile << 4) | (uint32_t)body) + 1u;
+    key = ((tile << 5) | (uint32_t)body) + 1u;
     s = &s_tc[(key * 2654435761u) >> (32 - TC_SLOTS_LG)];
     if (s->key != key) { s->key = key; s->mask = 0; }
     base = tile << TC_TILE_LG;
@@ -265,8 +266,9 @@ double terrain_height_slope(int body, double ang, double *slope) {
             if (da < -0.5) da += 1.0;
             sgn = da < 0.0 ? -1.0 : 1.0;
             dist = da * sgn * circ; // metres of arc from pad centre
-            if (dist < TERRAIN_PAD_HALFWIDTH + PAD_BLEND) {
-                double hp, t = (dist - TERRAIN_PAD_HALFWIDTH) / PAD_BLEND, w, dw;
+            double half = pad == 0 && sgn < 0.0 && !s_noStrip ? TERRAIN_STRIP_LEN : TERRAIN_PAD_HALFWIDTH;   // the runway
+            if (dist < half + PAD_BLEND) {
+                double hp, t = (dist - half) / PAD_BLEND, w, dw;
                 if (!s_padDone[pad]) { s_padH[pad] = raw_height(c, pad01, &s_padDh); s_padDone[pad] = 1; }
                 hp = s_padH[pad];
                 if (t <= 0.0) { w = 0.0; dw = 0.0; }
@@ -296,6 +298,14 @@ void terrain_set_pads(int n) {
 
 double terrain_height(int body, double ang) {
     return terrain_height_slope(body, ang, 0);
+}
+
+double terrain_strip_rise(double ang) {
+    double now = terrain_height(BODY_EARTH, ang), before;
+    s_noStrip = 1;
+    before = terrain_height(BODY_EARTH, ang);
+    s_noStrip = 0;
+    return now - before;
 }
 
 double terrain_sea_level(int body) {

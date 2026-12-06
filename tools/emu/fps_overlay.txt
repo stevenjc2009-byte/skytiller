@@ -1,12 +1,8 @@
 # fps_overlay.txt - Settings > SHOW FPS ON, then look at where the fps box sits on the
 # top screen in the menus, the builder, flight and the map (must not cover HUD text).
 wait 90
-press A
-wait 20
-press DDOWN
-press DDOWN
-wait 6
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press A
 wait 8

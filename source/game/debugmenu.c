@@ -21,6 +21,7 @@
 #include "../sim/terrain.h"
 #include "../sim/world.h"
 #include "../ui/ui.h"
+#include "../core/uiopt.h"
 
 static int s_open, s_photo;   // menu up / whole-planet picture up (both only while paused)
 static int s_body = BODY_EARTH, s_mode = DBG_ORBIT;
@@ -62,20 +63,24 @@ static const char *const k_modeName[DBG_MODES] = { "ORBIT", "LAND", "VIEW" };
 #define LIST_X 6.0f
 #define LIST_W 71.0f         // two columns of LIST_ROWS bodies
 #define LIST_Y 22.0f
-#define LIST_H 26.0f
-#define LIST_ROWS 8
-_Static_assert(BODY_COUNT <= 2 * LIST_ROWS && 22 + 26 * LIST_ROWS <= 232, "the body list does not fit the screen");
-#define ACT_X 156.0f
+#define LIST_H 23.0f
+#define LIST_ROWS 9
+_Static_assert(BODY_COUNT <= 2 * LIST_ROWS && 22 + 23 * LIST_ROWS <= 232, "the body list does not fit the screen");
+#define ACT_X uiopt_mx(156.0f, ACT_W)   // left-handed: actions on the left, bodies on the right
 #define ACT_W 158.0f
 #define ACT_Y 24.0f
-#define ACT_H 26.0f
-#define ACT_GAP 4.0f
-#define TOG_Y 114.0f        // AUTOPILOT toggle
+#define ACT_H 24.0f
+#define ACT_GAP 3.0f
+#define TOG_Y 106.0f        // AUTOPILOT / CLEAN DEBRIS
+#define TOG2_Y 135.0f       // FUEL / HEAT (my own craft only, off at start, not saved)
 #define TOG_W 77.0f
-#define TOG_H 28.0f
-#define BACK_Y 192.0f
+#define TOG_H 26.0f
+#define HELP_Y 164.0f
+#define MSG_Y 191.0f
+#define BACK_Y 200.0f
+#define BACK_H 28.0f
 
-static float list_x(int i) { return LIST_X + (float)(i / LIST_ROWS) * (LIST_W + 1.0f); }
+static float list_x(int i) { return uiopt_mx(LIST_X, 2.0f * LIST_W + 1.0f) + (float)(i / LIST_ROWS) * (LIST_W + 1.0f); }
 static float list_y(int i) { return LIST_Y + (float)(i % LIST_ROWS) * LIST_H; }
 static float act_y(int i) { return ACT_Y + (float)i * (ACT_H + ACT_GAP); }
 
@@ -130,7 +135,7 @@ void debugmenu_update(void) {
         return;
     }
     if (input_pressed(KEY_START)) { leave_to_pause(); g_fl.paused = 0; g_fl.heldMask = input_held(); return; }
-    if (input_pressed(KEY_B) || ui_tap(ACT_X, BACK_Y, ACT_W, 34.0f)) { leave_to_pause(); return; }
+    if (input_pressed(KEY_B) || ui_tap(ACT_X, BACK_Y, ACT_W, BACK_H)) { leave_to_pause(); return; }
     if (input_repeat(KEY_DDOWN, 20, 6)) s_body = (s_body + 1) % BODY_COUNT;
     if (input_repeat(KEY_DUP, 20, 6)) s_body = (s_body + BODY_COUNT - 1) % BODY_COUNT;
     if (input_pressed(KEY_DRIGHT)) s_mode = (s_mode + 1) % DBG_MODES;
@@ -151,13 +156,21 @@ void debugmenu_update(void) {
         set_msg(s_autopilot ? "MAP: FLY HERE OFFERED" : "AUTOPILOT OFF", UI_GOOD);
         log_printf("debug: autopilot %s", s_autopilot ? "on" : "off");
     }
+    for (i = 0; i < 2; i++)   // FUEL: INFINITE / HEAT: NO DAMAGE
+        if (ui_tap(ACT_X + (float)i * (TOG_W + 4.0f), TOG2_Y, TOG_W, TOG_H)) {
+            int bit = i ? CHEAT_HEAT : CHEAT_FUEL, on;
+            g_game.world.dbgCheat ^= bit;
+            on = (g_game.world.dbgCheat & bit) != 0;
+            set_msg(i ? (on ? "HEAT DOES NO DAMAGE" : "HEAT DAMAGE ON") : (on ? "FUEL NEVER RUNS OUT" : "FUEL RUNS OUT"), UI_GOOD);
+            log_printf("debug: %s %s", i ? "no heat damage" : "infinite fuel", on ? "on" : "off");
+        }
 }
 
 // Two-line toggle: name on top, state below (accent when on).
-static void toggle(float x, const char *name, const char *state, int on) {
-    ui_button(x, TOG_Y, TOG_W, TOG_H, -1, NULL, on ? UI_ON : 0);
-    font_draw(x + TOG_W * 0.5f, TOG_Y + 5.0f, 1.0f, UI_TEXT, FONT_CENTER, name);
-    font_draw(x + TOG_W * 0.5f, TOG_Y + 16.0f, 1.0f, on ? UI_ACCENT : UI_DIM, FONT_CENTER, state);
+static void toggle(float x, float y, const char *name, const char *state, int on) {
+    ui_button(x, y, TOG_W, TOG_H, -1, NULL, on ? UI_ON : 0);
+    font_draw(x + TOG_W * 0.5f, y + 4.0f, 1.0f, UI_TEXT, FONT_CENTER, name);
+    font_draw(x + TOG_W * 0.5f, y + 14.0f, 1.0f, on ? UI_ACCENT : UI_DIM, FONT_CENTER, state);
 }
 
 void debugmenu_draw_top(void) {
@@ -179,7 +192,7 @@ void debugmenu_draw_top(void) {
 void debugmenu_draw_bottom(void) {
     int i;
     draw_rect(0.0f, 0.0f, (float)BOT_W, 240.0f, RGB(14, 16, 20));
-    font_draw(LIST_X, 8.0f, 1.0f, UI_ACCENT, FONT_LEFT | FONT_VCENTER, "DEBUG: TELEPORT");
+    font_draw(list_x(0), 8.0f, 1.0f, UI_ACCENT, FONT_LEFT | FONT_VCENTER, "DEBUG: TELEPORT");
     for (i = 0; i < BODY_COUNT; i++) {
         float x = list_x(i), y = list_y(i), cy = y + (LIST_H - 1.0f) * 0.5f;
         char nm[16];
@@ -198,14 +211,18 @@ void debugmenu_draw_bottom(void) {
                   off ? UI_DIM : (i == s_mode ? UI_ACCENT : UI_TEXT), FONT_CENTER | FONT_VCENTER | FONT_BIG,
                   k_modeName[i]);
     }
-    toggle(ACT_X, "AUTOPILOT", s_autopilot ? "ON" : "OFF", s_autopilot);
-    toggle(ACT_X + TOG_W + 4.0f, "CLEAN", "DEBRIS", 0);
+    int ch = g_game.world.dbgCheat;
+    toggle(ACT_X, TOG_Y, "AUTOPILOT", s_autopilot ? "ON" : "OFF", s_autopilot);
+    toggle(ACT_X + TOG_W + 4.0f, TOG_Y, "CLEAN", "DEBRIS", 0);
+    toggle(ACT_X, TOG2_Y, "FUEL", ch & CHEAT_FUEL ? "INFINITE" : "NORMAL", ch & CHEAT_FUEL);
+    toggle(ACT_X + TOG_W + 4.0f, TOG2_Y, "HEAT", ch & CHEAT_HEAT ? "NO DAMAGE" : "NORMAL", ch & CHEAT_HEAT);
     static const char *const k_help[3] = { "ORBIT: CIRCULAR, SUNLIT", "LAND: UPRIGHT, AT REST", "VIEW: WHOLE PLANET" };
-    for (i = 0; i < 3; i++) font_draw(ACT_X, 145.0f + 10.0f * (float)i, 1.0f, UI_DIM, FONT_LEFT, k_help[i]);
-    if (s_msg[0]) font_draw(ACT_X + ACT_W * 0.5f, 178.0f, 1.0f, s_msgCol, FONT_CENTER, s_msg);
-    ui_button(ACT_X, BACK_Y, ACT_W, 34.0f, -1, NULL, 0);
-    font_draw(ACT_X + ACT_W * 0.5f, BACK_Y + 17.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "BACK");
-    font_draw(BOT_W - 4.0f, 232.0f, 1.0f, UI_DIM, FONT_RIGHT, "A GO  B BACK");
+    for (i = 0; i < 3; i++) font_draw(ACT_X, HELP_Y + 9.0f * (float)i, 1.0f, UI_DIM, FONT_LEFT, k_help[i]);
+    if (s_msg[0]) font_draw(ACT_X + ACT_W * 0.5f, MSG_Y, 1.0f, s_msgCol, FONT_CENTER, s_msg);
+    ui_button(ACT_X, BACK_Y, ACT_W, BACK_H, -1, NULL, 0);
+    font_draw(ACT_X + ACT_W * 0.5f, BACK_Y + BACK_H * 0.5f, 1.0f, UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "BACK");
+    font_draw(uiopt_left() ? 4.0f : BOT_W - 4.0f, 232.0f, 1.0f, UI_DIM, uiopt_left() ? FONT_LEFT : FONT_RIGHT,
+              "A GO  B BACK");
 }
 
 // ---------- whole-planet picture ----------

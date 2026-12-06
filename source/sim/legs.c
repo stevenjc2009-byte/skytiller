@@ -19,6 +19,7 @@
 #define LEAN_GAP 0.02        // m: SAS leans over for a foot hanging higher than this
 #define LEAN_WMAX 0.1        // rad/s
 #define LEAN_K 0.25
+#define BURY_OK 0.1          // m: a foot deeper in the ground than this is lifted out (legs_unbury)
 
 double legs_lean_rate(double g, double halfExtent) {
     double w = halfExtent > 0.0 ? LEAN_K * sqrt(g / halfExtent) : 0.0;
@@ -35,6 +36,29 @@ static double foot_gap(const Craft *c, const Part *p, Vec2d r, double rot, doubl
     *side = v2d_cross(v2d_scale(q, 1.0 / R), d);
     slope /= G;
     return (R - G) / sqrt(1.0 + slope * slope);
+}
+
+void legs_unbury(Craft *c, double time) {
+    Vec2d r, up, p0 = c->pos;
+    double low = 0.0, gap, side;
+    int i, n = 0;
+    for (i = 0; i < c->nparts; i++)
+        if (g_parts[c->parts[i].def].kind == PK_LEGS) n++;
+    if (!c->alive || c->remote || !n) return;
+    craft_recompute(c);   // its size (halfExtent) was worked out with the shorter legs
+    if (c->parked) c->parkRel = v2d_add(c->parkRel, v2d_sub(c->pos, p0));
+    if (c->onRails || !g_bodies[c->soi].hasSurface) return;
+    r = c->parked ? c->parkRel : v2d_sub(c->pos, body_pos(c->soi, time));
+    for (i = 0; i < c->nparts; i++) {
+        const Part *p = &c->parts[i];
+        if (!part_alive(p) || g_parts[p->def].kind != PK_LEGS || p->anim <= 0.0f) continue;
+        gap = foot_gap(c, p, r, c->rot, &side);
+        if (gap < low) low = gap;
+    }
+    if (low > -BURY_OK) return;
+    up = v2d_scale(r, -low / v2d_len(r));
+    c->pos = v2d_add(c->pos, up);
+    if (c->parked) c->parkRel = v2d_add(c->parkRel, up);
 }
 
 static int is_out(const Part *p) {
@@ -80,7 +104,7 @@ void legs_adapt(Craft *c, Vec2d r, double rot, double angv, double vUp, int touc
         }
         if (!touching) continue;
         sn = (double)g_parts[p->def].h * (1.0 - (double)LEG_HINGE - (double)LEG_TIP) *
-             -cos((double)LEG_SWING);   // foot height per leg length
+             (1.0 + (double)LEG_REACH) * -cos((double)LEG_SWING);   // foot height per leg length
         if (out[!left[i]] && stand[left[i]]) {   // the other side cannot reach: shorten, never while leaning this way
             if (!hard && gap[i] < FOLD_GAP && lean < FOLD_TILT && turn < TIP_W) trim -= fold * dt / sn;
         } else if (gap[i] > GAP_OK && turn > -TIP_W && vUp < RISE_V) {

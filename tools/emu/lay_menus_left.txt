@@ -1,0 +1,56 @@
+# lay_menus: title, menus, settings, saves, flight log, multiplayer lobby, builder screens.
+wait 90
+cmd opt 1 0 0
+shot mn_title
+cmd scene menu
+wait 20
+shot mn_menu
+cmd scene settings
+wait 20
+shot mn_settings
+cmd scene saves
+wait 20
+shot mn_saves
+cmd scene flightlog
+wait 20
+shot mn_flightlog
+cmd scene netlobby
+wait 30
+shot mn_netlobby
+cmd scene builder
+wait 20
+shot bd_empty
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick fin
+cmd bp_drop 1.2 -2.7
+wait 20
+shot bd_design
+cmd bp_select 0 -2.7
+wait 10
+shot bd_selected
+touch 13 13
+wait 8
+shot bd_menu
+touch 160 64
+wait 8
+shot bd_save
+press B
+wait 8
+press B
+wait 8
+touch 69 225
+wait 10
+shot bd_stages
+touch 69 225
+wait 10
+touch 162 13
+wait 10
+shot bd_paint
+quit

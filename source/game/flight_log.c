@@ -13,7 +13,9 @@
 #include "flight_log.h"
 #include "game.h"
 #include "menu_common.h"
+#include "worldsave_fmt.h"
 #include "scene.h"
+#include "../core/uiopt.h"
 
 #define LOG_FILE GAME_DIR "/flightlog.txt"
 #define TAKE_S 0.25f      // seconds between two looks at the world
@@ -105,7 +107,7 @@ static void log_update(float dt)
 
 static void log_draw_top(void)
 {
-    char buf[24];
+    char buf[24], nm[16];
     menu_top_stars(s_t);
     font_draw(TOP_W / 2, 8, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG | FONT_SHADOW, "FLIGHT LOG");
     draw_rect(8, 30, 384, 198, RGBA(14, 18, 26, 170));
@@ -117,7 +119,8 @@ static void log_draw_top(void)
         const FlogRow *r = &s_log.row[s_page * ROWS + i];
         float y = 48.0f + (float)i * 18.0f;
         if (!(i & 1)) draw_rect(8, y, 384, 18, RGBA(255, 255, 255, 14));
-        font_draw(14, y + 5, 1.0f, UI_TEXT, FONT_LEFT, r->name);
+        wsfmt_display_name(nm, (int)sizeof nm, r->name, "");   // LANDER_TOP reads LANDER TOP
+        font_draw(14, y + 5, 1.0f, UI_TEXT, FONT_LEFT, nm);
         for (int k = 0; k < FLOG_KINDS; k++) {
             int best = r->v[k] > 0.0 && r->v[k] >= s_log.best[k].v[k];
             flog_text(buf, (int)sizeof buf, k, r->v[k]);
@@ -130,7 +133,7 @@ static void log_draw_top(void)
 
 static void log_draw_bottom(void)
 {
-    char buf[24];
+    char buf[24], nm[16];
     menu_bottom_bg(s_t);
     menu_bottom_heading("BEST OF ALL");
     for (int k = 0; k < FLOG_KINDS; k++) {
@@ -138,7 +141,8 @@ static void log_draw_bottom(void)
         const FlogRow *r = &s_log.best[k];
         ui_panel(16, y, 288, 35);
         font_draw(26, y + 6, 1.0f, UI_DIM, FONT_LEFT, k_best[k]);
-        font_draw(26, y + 20, 1.0f, UI_TEXT, FONT_LEFT, r->v[k] > 0.0 ? r->name : "NO FLIGHT YET");
+        wsfmt_display_name(nm, (int)sizeof nm, r->name, "");
+        font_draw(26, y + 20, 1.0f, UI_TEXT, FONT_LEFT, r->v[k] > 0.0 ? nm : "NO FLIGHT YET");
         flog_text(buf, (int)sizeof buf, k, r->v[k]);
         font_draw(294, y + 18, 1.0f, r->v[k] > 0.0 ? UI_GOOD : UI_DIM, FONT_RIGHT | FONT_VCENTER | FONT_BIG, buf);
     }

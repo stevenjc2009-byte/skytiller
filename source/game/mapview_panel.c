@@ -7,8 +7,10 @@
 #include "mapview_int.h"
 #include "flight.h"
 #include "flight_ap.h"
+#include "netgame.h"
 #include "netplay.h"
 #include "netteam.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../platform/input.h"
 #include "../ui/ui.h"
@@ -17,13 +19,21 @@
 #define TAP_MOVE 5            // px a finger may wander and still tap
 
 enum { OWN_NONE, OWN_POPUP, OWN_LIST, OWN_BUTTON, OWN_GIZMO, OWN_MAP, OWN_PLAN };
-enum { B_CRAFTS, B_BODIES, B_FOCUS, B_AUTO, B_CLOSE, B_PREV, B_NEXT, B_DOCK, B_DEL, B_WARP, B_LAND, B_COUNT };
+enum { B_CRAFTS, B_BODIES, B_FOCUS, B_AUTO, B_CLOSE, B_PREV, B_NEXT, B_DOCK, B_DEL, B_WARP, B_LAND, B_TEAM, B_MARK, B_COUNT };
 static const float k_btn[B_COUNT][4] = {
     { 4, 218, 48, 20 }, { 54, 218, 48, 20 }, { 104, 218, 76, 20 }, { 182, 218, 86, 20 }, { 270, 218, 46, 20 },
     { 4, 194, 52, 20 }, { 58, 194, 52, 20 }, { 270, 194, 46, 20 }, { 4, 194, 106, 20 }, { 114, 194, 152, 20 },
     { 230, 170, 86, 20 },
+    { 270, 28, 46, 22 }, { 270, 54, 46, 22 },
 };
 static int s_own, s_lx, s_ly, s_moved, s_pick;
+
+// k_btn is the right-handed layout; LEFT-HANDED mirrors it. All x uses go through here.
+static float btn_x(int b) { return uiopt_mx(k_btn[b][0], k_btn[b][2]); }
+static float btn_x1(int b) { return btn_x(b) + k_btn[b][2]; }
+// The two ORBIT buttons change places when mirrored: the x range they cover together.
+static float orbit_x0(void) { return fminf(btn_x(B_PREV), btn_x(B_NEXT)); }
+static float orbit_x1(void) { return fmaxf(btn_x1(B_PREV), btn_x1(B_NEXT)); }
 
 // B_AUTO is FLY HERE while NAVIGATE TO offers it, else the node's AUTO BURN. The ORBIT
 // buttons and DOCK (debug menu's autopilot) and multiplayer's WARP TOGETHER make room for the node's handles.
@@ -33,34 +43,37 @@ static int shown(const World *w, int b) {
     if (b == B_PREV || b == B_NEXT)
         return g_node.has && g_node.editing && (!g_node.via || g_plan.sel > 0) && mvg_bound(&g_node.base) &&
                mv_list_which() == MV_LIST_NONE &&
-               !mv_gizmo_over(w, k_btn[B_PREV][0], k_btn[B_PREV][1], k_btn[B_NEXT][0] + k_btn[B_NEXT][2], MV_BAR_Y);
+               !mv_gizmo_over(w, orbit_x0(), k_btn[B_PREV][1], orbit_x1(), MV_BAR_Y);
     if (b == B_DOCK)
         return mv_auto_offered() && mv_list_which() == MV_LIST_NONE &&
-               !mv_gizmo_over(w, k_btn[B_DOCK][0], k_btn[B_DOCK][1], k_btn[B_DOCK][0] + k_btn[B_DOCK][2], MV_BAR_Y);
+               !mv_gizmo_over(w, btn_x(B_DOCK), k_btn[B_DOCK][1], btn_x1(B_DOCK), MV_BAR_Y);
     if (b == B_WARP)
         return netteam_asked(NULL) && mv_list_which() == MV_LIST_NONE &&
-               !mv_gizmo_over(w, k_btn[B_WARP][0], k_btn[B_WARP][1], k_btn[B_WARP][0] + k_btn[B_WARP][2], MV_BAR_Y);
+               !mv_gizmo_over(w, btn_x(B_WARP), k_btn[B_WARP][1], btn_x1(B_WARP), MV_BAR_Y);
     if (b == B_LAND)
         return mv_nav_land_shown(w) && mv_list_which() == MV_LIST_NONE &&
-               !mv_gizmo_over(w, k_btn[B_LAND][0], k_btn[B_LAND][1], k_btn[B_LAND][0] + k_btn[B_LAND][2], MV_BAR_Y);
+               !mv_gizmo_over(w, btn_x(B_LAND), k_btn[B_LAND][1], btn_x1(B_LAND), MV_BAR_Y);
+    if (b == B_TEAM || b == B_MARK)   // multiplayer only
+        return netgame_joined() && !mv_gizmo_over(w, btn_x(b), k_btn[b][1], btn_x1(b), k_btn[b][1] + k_btn[b][3]);
     return 1;
 }
 
 static int in_btn(const World *w, int b, int x, int y) {
     const float *r = k_btn[b];
-    return shown(w, b) && (float)x >= r[0] && (float)x < r[0] + r[2] && (float)y >= r[1] && (float)y < r[1] + r[3];
+    return shown(w, b) && (float)x >= btn_x(b) && (float)x < btn_x1(b) && (float)y >= r[1] && (float)y < r[1] + r[3];
 }
 
 static int mv_button(float x, float y, float w, float h) { return s_own == OWN_BUTTON && ui_tap(x, y, w, h); }
 
 static int tap(const World *w, int b) {
-    return shown(w, b) && mv_button(k_btn[b][0], k_btn[b][1], k_btn[b][2], k_btn[b][3]);
+    return shown(w, b) && mv_button(btn_x(b), k_btn[b][1], k_btn[b][2], k_btn[b][3]);
 }
 
 void mv_panel_reset(void) {
     s_own = OWN_NONE;
     mv_gizmo_reset();
     mv_dock_show(0);
+    mv_mark_arm(0);
 }
 
 static int owner(const World *w, int x, int y) {
@@ -102,12 +115,15 @@ static void buttons(World *w) {
     if (tap(w, B_DOCK)) { mv_nav_close(); mv_dock_show(1); }
     if (tap(w, B_WARP)) netteam_warp();
     if (tap(w, B_LAND)) mv_nav_land_tap();
+    if (tap(w, B_TEAM)) { mv_mark_arm(0); netteam_show(NTM_MAIN); }
+    if (tap(w, B_MARK)) { mv_list_set(MV_LIST_NONE); mv_mark_arm(!mv_mark_armed()); }
     if (tap(w, B_CLOSE)) flight_act_map();
 }
 
-// B backs out of one thing: the warp, the DOCK panel, the pop-up, the list, the handles, NAVIGATE TO.
+// B backs out of one thing: MARK, the warp, the DOCK panel, the pop-up, the list, the handles, NAVIGATE TO.
 static void back(World *w) {
-    if (mv_warp_active()) mv_warp_stop(w, "WARP STOPPED");
+    if (mv_mark_armed()) mv_mark_arm(0);
+    else if (mv_warp_active()) mv_warp_stop(w, "WARP STOPPED");
     else if (w->warpIndex > 0 && !flight_ap_running()) {
         netplay_set_warp(w, 0);
         flight_msg("WARP STOPPED", UI_ACCENT);
@@ -122,6 +138,12 @@ void mv_panel_update(World *w, float dt) {
     int tx = input_touch_x(), ty = input_touch_y();
     mv_nav_update(w);
     mv_node_update(w);
+    if (netteam_page()) {   // the TEAM page has the whole screen
+        s_own = OWN_NONE;
+        if (input_pressed(KEY_B)) netteam_show(NTM_CLOSED);
+        else netteam_update();
+        return;
+    }
     if (input_pressed(KEY_B)) back(w);
     if (mv_dock_open() && !mv_auto_offered()) mv_dock_show(0);
     if (mv_dock_open()) {   // it has the whole screen
@@ -140,7 +162,10 @@ void mv_panel_update(World *w, float dt) {
     mv_popup_update(w, s_own == OWN_POPUP);
     mv_list_update(w, s_own == OWN_LIST);
     mv_gizmo_update(w, s_own == OWN_GIZMO, dt);
-    if (input_touch_up() && s_own == OWN_MAP && s_moved < TAP_MOVE) map_tap(w, tx, ty);
+    if (input_touch_up() && s_own == OWN_MAP && s_moved < TAP_MOVE) {
+        if (mv_mark_armed()) mv_mark_place(w, tx, ty);
+        else map_tap(w, tx, ty);
+    }
     if (input_touch_up() && s_own == OWN_PLAN && mv_plan_hit(w, tx, ty) == s_pick) {
         mv_popup_close();
         mv_plan_select(s_pick);
@@ -153,17 +178,20 @@ void mv_panel_update(World *w, float dt) {
 
 void mv_panel_block(const World *w) {
     if (shown(w, B_PREV) || shown(w, B_DEL))
-        mv_label_block(k_btn[B_PREV][0], k_btn[B_PREV][1], k_btn[B_NEXT][0] + k_btn[B_NEXT][2], MV_BAR_Y);
+        mv_label_block(orbit_x0(), k_btn[B_PREV][1], orbit_x1(), MV_BAR_Y);
     if (shown(w, B_DOCK))
-        mv_label_block(k_btn[B_DOCK][0], k_btn[B_DOCK][1], k_btn[B_DOCK][0] + k_btn[B_DOCK][2], MV_BAR_Y);
+        mv_label_block(btn_x(B_DOCK), k_btn[B_DOCK][1], btn_x1(B_DOCK), MV_BAR_Y);
     if (shown(w, B_WARP))
-        mv_label_block(k_btn[B_WARP][0], k_btn[B_WARP][1], k_btn[B_WARP][0] + k_btn[B_WARP][2], MV_BAR_Y);
+        mv_label_block(btn_x(B_WARP), k_btn[B_WARP][1], btn_x1(B_WARP), MV_BAR_Y);
     if (shown(w, B_LAND))
-        mv_label_block(k_btn[B_LAND][0], k_btn[B_LAND][1], k_btn[B_LAND][0] + k_btn[B_LAND][2], MV_BAR_Y);
+        mv_label_block(btn_x(B_LAND), k_btn[B_LAND][1], btn_x1(B_LAND), MV_BAR_Y);
+    for (int b = B_TEAM; b <= B_MARK; b++)
+        if (shown(w, b)) mv_label_block(btn_x(b), k_btn[b][1], btn_x1(b), k_btn[b][1] + k_btn[b][3]);
+    mv_mark_block();
 }
 
 static void button(const World *w, int b, const char *lab, int flags) {
-    if (shown(w, b)) ui_button(k_btn[b][0], k_btn[b][1], k_btn[b][2], k_btn[b][3], -1, lab, flags);
+    if (shown(w, b)) ui_button(btn_x(b), k_btn[b][1], k_btn[b][2], k_btn[b][3], -1, lab, flags);
 }
 
 void mv_panel_draw(const World *w) {
@@ -185,4 +213,6 @@ void mv_panel_draw(const World *w) {
     button(w, B_WARP, warp, UI_ON);
     button(w, B_DOCK, "DOCK", flight_ap_dock() ? UI_ON : 0);
     button(w, B_LAND, flight_ap_land() ? "LANDING" : "LAND HERE", flight_ap_land() ? UI_ON : 0);
+    button(w, B_TEAM, "TEAM", 0);
+    button(w, B_MARK, "MARK", mv_mark_armed() ? UI_ON : 0);
 }

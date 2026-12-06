@@ -16,6 +16,7 @@
 #include "nethud.h"
 #include "netteam.h"
 #include "net/ngwords.h"
+#include "../core/uiopt.h"
 
 static const char *s_titles[] = { "MULTIPLAYER", "JOIN SERVER", "LOCAL PLAY", "FIND A GAME", "MULTIPLAYER", "SAVED SERVERS" };
 
@@ -58,6 +59,7 @@ static void big_button(float y, float h, int sel, const char *label, int icon) {
 }
 
 static void back_button(float x, float w, int sel, const char *label) {
+    x = uiopt_mx(x, w);
     ui_button(x, LB_BACK_Y, w, LB_BACK_H, -1, NULL, sel ? UI_ON : 0);
     if (w < 200) {
         draw_sprite(SHEET_UI, SPR_UI_BACK, x + 26, LB_BACK_Y + 17, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, UI_TEXT, false);
@@ -177,7 +179,7 @@ static void bottom_find(void) {
         if (netuds_scan_get(k, &g) < 0) break;
         bad = !g.compatible || g.nodes >= g.maxNodes;
         col = bad ? UI_DIM : k == g_lb.sel ? UI_ACCENT : UI_TEXT;
-        ui_button(LB_X, y, LB_W, LB_ROW_H, -1, NULL, k == g_lb.sel && !bad ? UI_ON : 0);
+        ui_button(LB_X, y, LB_W, LB_ROW_H, -1, NULL, bad ? UI_DISABLED : k == g_lb.sel ? UI_ON : 0);
         font_draw(LB_X + 10, y + LB_ROW_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, g.name);
         if (!g.compatible) snprintf(a, sizeof a, g.version > NET_PROTO_VER ? "NEWER VERSION" : "OLD VERSION");
         else if (g.nodes >= g.maxNodes) snprintf(a, sizeof a, "FULL");
@@ -193,8 +195,9 @@ static void bottom_find(void) {
     } else if (n == 0) {
         font_draw(BOT_W / 2, 84, 1.0f, UI_DIM, FONT_CENTER | FONT_BIG, g_lb.scanFailed ? "NO WIRELESS" : "NO GAMES FOUND");
     }
-    ui_button(LB_X, LB_BACK_Y, 140, LB_BACK_H, -1, NULL, g_lb.scanning ? UI_DISABLED : 0);
-    font_draw(LB_X + 70, LB_BACK_Y + 17, 1.0f, g_lb.scanning ? UI_DIM : UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "REFRESH");
+    const float rx = uiopt_mx(LB_X, 140);
+    ui_button(rx, LB_BACK_Y, 140, LB_BACK_H, -1, NULL, g_lb.scanning ? UI_DISABLED : 0);
+    font_draw(rx + 70, LB_BACK_Y + 17, 1.0f, g_lb.scanning ? UI_DIM : UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "REFRESH");
     back_button(LB_X + 152, 140, 0, "BACK");
 }
 
@@ -243,10 +246,11 @@ static void bottom_lobby(void) {
         else if (fresh[0]) font_draw(BOT_W / 2, 116, 1.0f, col, FONT_CENTER, fresh);
         else font_draw(BOT_W / 2, 116, 1.0f, UI_DIM, FONT_CENTER, "BUILD AND FLY TOGETHER");
         big_button(150, 38, g_lb.sel == 0, "GO TO BUILDER", SPR_UI_LAUNCH);
-        ui_button(LB_X, LB_BACK_Y, 140, LB_BACK_H, -1, NULL, g_lb.sel == 1 ? UI_ON : 0);
-        font_draw(LB_X + 70, LB_BACK_Y + 17, 1.0f, g_lb.sel == 1 ? UI_ACCENT : UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "TEAM");
-        ui_button(LB_X + 152, LB_BACK_Y, 140, LB_BACK_H, -1, NULL, g_lb.sel == 2 ? UI_ON : 0);
-        font_draw(LB_X + 222, LB_BACK_Y + 17, 1.0f, g_lb.sel == 2 ? UI_ACCENT : UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "LEAVE");
+        const float tx = uiopt_mx(LB_X, 140), lx = uiopt_mx(LB_X + 152, 140);   // TEAM, LEAVE
+        ui_button(tx, LB_BACK_Y, 140, LB_BACK_H, -1, NULL, g_lb.sel == 1 ? UI_ON : 0);
+        font_draw(tx + 70, LB_BACK_Y + 17, 1.0f, g_lb.sel == 1 ? UI_ACCENT : UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "TEAM");
+        ui_button(lx, LB_BACK_Y, 140, LB_BACK_H, -1, NULL, g_lb.sel == 2 ? UI_ON : 0);
+        font_draw(lx + 70, LB_BACK_Y + 17, 1.0f, g_lb.sel == 2 ? UI_ACCENT : UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "LEAVE");
     }
 }
 
@@ -282,8 +286,9 @@ void netlobby_draw_bottom(void) {
         font_draw(BOT_W / 2, lb_form_y(3) + 17, 1.0f, g_lb.sel == 3 ? UI_ACCENT : UI_TEXT,
                   FONT_CENTER | FONT_VCENTER | FONT_BIG, "CONNECT");
         back_button(LB_X, LB_BACK_W, g_lb.sel == 4, "BACK");
-        ui_button(LB_X + LB_LIST_DX, LB_BACK_Y, LB_LIST_W, LB_BACK_H, -1, NULL, g_lb.sel == 5 ? UI_ON : 0);
-        font_draw(LB_X + LB_LIST_DX + LB_LIST_W * 0.5f, LB_BACK_Y + 17, 1.0f, g_lb.sel == 5 ? UI_ACCENT : UI_TEXT,
+        const float sx = uiopt_mx(LB_X + LB_LIST_DX, LB_LIST_W);
+        ui_button(sx, LB_BACK_Y, LB_LIST_W, LB_BACK_H, -1, NULL, g_lb.sel == 5 ? UI_ON : 0);
+        font_draw(sx + LB_LIST_W * 0.5f, LB_BACK_Y + 17, 1.0f, g_lb.sel == 5 ? UI_ACCENT : UI_TEXT,
                   FONT_CENTER | FONT_VCENTER, "SAVED SERVERS");
         hint = "D-PAD MOVE  A TYPE / CONNECT  B BACK";
         break;

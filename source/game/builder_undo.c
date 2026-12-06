@@ -15,6 +15,7 @@ static unsigned design_sig(const Craft *bp) {
         unsigned v[5] = { p->def, (unsigned)(p->parent + 1), p->attach, (unsigned)(p->stage + 1),
                           (unsigned)(int)(p->attOff * 1000.0f) };
         for (int k = 0; k < 5; k++) h = (h ^ v[k]) * 16777619u;
+        if (p->paint) h = (h ^ p->paint) * 16777619u;
     }
     return h;
 }

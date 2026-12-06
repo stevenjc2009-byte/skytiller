@@ -1,32 +1,37 @@
-// settings_scene.c - "settings": show FPS, frame rate, invert rotation, camera shake, debug menu, sound, music.
-// Two columns of up to four cells; the D-pad goes down the first, then the second.
+// settings_scene.c - "settings": show FPS, frame rate, invert rotation, camera shake, debug menu, sound, music,
+// left-handed layout, bigger text, dim panels. Two columns of up to five cells; the D-pad goes down the first, then the second.
 // Every change is applied at once and saved with game_settings_save().
 #include <3ds.h>
 #include <stdio.h>
 
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
 #include "../platform/audio.h"
+#include "../platform/autotest.h"
 #include "../platform/input.h"
 #include "../ui/ui.h"
 #include "game.h"
 #include "menu_common.h"
 #include "scene.h"
 
-enum { S_FPS, S_RATE, S_INVERT, S_SHAKE, S_DEBUG, S_SOUND, S_MUSIC, S_COUNT };
+enum { S_FPS, S_RATE, S_INVERT, S_SHAKE, S_DEBUG, S_SOUND, S_MUSIC, S_LEFT, S_BIGTEXT, S_DIM, S_COUNT };
 
 #define ROW_X 14.0f
 #define ROW_W 142.0f
-#define ROW_H 33.0f
-#define ROW_Y0 40.0f
-#define ROW_GAP 3.0f
+#define ROW_H 29.0f
+#define ROW_Y0 34.0f
+#define ROW_GAP 2.0f
 #define COL_STEP 150.0f
-#define COL_ROWS 4
+#define COL_ROWS 5
+#define BACK_X ROW_X
+#define BACK_W 120.0f
 #define BACK_Y 190.0f
 
 static const char *const k_name[S_COUNT] = { "SHOW FPS", "FRAME RATE", "INVERT ROTATION", "CAMERA SHAKE",
-                                           "DEBUG MENU", "SOUND EFFECTS", "MUSIC" };
+                                           "DEBUG MENU", "SOUND EFFECTS", "MUSIC",
+                                           "LEFT-HANDED", "BIGGER TEXT", "DIM PANELS" };
 static const char *const k_help[S_COUNT] = {
     "SHOWS FPS, CPU TIME AND DRAW COUNT ON SCREEN.",
     "AUTO DROPS TO 30 FPS WHEN NEEDED. OLD 3DS: 30.",
@@ -35,6 +40,9 @@ static const char *const k_help[S_COUNT] = {
     "ADDS DEBUG TO THE FLIGHT PAUSE MENU: TELEPORT.",
     "HOW LOUD ENGINES, CRASHES AND BUTTONS ARE.",
     "HOW LOUD THE MUSIC IS.",
+    "MIRRORS THE BOTTOM SCREEN BUTTONS.",
+    "TALLER SMALL TEXT WHERE A SCREEN HAS ROOM.",
+    "DARKER PANELS AND SOFTER TEXT FOR NIGHT.",
 };
 
 static int s_sel;
@@ -64,6 +72,9 @@ static const char *value_text(int i)
     case S_SOUND: return volume_text(s->soundVol);
     case S_MUSIC: return volume_text(s->musicVol);
     case S_SHAKE: return s->noShake ? "OFF" : "ON";
+    case S_LEFT: return s->leftHand ? "ON" : "OFF";
+    case S_BIGTEXT: return s->bigText ? "ON" : "OFF";
+    case S_DIM: return s->dimPanels ? "ON" : "OFF";
     default: return s->debugMenu ? "ON" : "OFF";
     }
 }
@@ -91,6 +102,9 @@ static void change(int i, int dir)
     case S_SOUND: s->soundVol = snd_vol_clamp(s->soundVol + dir); break;
     case S_MUSIC: s->musicVol = snd_vol_clamp(s->musicVol + dir); break;
     case S_SHAKE: s->noShake = !s->noShake; break;
+    case S_LEFT: s->leftHand = !s->leftHand; break;
+    case S_BIGTEXT: s->bigText = !s->bigText; break;
+    case S_DIM: s->dimPanels = !s->dimPanels; break;
     default: s->debugMenu = !s->debugMenu; break;
     }
     menu_apply_settings();
@@ -125,7 +139,7 @@ static void settings_update(float dt)
         } else if (ui_tap(x, y, half, ROW_H)) { s_sel = i; change(i, -1); }
         else if (ui_tap(x + half, y, half, ROW_H)) { s_sel = i; change(i, 1); }
     }
-    if (input_pressed(KEY_B) || ui_tap(ROW_X, BACK_Y, 120, 34))
+    if (input_pressed(KEY_B) || ui_tap(uiopt_mx(BACK_X, BACK_W), BACK_Y, BACK_W, 34))
         scene_set_by_name("menu", NULL);
 }
 
@@ -152,18 +166,35 @@ static void settings_draw_bottom(void)
         float x = row_x(i), y = row_y(i);
         ui_button(x, y, ROW_W, ROW_H, -1, NULL, i == s_sel ? UI_ON : 0);
         uint32_t col = i == s_sel ? UI_ACCENT : UI_TEXT;
-        font_draw(x + ROW_W * 0.5f, y + 4, 1.0f, col, FONT_CENTER, k_name[i]);
-        font_draw(x + ROW_W * 0.5f, y + 22, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
+        font_draw(x + ROW_W * 0.5f, y + 3, 1.0f, col, FONT_CENTER, k_name[i]);
+        font_draw(x + ROW_W * 0.5f, y + 20, 1.0f, col, FONT_CENTER | FONT_VCENTER | FONT_BIG, value_text(i));
         if (is_volume(i) && !audio_why_not()) {
-            font_draw(x + 18, y + 22, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER | FONT_BIG, "-");
-            font_draw(x + ROW_W - 18, y + 22, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER | FONT_BIG, "+");
+            font_draw(x + 18, y + 20, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER | FONT_BIG, "-");
+            font_draw(x + ROW_W - 18, y + 20, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER | FONT_BIG, "+");
         }
     }
-    ui_button(ROW_X, BACK_Y, 120, 34, -1, NULL, 0);
-    draw_sprite(SHEET_UI, SPR_UI_BACK, ROW_X + 26, BACK_Y + 17, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, UI_TEXT, false);
-    font_draw(ROW_X + 50, BACK_Y + 17, 1.0f, UI_TEXT, FONT_VCENTER | FONT_BIG, "BACK");
-    font_draw(BOT_W - 8, 228, 1.0f, UI_DIM, FONT_RIGHT, "D-PAD CHANGE  B BACK");
+    float bx = uiopt_mx(BACK_X, BACK_W);
+    ui_button(bx, BACK_Y, BACK_W, 34, -1, NULL, 0);
+    draw_sprite(SHEET_UI, SPR_UI_BACK, bx + 26, BACK_Y + 17, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, UI_TEXT, false);
+    font_draw(bx + 50, BACK_Y + 17, 1.0f, UI_TEXT, FONT_VCENTER | FONT_BIG, "BACK");
+    bool left = uiopt_left();   // the key hint sits on the side away from BACK
+    font_draw(left ? 8 : BOT_W - 8, 228, 1.0f, UI_DIM, left ? FONT_LEFT : FONT_RIGHT, "D-PAD CHANGE  B BACK");
 }
+
+#ifdef AUTOTEST
+// Test command "opt L B D": set the three view options for this run only (nothing is saved).
+static bool opt_cmd(const char *line)
+{
+    int l, b, d;
+    if (sscanf(line, "opt %d %d %d", &l, &b, &d) != 3) return false;
+    g_game.settings.leftHand = l;
+    g_game.settings.bigText = b;
+    g_game.settings.dimPanels = d;
+    menu_apply_settings();
+    return true;
+}
+__attribute__((constructor)) static void opt_hook(void) { autotest_set_cmd_handler(opt_cmd); }
+#endif
 
 const Scene scene_settings = {
     .name = "settings",

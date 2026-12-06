@@ -20,9 +20,9 @@ enum { NR_IDLE = 0, NR_STOP, NR_MOVE, NR_SHOT };
 #define NEAR_OUT 2500.0    // m: given back past this
 #define STAND 24.0         // m between the hulls at the waiting point
 #define FAST_SPIN 0.004    // rad/s: B's port comes round often enough to wait for it
-#define VC_WANT 0.45       // m/s closing speed wanted at the port
+#define VC_WANT 0.65       // m/s closing speed wanted at the port
 #define VC_MIN 0.20
-#define VC_MAX 0.75
+#define VC_MAX 0.80
 #define SLOPE 0.32         // sideways / closing speed at the port at most
 #define NGRID 60           // arrival times looked at
 #define GSLICE 6           // of those a frame
@@ -105,7 +105,7 @@ static double shot_cost(const Pair *p, double T) {
     vc = -v2d_dot(vE, u);
     vs = fabs(v2d_dot(vE, v2d_perp(u)));
     if (vc < VC_MIN || vc > VC_MAX || vs > SLOPE * vc || v2d_len(vp) > 0.9) return 1e9;
-    return dv + fabs(vc - VC_WANT) + 0.5 * vs + 0.0005 * T;
+    return dv + fabs(vc - VC_WANT) + 0.5 * vs + 0.003 * T;
 }
 
 // Turn along d, then burn until the push asked for is done. 1 = finished.
@@ -247,7 +247,7 @@ int ap_dock_norcs(Autopilot *ap, const World *w, const Craft *c, const Craft *b,
             } else if (e < 0.35 * xs) break;
         }
         {
-            double v = clampd(0.012 * e, 0.4, 4.0), T = fmax(e / v, 2.0 * turn + 20.0);
+            double v = clampd(0.025 * e, 0.4, 6.0), T = fmax(e / v, 2.0 * turn + 20.0);
             ds->nrTo = v2d_sub(G, b->pos);
             set_mode(ds, NR_MOVE, w->time + T);
         }

@@ -1,0 +1,13 @@
+# hud_w4_up: TWR / DV and the up arrow on the pad, climbing and coasting
+cmd demo twostage
+wait 60
+shot w4_pad
+press A
+cmd throttle 1
+wait 240
+shot w4_up
+cmd throttle 0
+wait 60
+shot w4_coast
+cmd fstate
+quit

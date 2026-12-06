@@ -12,6 +12,7 @@ press DDOWN
 press DDOWN
 press DDOWN
 press DDOWN
+press DDOWN
 wait 6
 shot snd_on_settings
 log == volume down by touch, up by key, off and back

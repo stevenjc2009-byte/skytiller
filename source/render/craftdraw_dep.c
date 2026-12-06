@@ -44,7 +44,7 @@ static float dep_sun(const CdCtx *x, Vec2f *local) {
 }
 
 // 0 = night .. 1 = day where the craft is (shadowed in orbit counts as night).
-static float dep_day(const CdCtx *x) {
+float cd_day(const CdCtx *x) {
     const Craft *c = x->c;
     Vec2f sl;
     Vec2d up, sun, bp;
@@ -244,6 +244,7 @@ int cd_draw_antenna(const CdCtx *x, const Part *p, uint32_t tint) {
                0.5f, 1.0f, p->flip, tint, 0.0f);
         cd_box(x, cd_sprite("ant_dish_arm"), p->x, hy, L + 0.05f, 0.14f, 0.0f, 0.5f, p->flip, tint, -dir * a);
         cd_box_rows(x, body, 0.5f, 1.0f, p->x, bot, d->w, d->h * 0.5f, 0.5f, 1.0f, p->flip, tint, 0.0f);
+        cd_paint_band(x, p, body, 0.75f, p->x, bot, d->w, d->h, 0.5f, 1.0f, p->flip, tint, 0.0f);
         return 1;
     }
     {   // tower: lattice mast rises from the foot, the big dish spreads on top
@@ -252,6 +253,7 @@ int cd_draw_antenna(const CdCtx *x, const Part *p, uint32_t tint) {
         cd_box(x, cd_sprite("ant_tower_open"), p->x, my + mh - 0.05f, 2.2f * (0.16f + 0.84f * e2),
                0.9f * (0.75f + 0.25f * e2), 0.5f, 1.0f, p->flip, tint, 0.0f);
         cd_box_rows(x, body, 0.75f, 1.0f, p->x, bot, d->w, d->h * 0.25f, 0.5f, 1.0f, p->flip, tint, 0.0f);
+        cd_paint_band(x, p, body, 0.875f, p->x, bot, d->w, d->h, 0.5f, 1.0f, p->flip, tint, 0.0f);
     }
     return 1;
 }
@@ -265,7 +267,7 @@ void cd_draw_lamp(const CdCtx *x, const Part *p) {
     Vec2f lens, ax, pr;
     if (!(p->state & PS_DEPLOYED) && on <= 0.01f) return;
     if (x->flags & CD_LOCAL) return;
-    a0 = on * (0.16f + 0.84f * (1.0f - dep_day(x)));
+    a0 = on * (0.16f + 0.84f * (1.0f - cd_day(x)));
     if (a0 <= 0.01f) return;
     ha = R > 40.0f ? 0.27f : 0.19f;                       // half angle; the floodlight is a little wider
     lens = cd_pt(x, p->x + dir * d->w * 0.5f, p->y);

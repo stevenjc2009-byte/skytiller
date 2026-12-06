@@ -282,3 +282,38 @@ TEST(builder_wrap) {
     CHECK(rest[0] == 'u');
     CHECK(bl_wrap("abcdefghij", 4, &rest) == 4 && rest[0] == 'e');             // hard cut
 }
+
+// The last line is never one word alone: the word before it moves down too (two when that one is a number).
+TEST(builder_wrap_no_orphan_word) {
+    const char *rest;
+    CHECK(bl_wrap("aaaa bbbb cccc dd", 14, &rest) == 9 && strcmp(rest, "cccc dd") == 0);
+    CHECK(bl_wrap("Size 0 battery (80 EC)", 19, &rest) == 14 && strcmp(rest, "(80 EC)") == 0);
+    CHECK(bl_wrap("Holds a small 400 EC", 18, &rest) == 7 && strcmp(rest, "small 400 EC") == 0);
+    CHECK(bl_wrap("aaaa bbbb cccc dd ee", 14, &rest) == 14 && strcmp(rest, "dd ee") == 0);   // two words: no change
+    CHECK(bl_wrap("aaaaaaaaaaaa dd", 14, &rest) == 12 && strcmp(rest, "dd") == 0);   // nothing to move
+}
+
+// Flight messages and the autopilot chip wrap by pixel width: same no-orphan rule through a width callback.
+static float wf6(const char *t, int n) { (void)t; return 6.0f * (float)n; }
+
+TEST(builder_wrap_fn_no_orphan_word) {
+    const char *rest;
+    int n;
+    // "SPLASHED DOWN ON EARTH" in a 16-char (96 px) line: EARTH must not stand alone
+    n = bl_wrap_fn("SPLASHED DOWN ON EARTH", 96.0f, wf6, &rest);
+    CHECK(n == 13 && strcmp(rest, "ON EARTH") == 0);
+    n = bl_wrap_fn("SOLAR PANEL BROKE OFF", 96.0f, wf6, &rest);
+    CHECK(n == 11 && strcmp(rest, "BROKE OFF") == 0);
+    // a time keeps its unit: "COASTING TO MARS 41D 16H" never ends with "16H" alone
+    n = bl_wrap_fn("COASTING TO MARS 41D 16H", 126.0f, wf6, &rest);
+    CHECK(strchr(rest, ' ') != NULL);
+    // fits: one line
+    n = bl_wrap_fn("SHORT TEXT", 96.0f, wf6, &rest);
+    CHECK(n == 10 && *rest == 0);
+    // one long word: hard cut at the width
+    n = bl_wrap_fn("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 60.0f, wf6, &rest);
+    CHECK(n == 10 && rest[0] == 'K');
+    // two words left over: unchanged
+    n = bl_wrap_fn("AAAA BBBB CCCC DD EE", 84.0f, wf6, &rest);
+    CHECK(n == 14 && strcmp(rest, "DD EE") == 0);
+}

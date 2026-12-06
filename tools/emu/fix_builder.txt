@@ -12,7 +12,7 @@ cmd bp_pick tank 2x4
 cmd bp_drop 0 -2.7
 cmd bp_pick lumen
 cmd bp_drop 0 -5.6
-cmd bp_pick splitter 2m
+cmd bp_pick splitter size 2
 cmd bp_drop 0 -6.65
 cmd bp_pick tank 2x8
 cmd bp_drop 0 -10.8
@@ -22,7 +22,7 @@ cmd bp_pick side clamp
 cmd bp_drop 1.15 -10.8
 cmd bp_pick tank 1x4
 cmd bp_drop 1.9 -10.8
-cmd bp_pick cone 1m
+cmd bp_pick cone size 1
 cmd bp_drop 1.9 -7.8
 cmd bp_pick kestrel
 cmd bp_drop 1.9 -13.8

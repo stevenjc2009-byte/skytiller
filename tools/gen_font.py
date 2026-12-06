@@ -4,8 +4,9 @@
 Output:
   gfx/font/s_XXX.png  small glyphs, 6x8 cell (5x7 body + 1px descender row)
   gfx/font/l_XXX.png  large bold glyphs, 12x16 cell (2x scale, 1px emboldened)
-  gfx/font.t3s        tex3ds atlas script: small 32..126 then large 32..126
-White on transparent. Sprite index in the atlas = (big ? 95 : 0) + (ch - 32).
+  gfx/font/t_XXX.png  tall small glyphs (bigger text option), 6x10 cell
+  gfx/font.t3s        tex3ds atlas script: small, large, then tall, 32..126 each
+White on transparent. Sprite index in the atlas = set * 95 + (ch - 32), sets in that order.
 Run: py -3 tools/gen_font.py
 """
 import os
@@ -115,6 +116,7 @@ GLYPHS = """
 
 SMALL_W, SMALL_H = 6, 8
 LARGE_W, LARGE_H = 12, 16
+TALL_H = 10   # same width as small, so no line of text gets longer
 
 
 def parse_glyphs():
@@ -135,6 +137,33 @@ def small_image(bits):
     for y in range(8):
         for x in range(5):
             if bits[y][x]:
+                img.putpixel((x, y), (255, 255, 255, 255))
+    return img
+
+
+def row_to_double(bits, a, b):
+    # The row of the pair that doubles with the least change of shape.
+    for y in (a, b):
+        if not any(bits[y]):
+            return y
+    for y in (a, b):
+        if bits[y] in (bits[y - 1], bits[y + 1]):
+            return y
+    return min((a, b), key=lambda y: sum(bits[y]))   # not a thick bar
+
+
+def tall_image(bits):
+    # 9 px capitals: one row of the upper half and one of the lower half drawn twice.
+    twice = (row_to_double(bits, 1, 2), row_to_double(bits, 4, 5))
+    rows = []
+    for y in range(8):
+        rows.append(bits[y])
+        if y in twice:
+            rows.append(bits[y])
+    img = Image.new("RGBA", (SMALL_W, TALL_H), (255, 255, 255, 0))
+    for y in range(TALL_H):
+        for x in range(5):
+            if rows[y][x]:
                 img.putpixel((x, y), (255, 255, 255, 255))
     return img
 
@@ -163,7 +192,7 @@ def main():
     os.makedirs(fdir, exist_ok=True)
     glyphs = parse_glyphs()
     names = []
-    for prefix, fn in (("s", small_image), ("l", large_image)):
+    for prefix, fn in (("s", small_image), ("l", large_image), ("t", tall_image)):
         for i, bits in enumerate(glyphs):
             name = "%s_%03d.png" % (prefix, 32 + i)
             fn(bits).save(os.path.join(fdir, name))

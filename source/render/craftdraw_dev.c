@@ -358,8 +358,9 @@ void cd_draw_legs(const CdCtx *x, const Part *p, uint32_t tint) {
     float dx = b.x - a.x, dy = b.y - a.y, k = x->scale / PARTS_PX_PER_M;
     int spr = cd_part_sprite(p->def);
     if (spr >= 0) {
-        draw_sprite(SHEET_PARTS, spr, a.x, a.y, 0.5f, 1.0f - LEG_HINGE, atan2f(dx, -dy), k, k * (1.0f + part_leg_trim(p)),
+        draw_sprite(SHEET_PARTS, spr, a.x, a.y, 0.5f, 1.0f - LEG_HINGE, atan2f(dx, -dy), k, k * part_leg_stretch(p),
                     tint, p->flip != 0);
+        cd_paint_leg(x, p, spr, a, atan2f(dx, -dy), k, k * (1.0f + part_leg_trim(p)), tint);
     } else {
         float th = 0.15f * d->w / 0.4f * x->scale;
         draw_line(a.x, a.y, b.x, b.y, th < 1.0f ? 1.0f : th, cd_mul(RGB(150, 154, 160), tint));

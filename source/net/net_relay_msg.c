@@ -236,6 +236,7 @@ void rl_dispatch(NetRelay *r, int from, uint8_t type, const uint8_t *d, size_t n
         }
         break;
     case NM_SAY: rl_on_say(r, from, d, n, now); break;
+    case NM_MARK: rl_on_mark(r, from, d, n, now); break;
     case NM_RACE: rl_on_race(r, from, d, n, now); break;
     case NM_FLAG: on_flag(r, from, d, n); break;
     case NM_BYE: rl_disconnect(r, from, "bye", now); break;

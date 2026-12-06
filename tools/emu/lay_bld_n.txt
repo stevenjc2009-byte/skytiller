@@ -1,0 +1,66 @@
+# builder_edit.txt - select by touch, stage up/down (D-pad), delete by dragging to the picker, auto-stage.
+# Pixels from bp_where on this design: right booster tank (1.9,-10.8) = 244 136, its Kestrel 244 163.
+wait 40
+cmd opt 0 0 0
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick chute
+cmd bp_drop 0 1
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+cmd bp_pick splitter size 2
+cmd bp_drop 0 -6.65
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -10.8
+cmd bp_pick heron
+cmd bp_drop 0 -15.5
+cmd bp_pick side clamp
+cmd bp_drop 1.15 -10.8
+cmd bp_pick tank 1x4
+cmd bp_drop 1.9 -10.8
+cmd bp_pick cone size 1
+cmd bp_drop 1.9 -7.8
+cmd bp_pick kestrel
+cmd bp_drop 1.9 -13.8
+wait 6
+cmd bp_where 1.9 -10.8
+cmd bp_stats
+# real tap on the right booster tank
+touch 244 136
+wait 6
+shot bld_select
+# tank has no stage; tap the right Kestrel engine (stageable) instead
+touch 244 163
+wait 6
+shot bld_select_engine
+# stage up (D-pad UP), then down twice
+press UP
+wait 6
+shot bld_stage_up
+press DOWN
+wait 6
+press DOWN
+wait 6
+shot bld_stage_down
+cmd bp_stats
+# drag the right booster tank onto the part picker (left): deletes it and its twin;
+# the gap closes (a child of the tank takes its place on the side clamp)
+drag 244 136 60 136 20
+wait 6
+shot bld_deleted
+cmd bp_stats
+# AUTO STAGES (menu button, AUTO STAGES row)
+touch 307 13
+wait 6
+touch 160 139
+wait 6
+shot bld_autostage
+cmd bp_stats
+wait 10
+quit

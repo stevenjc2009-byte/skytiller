@@ -90,7 +90,7 @@ static Vec2f leg_foot_up(const Part *p) {   // part_leg_foot of the part standin
     const PartDef *d = &g_parts[p->def];
     if (d->kind == PK_LEGS) {
         float dir = p->flip ? -1.0f : 1.0f, a = LEG_SWING * leg_ext(p->anim);
-        float L = d->h * (1.0f - LEG_HINGE - LEG_TIP) * (1.0f + part_leg_trim(p));
+        float L = d->h * (1.0f - LEG_HINGE - LEG_TIP) * part_leg_stretch(p);
         Vec2f h = leg_hinge_up(p);
         return v2f(h.x + dir * L * sinf(a), h.y + L * cosf(a));
     }
@@ -100,6 +100,11 @@ static Vec2f leg_foot_up(const Part *p) {   // part_leg_foot of the part standin
 // Saves from before 2026-12-03 kept the foot's reach in metres here: out of range = no trim.
 float part_leg_trim(const Part *p) {
     return p->aux >= LEG_TRIM_MIN && p->aux <= LEG_TRIM_MAX ? p->aux : 0.0f;
+}
+
+float part_leg_stretch(const Part *p) {   // squared: the tip never rises first as the leg starts to swing
+    float e = leg_ext(p->anim);
+    return (1.0f + LEG_REACH * e * e) * (1.0f + part_leg_trim(p));
 }
 
 void craft_compact(Craft *c) {
@@ -238,7 +243,8 @@ int craft_recompute(Craft *c) {
         inert += pm * ((double)(w * w + h * h) / 12.0 + dx * dx + dy * dy);
         e = sqrt((fabs(dx) + (double)w * 0.5) * (fabs(dx) + (double)w * 0.5) +
                  (fabs(dy) + (double)h * 0.5) * (fabs(dy) + (double)h * 0.5));
-        if (g_parts[p->def].kind == PK_LEGS) e += (double)(g_parts[p->def].h * (1.0f - LEG_HINGE - LEG_TIP));
+        if (g_parts[p->def].kind == PK_LEGS)
+            e += (double)(g_parts[p->def].h * (1.0f - LEG_HINGE - LEG_TIP) * (1.0f + LEG_REACH));
         if (e > ext) ext = e;
     }
     c->mass = (float)m;
@@ -305,6 +311,15 @@ void craft_bounds(const Craft *c, float *minx, float *miny, float *maxx, float *
             if (f.y > *maxy) *maxy = f.y;
         }
     }
+}
+
+// A separation takes its stages' parts away: a press must fire the next stage that still has one.
+int craft_next_live_stage(const Craft *c) {
+    int s, i, mx = craft_max_stage(c);
+    for (s = c->nextStage < 0 ? 0 : c->nextStage; s <= mx; s++)
+        for (i = 0; i < c->nparts; i++)
+            if (c->parts[i].stage == s && part_alive(&c->parts[i])) return s;
+    return -1;
 }
 
 int craft_max_stage(const Craft *c) {

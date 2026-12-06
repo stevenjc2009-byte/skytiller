@@ -265,7 +265,8 @@ def canopy_semi():
     cv.modulate(inner, lambda u, x, y: 0.86 + 0.14 * np.sin(np.pi * ((x - 0.5) / 4.33 % 1)) ** 0.7)
     for xx in (cx - 4.5, cx + 4.5):
         cv.seam(xx, 3, cx + (xx - cx) * 0.3, 30, inner, 0.4, 0.8)
-    for k in range(5):
+    for k in range(5):   # each line starts on the canopy's bottom edge (it narrows towards the middle)
         x = cx - 8 + 4 * k
-        cv.fill(cv.mask().line([(x, 28), (cx, 47.2)], 0.4), (215, 220, 226), outline=False, flat=True)
+        y0 = (23.5, 27.5, 31.0, 27.5, 23.5)[k]
+        cv.fill(cv.mask().line([(x, y0), (cx, 47.2)], 0.4), (215, 220, 226), outline=False, flat=True)
     return cv.finish()

@@ -20,6 +20,7 @@ static inline float leg_ext(float a) {
 #define CHUTE_SEMI_RHO 0.002        // kg/m^3 needed to semi-deploy
 #define CHUTE_SEMI_MAXV 300.0       // m/s max speed to semi-deploy
 #define CHUTE_FULL_ALT 1200.0       // m above terrain for full deploy
+#define CHUTE_TITAN_FULL_ALT 300.0  // Titan, every parachute: its thick air makes a full canopy crawl (ASK-A3)
 #define CHUTE_RIP_V 450.0           // m/s deployed chute rips
 // Drogue chutes (PartDef.drogue): small, opened first. They may open faster and higher, survive
 // more air, and are let go when a main canopy opens fully (staging_devices).

@@ -190,8 +190,9 @@ int flight_event_text(const World *w, const WorldEvent *e, int stagedNum, char *
     case EV_GOAL: {   // part = body, size = GoalKind
         // Short, so "GOAL: <kind> <body>" stays on one line of the message gap (20 letters).
         static const char *const what[GOAL_KINDS] = { "ORBIT ", "LAND ", "FLAG ", "SEND ", "HOME ",
-                                                      "SPLASH ", "DOCK ", "SPACE " };
+                                                      "SPLASH ", "DOCK ", "SPACE ", "DRIVE " };
         int k = (int)e->size;
+        if (k == GOAL_ALT) { snprintf(buf, (size_t)n, "GOAL: REACH SPACE"); return 1; }   // only Earth has it
         snprintf(buf, (size_t)n, "GOAL: %s%s", k >= 0 && k < GOAL_KINDS ? what[k] : "", body_name_up(e->part));
         return 1;
     }

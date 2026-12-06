@@ -60,7 +60,10 @@ static void sun_rails(World *w, int ci, double dt) {
             T = tamb + (T - tamb) * exp(-exchange(c, T, tamb) * (pw * pw + pw * ph) / cap * h);
             p->temp = (float)T;
             p->heatFlux = 0.0f;
-            if (T > (double)d->maxTemp) burn_up(w, ci, p, pw > ph ? pw : ph);
+            if (T > (double)d->maxTemp) {
+                if (c->cheat & CHEAT_HEAT) p->temp = d->maxTemp;   // debug NO HEAT DAMAGE: holds at the limit
+                else burn_up(w, ci, p, pw > ph ? pw : ph);
+            }
         }
     }
 }
@@ -115,7 +118,8 @@ void heat_step(World *w, int ci, double speed, double rho, double pfrac, double 
         p->temp += (float)((in * area - out) * dt / cap);
         if (p->temp < 3.0f) p->temp = 3.0f;
         if (p->temp > d->maxTemp) {
-            burn_up(w, ci, p, pw > ph ? pw : ph);
+            if (c->cheat & CHEAT_HEAT) p->temp = d->maxTemp;   // debug NO HEAT DAMAGE: holds at the limit
+            else burn_up(w, ci, p, pw > ph ? pw : ph);
         }
     }
 }

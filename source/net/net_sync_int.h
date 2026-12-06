@@ -93,6 +93,9 @@ struct NetSync {
     struct { uint8_t from, what; } said[NS_SAID];
     int nsaid;
     uint32_t sayMs, finishMs;
+    // "look here" (net_sync_mark.c): the newest mark of each player, mine too
+    struct { NetMark m; uint32_t ms; uint8_t on; } mark[NET_PLAYERS + 1];
+    uint32_t markMs;             // when I last sent one
     NetRace race;
     double raceStart;
     int raceEarly, raceMarked;  // heard of before its start; the crafts that can not win are marked
@@ -133,6 +136,8 @@ void ns_dock_tx(NetSync *s);
 int ns_give(NetSync *s, uint32_t uid, int player);
 void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n);
 void ns_dock_gained(NetSync *s, uint32_t uid);
+// net_sync_mark.c
+void ns_mark_rx(NetSync *s, const uint8_t *d, size_t n);
 // net_sync_race.c
 void ns_say_rx(NetSync *s, const uint8_t *d, size_t n);
 void ns_race_rx(NetSync *s, const uint8_t *d, size_t n);

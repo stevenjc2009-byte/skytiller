@@ -14,7 +14,7 @@ for f in Makefile main.c store.c store.h selftest.c selftest.h net_kit.h install
     [ -f "$HERE/$f" ] || { echo "make-bundle: server/$f missing" >&2; exit 1; }
     cp "$HERE/$f" "$T/server/$f"
 done
-cp "$ROOT"/source/net/net_buf.* "$ROOT"/source/net/net_link* "$ROOT"/source/net/net_relay* "$ROOT"/source/net/net_proto.h "$T/source/net/"
+cp "$ROOT"/source/net/net_buf.* "$ROOT"/source/net/net_link* "$ROOT"/source/net/net_relay* "$ROOT"/source/net/net_proto.h "$ROOT"/source/net/net_mark.h "$T/source/net/"
 chmod 755 "$T"/server/*.sh
 printf '%s %s\n' "$(cd "$ROOT" && git rev-parse --short HEAD 2>/dev/null || echo nogit)" "$(date -u +%Y-%m-%dT%H:%MZ)" >"$T/VERSION"
 tar -C "$STAGE" --owner=0 --group=0 --numeric-owner -czf "$OUT" skytiller-server-src

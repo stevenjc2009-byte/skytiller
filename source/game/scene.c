@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "../core/uiopt.h"
+#include "../gfx/font.h"
 #include "../platform/log.h"
 #include "../platform/timing.h"
 
@@ -65,12 +67,15 @@ void scene_update(float dt)
     if (s_cur && s_cur->update) s_cur->update(dt);
 }
 
-void scene_draw_top(void)
+// Bigger text is asked for here; a screen or panel with no room for it turns it off for itself,
+// and nothing drawn after the scene inherits it.
+static void draw_screen(void (*draw)(void))
 {
-    if (s_cur && s_cur->draw_top) s_cur->draw_top();
+    if (!draw) return;
+    font_set_tall(uiopt_big());
+    draw();
+    font_set_tall(false);
 }
 
-void scene_draw_bottom(void)
-{
-    if (s_cur && s_cur->draw_bottom) s_cur->draw_bottom();
-}
+void scene_draw_top(void) { draw_screen(s_cur ? s_cur->draw_top : NULL); }
+void scene_draw_bottom(void) { draw_screen(s_cur ? s_cur->draw_bottom : NULL); }

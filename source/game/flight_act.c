@@ -32,12 +32,12 @@ void flight_act_stage(void) {
     Craft *c = active_craft();
     int stage;
     if (!c || c->kind != CRAFT_ROCKET) return;
-    if (c->nextStage > craft_max_stage(c)) {
+    if (craft_next_live_stage(c) < 0) {
         flight_msg("NO STAGES LEFT", UI_DIM);
         return;
     }
     if (netplay_locked()) { netplay_set_warp(w, 0); return; }
-    stage = c->nextStage;
+    stage = craft_next_live_stage(c);
     // On-rails time warp would freeze the new pieces in place: back to 1x first.
     if (w->warpIndex > WORLD_PHYS_WARP_MAX) w->warpIndex = 0;
     world_stage(w);
@@ -243,12 +243,14 @@ int flight_parts_of(const Craft *c, PartKind kind, int stateMask, int *on) {
 void flight_act_revert(void) {
     static Craft edited;   // the builder's design stays as the player left it
     char msg[48];
-    int rc;
+    int rc, pad = g_game.launchPad;
     if (netplay_refuse()) return;
     edited = g_game.blueprint;
+    g_game.launchPad = g_game.world.pad ? g_game.world.pad - 1 : 0;   // back to the pad it left from
     if (g_game.launched.nparts > 0) g_game.blueprint = g_game.launched;
     rc = game_launch(msg, (int)sizeof msg);
     g_game.blueprint = edited;
+    g_game.launchPad = pad;
     if (rc != 0) {
         flight_msg(msg, UI_BAD);
         return;

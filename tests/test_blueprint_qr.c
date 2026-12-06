@@ -124,6 +124,10 @@ TEST(bpqr_max_parts_round_trip) {
     CHECK_MSG(n > 0, "%d parts: pack rc %d", CRAFT_MAX_PARTS, n);
     CHECK(n > 0 && bpqr_unpack(s_txt, n, &s_b) == 0 && same_design(&s_a, &s_b));
     CHECK(s_b.nparts == CRAFT_MAX_PARTS);
+    for (int i = 0; i < CRAFT_MAX_PARTS; i++) s_a.parts[i].paint = 15;   // painted: 5 bits more a part
+    n = bpqr_pack(&s_a, NULL, s_txt, sizeof s_txt);
+    CHECK_MSG(n > 0, "%d painted parts: pack rc %d", CRAFT_MAX_PARTS, n);
+    CHECK(n > 0 && bpqr_unpack(s_txt, n, &s_b) == 0 && s_b.parts[CRAFT_MAX_PARTS - 1].paint == 15);
     CHECK(bpqr_make_code(&s_a, NULL, 5, &s_q) == -1);   // far too big for a version-5 code
 }
 

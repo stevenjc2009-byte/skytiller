@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "mapview_int.h"
+#include "worldsave_fmt.h"
 #include "../gfx/draw.h"
 #include "../sim/bodies.h"
 #include "../ui/ui.h"
@@ -24,13 +25,14 @@ static void draw_header(const World *w, const Craft *c, int have, const Orbit *o
     double R = c ? g_bodies[c->soi].radius : 0.0;
     ui_panel(4.0f, 4.0f, PW, 54.0f);
     if (!c) { font_draw(12.0f, 10.0f, 1.0f, UI_DIM, 0, "NO CRAFT"); return; }
+    wsfmt_display_name(b, (int)sizeof b, c->name, "CRAFT");
+    font_draw(12.0f, 10.0f, 1.0f, g_map.sel == w->active ? UI_ACCENT : UI_TEXT, FONT_SHADOW, b);
     if (c->grounded || c->parked)
         snprintf(b, sizeof b, c->floating ? "AFLOAT ON %s" : "LANDED ON %s", g_bodies[c->soi].name);
     else if (!have) snprintf(b, sizeof b, "NO ORBIT");
     else if (o->rp < R) snprintf(b, sizeof b, bound ? "SUBORBITAL, IMPACT" : "IMPACT COURSE");
     else if (!bound) snprintf(b, sizeof b, "ESCAPING %s", g_bodies[c->soi].name);
     else snprintf(b, sizeof b, "ORBITING %s", g_bodies[c->soi].name);
-    font_draw(12.0f, 10.0f, 1.0f, g_map.sel == w->active ? UI_ACCENT : UI_TEXT, FONT_SHADOW, c->name);
     font_draw(12.0f, 22.0f, 1.0f, UI_TEXT, 0, mv_upper(b));
     font_draw(12.0f, 34.0f, 1.0f, UI_DIM, 0, g_map.sel == w->active ? "YOUR CRAFT" : g_map.sel == mv_home_craft(w) ? "YOU ARE ON BOARD" : "ANOTHER CRAFT");
     if (w->warpIndex > 0) {

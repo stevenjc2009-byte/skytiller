@@ -1,7 +1,8 @@
 // blueprint_qr.h - a design as QR code text and back (builder SHARE AS QR / SCAN QR).
 // Text: "SKYT1:" + base45 (RFC 9285 alphabet = the QR alphanumeric set, so the code uses the
 // dense alphanumeric mode and any phone reader shows plain text) of a packed bit stream:
-//   4 bits format (2; 3 = a design in several pieces, see blueprint_qr.c), 7 bits parts-1, 4 bits name length, 7 bits per name character, then
+//   4 bits format (2; 3 = a design in several pieces, 4 = a painted design: as 3 and after each
+//   part 1 bit "painted" then 4 bits paint (paint.h); see blueprint_qr.c), 7 bits parts-1, 4 bits name length, 7 bits per name character, then
 //   per part: 8 bits part id (PartId, append-only so ids are stable); parts after the root:
 //   1 bit "parent is the part before" else 7 bits parent, 3 bits attach; every part:
 //   1 bit flip, 1 bit "same stage as the part before" else 7 bits stage+1, 1 bit "offset

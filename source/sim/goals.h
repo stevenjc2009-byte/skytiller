@@ -2,7 +2,7 @@
 // splash down and a first climb above the air on Earth.
 // Progress lives in World.goals[body] (one bit per GoalKind) so it is saved with the flight.
 // Detection is event-driven (landing / splash / flag / dock hooks) plus one cheap test per world step.
-// Only my own ships count (Craft.remote == 0). The goal byte is full: 8 kinds, 8 bits.
+// Only my own ships count (Craft.remote == 0). 16 bits per body: the save keeps kinds 8+ in a v8 block.
 // Host-compilable.
 #ifndef SKY_GOALS_H
 #define SKY_GOALS_H
@@ -16,6 +16,7 @@ typedef enum {
     GOAL_SPLASH,     // came to rest on Earth's sea
     GOAL_DOCK,       // docked while near this body
     GOAL_ALT,        // first time above Earth's air
+    GOAL_DRIVE,      // drove DRIVE_GOAL_M on the ground with motor wheels (drive.c, NEW-8)
     GOAL_KINDS
 } GoalKind;
 #define GOALS_V4_MASK 7u   // the kinds a save older than v7 knows (orbit, land, flag)

@@ -210,7 +210,8 @@ int res_can_steer(const Craft *c) {
 const char *res_why(const Craft *c, PartKind kind) {
     static const char *const txt[] = { NULL, "NO POWER", "NOT LANDED", "NO ORE HERE",
                                        "ORE BINS FULL", "NO ORE BINS", "NO ORE", "TANKS FULL",
-                                       "NO FUEL", "OPENING", "BATTERIES FULL", "NO GAS" };
+                                       "NO FUEL", "OPENING", "BATTERIES FULL", "NO GAS",
+                                       "BIT ABOVE GROUND" };
     int sh, code;
     if (kind == PK_DRILL) sh = RES_WHY_DRILL_SHIFT;
     else if (kind == PK_CONVERTER) sh = RES_WHY_CONV_SHIFT;
@@ -223,10 +224,10 @@ const char *res_why(const Craft *c, PartKind kind) {
 
 float res_ore_richness(int body) {
     // Sun, Mercury, Venus, Earth, Moon, Mars, Phobos, Deimos, Jupiter, Io, Europa, Ganymede, Callisto,
-    // Saturn, Titan
+    // Saturn, Titan, Ceres, Vesta, Eros
     static const float rich[] = { 0.0f, 0.6f, 0.4f, 0.2f, 1.0f, 0.8f, 1.5f, 1.2f,
                                   0.0f, 0.9f, 0.5f, 0.7f, 0.8f,
-                                  0.0f, 1.1f };
+                                  0.0f, 1.1f, 1.3f, 1.4f, 1.6f };
     _Static_assert(sizeof rich / sizeof rich[0] == BODY_COUNT, "ore table: one number per body");
     if (body < 0 || body >= BODY_COUNT || !g_bodies[body].hasSurface) return 0.0f;
     return rich[body];

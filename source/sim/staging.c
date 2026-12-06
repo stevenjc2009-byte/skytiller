@@ -67,8 +67,8 @@ void staging_fire(World *w, int ci) {
     int i, s, nsep = 0, nfair = 0;
     if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return;
     c = &w->crafts[ci];
-    s = c->nextStage;
-    if (s > craft_max_stage(c)) return;
+    s = craft_next_live_stage(c);   // stages emptied by an earlier separation are skipped
+    if (s < 0) return;
     for (i = 0; i < c->nparts; i++) {
         Part *p = &c->parts[i];
         const PartDef *d = &g_parts[p->def];
@@ -170,7 +170,7 @@ void staging_devices(World *w, int ci, double rho, double speed, double vRadial,
             int dr = g_parts[p->def].drogue;
             double ripV = dr ? DROGUE_RIP_V : CHUTE_RIP_V;
             double maxV = dr ? DROGUE_SEMI_MAXV : CHUTE_SEMI_MAXV;
-            double fullAlt = dr ? DROGUE_FULL_ALT : CHUTE_FULL_ALT;
+            double fullAlt = c->soi == BODY_TITAN ? CHUTE_TITAN_FULL_ALT : dr ? DROGUE_FULL_ALT : CHUTE_FULL_ALT;
             if (p->state & PS_ACTIVE) {
                 // rips on dynamic pressure: ripV at Earth sea level, faster in thin air
                 if (rho * speed * speed > g_bodies[BODY_EARTH].rho0 * ripV * ripV) {

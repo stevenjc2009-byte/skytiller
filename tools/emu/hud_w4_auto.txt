@@ -1,0 +1,45 @@
+# hud_w4_auto: AUTO BURN with the map closed: its own two lines only, and the plan still ends once
+cmd navcraft
+wait 40
+cmd orbit Earth 120000
+press A
+wait 10
+press SELECT
+wait 20
+cmd node new
+cmd node pro 120
+cmd node t 20
+wait 40
+cmd node exec
+wait 20
+press SELECT
+wait 120
+cmd planstate
+shot w4_auto
+cmd fstate
+wait 1800
+cmd planstate
+cmd fstate
+shot w4_auto_done
+# TOO FAST, engine never lit: warns long before the ground
+cmd demo lander
+wait 40
+cmd alt 900 Moon
+cmd vel 0 -45
+wait 90
+cmd fstate
+shot w4_toofast_a
+wait 15
+shot w4_toofast_b
+# TOO FAST, engine lit but too low to stop in time
+cmd demo lander
+wait 40
+cmd alt 190 Moon
+press A
+cmd vel 0 -60
+wait 45
+cmd fstate
+shot w4_toofast_lit_a
+wait 15
+shot w4_toofast_lit_b
+quit

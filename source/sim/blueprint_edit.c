@@ -264,9 +264,11 @@ int bpe_graft(Craft *bp, const Craft *held, int parent, int attach, float off, i
     int twin = bp->nparts - n0 == 2 ? idx + 1 : -1;
     int radial = (g_parts[h0->def].nodes & NODE_RADIAL) != 0;
     bp->parts[idx].stage = h0->stage;
+    bp->parts[idx].paint = h0->paint;
     if (!radial) bp->parts[idx].flip = h0->flip;
     if (twin >= 0) {
         bp->parts[twin].stage = h0->stage;
+        bp->parts[twin].paint = h0->paint;
         if (!radial) bp->parts[twin].flip = h0->flip;
     }
     for (int k = 0; k < 2 && g_parts[h0->def].kind != PK_SHELL; k++) {   // keeps its size and fill

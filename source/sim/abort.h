@@ -15,5 +15,8 @@ const char *abort_why(const Craft *c);
 // pod's side light, every chute there is armed (it opens by itself once the pod falls slowly enough).
 // Returns the craft index that now holds the pod, or -1 (nothing done).
 int abort_fire(World *w, int ci);
+// The boosters ABORT lit (kept in their state as PS_ARMED) let go once burnt out, with whatever hangs
+// on them. One that carries a pod, or the last parachute, stays. world.c calls this every physics step.
+void abort_drop_spent(World *w, int ci);
 
 #endif

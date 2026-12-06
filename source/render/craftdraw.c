@@ -146,7 +146,7 @@ static void draw_tyre(const CdCtx *x, const Part *p, uint32_t tint) {
         Vec2d r = v2d_sub(c->pos, body_pos(c->soi, x->t));
         turn = fmod(-atan2(r.y, r.x) * v2d_len(r) / (double)wheel_radius(p), 2.0 * SKY_PI);
     }
-    cd_box(x, cd_sprite("wheel_tyre"), h.x, h.y, g_parts[p->def].h, g_parts[p->def].h, 0.5f, 0.5f, 0, tint, (float)turn);
+    cd_box(x, cd_sprite(g_parts[p->def].driveF > 0.0f ? "rover_tyre" : "wheel_tyre"), h.x, h.y, g_parts[p->def].h, g_parts[p->def].h, 0.5f, 0.5f, 0, tint, (float)turn);
 }
 
 // One part's body (not the canopy / shell / flames). Placement comes from the
@@ -173,14 +173,14 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
     switch (d->kind) {
     case PK_WING:
         if (d->gimbal > 0.0f) {   // control surface: swings about its middle by its deflection
-            cd_box(x, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint, cd_surface_tilt(x, p));
+            cd_paint_box(x, p, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint, cd_surface_tilt(x, p));
             return;
         }
         // fall through - a fixed wing sits like a fin
     case PK_FIN: {
         // Root edge on the parent's surface (art: drawn for the right side, root at x = 0).
         float dir = p->flip ? -1.0f : 1.0f;
-        cd_native(x, spr, p->x - dir * d->w * 0.5f, p->y, d->w, d->h, 0.0f, 0.5f, p->flip, tint);
+        cd_paint_native(x, p, spr, p->x - dir * d->w * 0.5f, p->y, d->w, d->h, 0.0f, 0.5f, p->flip, tint);
         return;
     }
     case PK_LEGS:
@@ -194,7 +194,7 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
         return;
     case PK_TANK:
         if (p->sizeW > 0.0f || p->sizeH > 0.0f) {
-            cd_box(x, tank_sprite(p), p->x, p->y, pw, ph + CD_SEAM_PX / x->scale, 0.5f, 0.5f, 0, tint, 0.0f);
+            cd_paint_box(x, p, tank_sprite(p), p->x, p->y, pw, ph + CD_SEAM_PX / x->scale, 0.5f, 0.5f, 0, tint, 0.0f);
             return;
         }
         break;
@@ -209,14 +209,14 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
         break;
     case PK_DOCK:   // the art has the face at the top: a port hanging under a stack turns over
         if (dock_face_down(x->c, (int)(p - x->c->parts))) {
-            cd_box(x, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, 0, tint, (float)SKY_PI);
+            cd_paint_box(x, p, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, 0, tint, (float)SKY_PI);
             return;
         }
         break;
     default:
         break;
     }
-    cd_native(x, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint);
+    cd_paint_native(x, p, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint);
     if (d->kind == PK_WHEEL) draw_tyre(x, p, tint);
     else if (d->kind == PK_LIGHT) cd_draw_lamp(x, p);
     else if (d->kind == PK_FLAG) cd_draw_flag(x, p, tint);
@@ -228,7 +228,12 @@ static uint32_t part_tint(const CdCtx *x, const Part *p, int i) {
         if (i == s_hiPart) t = RGB(150, 214, 255);
         else if (s_hiStage >= 0 && p->stage == s_hiStage) t = RGB(255, 204, 130);
     }
+    if (p->paint) t = cd_paint_tint(x, p, t);
     if (x->flags & CD_PLASMA) t = cd_mul(t, cd_heat_tint(p));
+    if (!(x->flags & CD_LOCAL)) {   // night side / shadow: the craft is darker too (never black)
+        uint32_t g = (uint32_t)((0.45f + 0.55f * cd_day(x)) * 255.0f);
+        t = cd_mul(t, RGB(g, g, g));
+    }
     return t;
 }
 
@@ -346,9 +351,10 @@ void craftdraw_part(const Camera *cam, int def, Vec2d at, double rot, int flip, 
     memset(&p, 0, sizeof p);
     p.def = (uint8_t)def;
     p.flip = (uint8_t)(flip != 0);
+    p.paint = ok ? cd_ghost_paint() : 0;   // a red ghost stays red
     // `at` is the fin's centre (like a placed fin's p.x): draw_part_body puts the root half a width inward.
     uint32_t tint = ok ? RGBA(255, 255, 255, alpha) : RGBA(255, 110, 100, alpha);
-    draw_part_body(&x, &p, tint);
+    draw_part_body(&x, &p, cd_paint_tint(&x, &p, tint));
 }
 
 void craftdraw_part_icon(int def, float x, float y, float boxW, float boxH) {

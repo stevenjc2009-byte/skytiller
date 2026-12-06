@@ -5,6 +5,7 @@
 #include "mapview_int.h"
 #include "mapview_label.h"
 #include "nethud_map.h"
+#include "netteam.h"
 #include "../gfx/draw.h"
 #include "../render/craftdraw.h"
 #include "../render/planetdraw.h"
@@ -290,6 +291,7 @@ static void draw_scale_bar(const MvFrame *f) {
 
 void mapview_draw_bottom(const World *w) {
     MvFrame f;
+    if (netteam_page()) { netteam_draw(); return; }
     if (mv_dock_open()) { mv_dock_draw_bottom(w); return; }
     mv_frame(&f, w);
     mv_label_reset();
@@ -317,6 +319,7 @@ void mapview_draw_bottom(const World *w) {
     draw_scale_bar(&f);
     mv_plan_draw(&f);
     mv_gizmo_draw(&f);
+    mv_mark_draw(&f);
     mv_plan_draw_chips(w);
     mv_panel_draw(w);
     mv_popup_draw(&f);

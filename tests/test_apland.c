@@ -184,3 +184,60 @@ TEST(apland_refuses) {
     tf_run(&w, 3.0);
     CHECK(refused(&w, "ALREADY DOWN"));
 }
+
+// The LANDER somewhere round a body with its batteries `share` full.
+static int charged(World *w, int body, unsigned seed, float share) {
+    int c = orbit_start(w, LANDER, body, seed, 0.05, 0.5), i;
+    for (i = 0; i < w->crafts[c].nparts; i++)
+        if (part_content(w->crafts[c].parts[i].def) == PC_EC) w->crafts[c].parts[i].fuel *= share;
+    craft_recompute(&w->crafts[c]);
+    return c;
+}
+
+// It says why before it starts instead of giving up half way down (each "too low" case here ended
+// in NO POWER TO TURN with the check taken out), and still goes where the battery will last.
+TEST(apland_says_no_for_the_battery) {
+    static World w;
+    static const struct { int body; unsigned seed; float share; } low[] = {
+        { BODY_IO, 9, 0.1f }, { BODY_IO, 10, 0.2f }, { BODY_IO, 11, 0.3f }, { BODY_GANYMEDE, 9, 0.1f }, { BODY_GANYMEDE, 17, 0.2f },
+    }, fine[] = { { BODY_MOON, 9, 0.1f }, { BODY_MOON, 17, 0.2f }, { BODY_MOON, 18, 0.3f }, { BODY_IO, 18, 0.2f } };
+    Out o;
+    int i;
+    charged(&w, BODY_MOON, 9, 0.0f);
+    CHECK(refused(&w, "BATTERY EMPTY"));
+    for (i = 0; i < (int)(sizeof low / sizeof *low); i++) {
+        charged(&w, low[i].body, low[i].seed, low[i].share);
+        CHECK_MSG(refused(&w, "BATTERY TOO LOW"), "low %d", i);
+        charged(&w, low[i].body, low[i].seed, 1.0f);   // the same place with a full battery lands
+        fly(&w, &o);
+        CHECK_MSG(o.done && !o.broken, "full %d: %s broken %d", i, o.why, o.broken);
+    }
+    for (i = 0; i < (int)(sizeof fine / sizeof *fine); i++) {
+        charged(&w, fine[i].body, fine[i].seed, fine[i].share);
+        fly(&w, &o);
+        CHECK_MSG(o.started && o.done && !o.broken, "fine %d: %s broken %d", i, o.why, o.broken);
+    }
+}
+
+// Charged jets turn it without the batteries: no battery question then.
+TEST(apland_jets_need_no_battery) {
+    static World w;
+    static Autopilot ap;
+    Craft bp;
+    int c, i, t;
+    blueprint_clear(&bp);
+    t = blueprint_attach(&bp, P_TANK_1x2, blueprint_place_root(&bp, P_POD1), ATT_BOTTOM, 0.0f, 0);
+    i = blueprint_attach(&bp, P_MONO_1, t, ATT_BOTTOM, 0.0f, 0);
+    CHECK(blueprint_attach(&bp, P_ENG_WREN, i, ATT_BOTTOM, 0.0f, 0) >= 0);
+    CHECK(blueprint_attach(&bp, P_RCS_QUAD, t, ATT_SIDE_R, 0.0f, 1) >= 0);
+    blueprint_autostage(&bp);
+    c = tf_spawn(&w, &bp);
+    tf_place(&w, c, BODY_MOON, 0.3, 20000.0, 0, 0.0, sqrt(g_bodies[BODY_MOON].gm / (g_bodies[BODY_MOON].radius + 20000.0)));
+    orbit_from_state(&w.crafts[c].orbit, BODY_MOON, g_bodies[BODY_MOON].gm, tf_rel_pos(&w, c), tf_rel_vel(&w, c), w.time);
+    for (i = 0; i < w.crafts[c].nparts; i++)
+        if (part_content(w.crafts[c].parts[i].def) == PC_EC) w.crafts[c].parts[i].fuel = 0.0f;
+    craft_recompute(&w.crafts[c]);
+    CHECK(refused(&w, "BATTERY EMPTY"));
+    w.crafts[c].rcsOn = 1;
+    CHECK_MSG(ap_start_land(&ap, &w), "%s", ap.why);
+}

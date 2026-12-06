@@ -1,0 +1,71 @@
+# ASK-A2 longer legs (Truss Legs on a Heron stage, Moon and the pad) and ASK-A13 plane at launch.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick adapter_21
+cmd bp_drop 0 -1.1
+cmd bp_pick tank 2x2
+cmd bp_drop 0 -2.6
+cmd bp_pick heron
+cmd bp_drop 0 -4.6
+cmd bp_sym 1
+cmd bp_pick truss legs
+cmd bp_drop 1.3 -2.6
+cmd bp_stats
+press B
+wait 6
+shot phy_legs_builder
+touch 296 226 2
+wait 90
+cmd land Earth
+wait 200
+cmd zoom 18
+wait 20
+shot phy_legs_earth
+cmd fstate
+cmd land Moon
+wait 200
+cmd zoom 18
+wait 20
+shot phy_legs_moon
+cmd fstate
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -3.1
+cmd bp_pick tank 1x2
+cmd bp_drop 0 -6.7
+cmd bp_pick swift jet
+cmd bp_drop 0 -8.9
+cmd bp_pick long wing
+cmd bp_drop -0.8 -3.3
+cmd bp_pick dolly wheel
+cmd bp_drop 1.2 -1.6
+cmd bp_pick dolly wheel
+cmd bp_drop 1.2 -4.85
+cmd bp_sym 1
+cmd bp_pick elevator
+cmd bp_drop 0.72 -7.0
+cmd bp_stats
+press B
+wait 6
+touch 296 226 2
+wait 4
+press A
+wait 3
+cmd zoom 22
+wait 4
+shot phy_plane_launch
+cmd fstate
+wait 150
+shot phy_plane_later
+cmd fstate
+quit

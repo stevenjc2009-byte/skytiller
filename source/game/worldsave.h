@@ -28,6 +28,8 @@ int worldsave_load(int slot);            // slot -> g_game (flightActive=1); 0 o
 // for a version/size mismatch; -1 only if the slot is truly empty.
 int worldsave_info(int slot, char *desc, int descLen);
 int worldsave_delete(int slot);
+// The slot's file path (for a background write made outside worldsave.c: RENAME).
+void worldsave_path(int slot, char *out, size_t n);
 
 // Off-frame versions for the saves screen (a slot read stalled the frame 31-76 ms):
 // queue a background read of the slot file (save_read_async, .bak fallback) ...

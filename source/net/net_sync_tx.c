@@ -31,6 +31,7 @@ static uint32_t signature(const Craft *c) {
         h = mix(h, (uint32_t)p->def | (uint32_t)(uint8_t)p->parent << 8 | (uint32_t)st << 16 | (uint32_t)p->dockWith << 24);
         h = mix(h, (uint32_t)p->seated | (uint32_t)p->owner << 8 | (uint32_t)p->flip << 16 |
                    (uint32_t)(k == PK_CHUTE || k == PK_LEGS ? (int)(p->anim * 4.0f) & 15 : 0) << 24 | (uint32_t)p->ship << 28);
+        h = mix(h, p->paint);
     }
     return h;
 }

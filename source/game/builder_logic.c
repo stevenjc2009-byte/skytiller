@@ -1,8 +1,10 @@
 // builder_logic.c - see builder_logic.h. Pure C (host + 3DS).
+#include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "builder_logic.h"
+#include "../core/uiopt.h"
 #include "../sim/blueprint.h"
 #include "../sim/fairing.h"
 #include "../sim/part_class.h"
@@ -51,14 +53,18 @@ int bl_grid_gesture(int dx, int dy) {
     return ax > ay ? BLG_PULL : BLG_SCROLL;
 }
 
+float bl_left_x(void) { return uiopt_mx(0.0f, (float)BL_LEFT_W); }
+float bl_view_x(void) { return uiopt_mx((float)BL_VIEW_X, (float)BL_VIEW_W); }
+
 void bl_tab_rect(int c, float *x, float *y, float *w, float *h) {
-    *x = (float)((c % BL_TAB_COLS) * BL_TAB_W);
+    *x = bl_left_x() + (float)((c % BL_TAB_COLS) * BL_TAB_W);
     *y = (float)(BL_TAB_Y + (c / BL_TAB_COLS) * BL_TAB_H);
     *w = (float)BL_TAB_W;
     *h = (float)BL_TAB_H;
 }
 
 int bl_tab_hit(float x, float y) {
+    x -= bl_left_x();
     if (x < 0.0f || x >= (float)(BL_TAB_COLS * BL_TAB_W)) return -1;
     if (y < (float)BL_TAB_Y || y >= (float)(BL_TAB_Y + BL_TAB_ROWS * BL_TAB_H)) return -1;
     int c = (int)((y - (float)BL_TAB_Y) / (float)BL_TAB_H) * BL_TAB_COLS + (int)(x / (float)BL_TAB_W);
@@ -67,13 +73,14 @@ int bl_tab_hit(float x, float y) {
 
 void bl_grid_cell(int i, float scroll, float *x, float *y, float *w, float *h) {
     int col = i % BL_GRID_COLS, row = i / BL_GRID_COLS;
-    *x = (float)(BL_GRID_X + col * BL_CELL_W);
+    *x = bl_left_x() + (float)(BL_GRID_X + col * BL_CELL_W);
     *y = (float)(BL_GRID_Y + row * BL_CELL_H) - scroll;
     *w = (float)BL_CELL_W;
     *h = (float)BL_CELL_H;
 }
 
 int bl_grid_hit(float x, float y, float scroll, int n) {
+    x -= bl_left_x();
     if (x < (float)BL_GRID_X || x >= (float)(BL_GRID_X + BL_GRID_W)) return -1;
     if (y < (float)BL_GRID_Y || y >= (float)(BL_GRID_Y + BL_GRID_H)) return -1;
     int col = (int)((x - (float)BL_GRID_X) / (float)BL_CELL_W);
@@ -184,17 +191,48 @@ void bl_res_stats(const Craft *bp, BlRes *r) {
     r->noPower = r->nProbe > 0 && r->nSource == 0;
 }
 
+// The space before the word that ends at `end`, or -1 when that word starts the text.
+static int space_before(const char *text, int end) {
+    int i = end;
+    while (i > 0 && text[i - 1] == ' ') i--;
+    while (i > 0 && text[i - 1] != ' ') i--;
+    return i > 0 ? i - 1 : -1;
+}
+
+static float chars_wide(const char *text, int n) {
+    (void)text;
+    return (float)n;
+}
+
 int bl_wrap(const char *text, int maxChars, const char **next) {
-    int len = (int)strlen(text);
-    if (len <= maxChars) {
+    return bl_wrap_fn(text, (float)maxChars, chars_wide, next);
+}
+
+int bl_wrap_fn(const char *text, float maxW, BlWidthFn widthFn, const char **next) {
+    int len = (int)strlen(text), cut = 0, i;
+    if (widthFn(text, len) <= maxW) {
         *next = text + len;
         return len;
     }
-    int cut = maxChars;
-    while (cut > 0 && text[cut] != ' ') cut--;
-    if (cut == 0) cut = maxChars;   // one long word: hard cut
+    for (i = 1; i < len && widthFn(text, i) <= maxW; i++)
+        if (text[i] == ' ') cut = i;
+    if (cut == 0) {   // one long word: hard cut at the width
+        cut = i - 1 > 0 ? i - 1 : 1;
+    }
     const char *rest = text + cut;
     while (*rest == ' ') rest++;
+    if (!strchr(rest, ' ')) {   // one word alone below: the word before it goes down too (a number keeps its word)
+        int s = space_before(text, cut);
+        if (s > 0 && isdigit((unsigned char)text[s + 1])) {
+            int s2 = space_before(text, s);
+            if (s2 > 0) s = s2;
+        }
+        if (s > 0 && widthFn(text + s + 1, len - s - 1) <= maxW) {
+            cut = s;
+            rest = text + cut;
+            while (*rest == ' ') rest++;
+        }
+    }
     *next = rest;
     return cut;
 }
@@ -221,6 +259,7 @@ int bl_stage_parts(const Craft *bp, int s, int *out, int max) {
 }
 
 int bl_in_delete_zone(float x, float y) {
+    x -= bl_left_x();
     return x >= 0.0f && x < (float)BL_LEFT_W && y >= 0.0f && y < (float)(BL_GRID_Y + BL_GRID_H);
 }
 

@@ -6,8 +6,10 @@
 #include "res_int.h"
 #include "bodies.h"
 #include "dock_fuel.h"
+#include "orbit.h"
 #include "physics.h"
 #include "simint.h"
+#include "terrain.h"
 
 double res_sunlight(int soi, Vec2d pos, double t) {
     Vec2d d = v2d_sub(body_pos(BODY_SUN, t), pos), s;
@@ -101,6 +103,7 @@ static double cell_burn(Craft *c, double kg, double *avail) {
     *avail = f;
     take = kg < f ? kg : f;
     if (take <= 0.0) { c->cellDebt = 0.0; return 0.0; }
+    if (c->cheat & CHEAT_FUEL) return take;   // debug INFINITE FUEL: the tanks stay full
     {   // the floats may not show a tiny take: what they miss is owed (cellDebt) next time
         double want = take + c->cellDebt, after = 0.0;
         if (want > f) want = f;
@@ -116,20 +119,43 @@ static double cell_burn(Craft *c, double kg, double *avail) {
     return take;
 }
 
+#define DRILL_REACH 0.3   // m: an open bit's tip this close above the ground still digs
+
+// 1 when the open drill p's bit tip is in (or within DRILL_REACH of) the ground at time t.
+static int bit_down(const Craft *c, const Part *p, double t) {
+    const PartDef *d = &g_parts[p->def];
+    Vec2d rel, tip;
+    double ang;
+    if (!g_bodies[c->soi].hasSurface) return 0;
+    rel = c->parked ? c->parkRel : v2d_sub(c->pos, body_pos(c->soi, t));
+    tip = v2d_rot(v2d((double)p->x - (double)c->com.x,
+                      (double)p->y - (double)d->h * 0.5 - (double)d->deployLen - (double)c->com.y), c->rot);
+    rel = v2d_add(rel, tip);
+    ang = atan2(rel.y, rel.x);
+    return v2d_len(rel) - (g_bodies[c->soi].radius + terrain_surface(c->soi, ang)) <= DRILL_REACH;
+}
+
 static void set_why(Craft *c, int shift, int code) {
     c->resWhy = (c->resWhy & ~(15 << shift)) | (code << shift);
 }
 
-static void run(World *w, int ci, double t, double dt, double q, int landed, int idle) {
+// sunAt (may be NULL) = where to look for the Sun from, when it is not where the craft is now.
+static void run(World *w, int ci, double t, double dt, double q, int landed, int idle,
+                const Vec2d *sunAt) {
     Craft *c = &w->crafts[ci];
     double ec, ecMax, ore, oreMax, fuel, fuelMax, mono, monoMax, ecFull, tq;
     double prod, cmdUse = 0.0, devUse = 0.0, drillKgs = 0.0, frac = 1.0, fcMax = 0.0, fc = 0.0;
     double avail, rich = res_ore_richness(c->soi);
-    int i, nDrill = 0, nDrillOpen = 0, convOn = 0, cellOn = 0, drillWhy, convWhy = RES_WHY_OK;
+    int i, nDrill = 0, nDrillOpen = 0, nDrillDown = 0, convOn = 0, cellOn = 0, drillWhy, convWhy = RES_WHY_OK;
     int cellWhy = RES_WHY_OK;
     if (dt <= 0.0 || c->nparts <= 0) return;
     deploy(w, ci, dt, q, idle);
-    prod = res_solar_ec(c, t);
+    {
+        Vec2d here = c->pos;
+        if (sunAt) c->pos = *sunAt;
+        prod = res_solar_ec(c, t);
+        c->pos = here;
+    }
     res_cmd_rates(c, &ecFull, &tq);
     cmdUse = ecFull * RES_CMD_IDLE_FRAC;
     res_pool_get(c, PC_EC, &ec, &ecMax);
@@ -147,18 +173,21 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
         else if (d->kind == PK_CONVERTER && on) convOn = 1;
         else if (d->kind == PK_DRILL && on) {
             nDrill++;
-            if (p->anim >= 1.0f) { nDrillOpen++; drillKgs += (double)res_drill_rate(p->def) * rich; }
+            if (p->anim >= 1.0f) {
+                nDrillOpen++;
+                if (landed && bit_down(c, p, t)) { nDrillDown++; drillKgs += (double)res_drill_rate(p->def) * rich; }
+            }
         }
     }
-    // drills: only landed, open, on a body with ore, with room in the bins
+    // drills: only landed, open, bit in the ground, on a body with ore, with room in the bins
     drillWhy = !landed ? RES_WHY_NOT_LANDED : rich <= 0.0 ? RES_WHY_NO_ORE_HERE
              : oreMax <= 0.0 ? RES_WHY_NO_BINS : ore >= oreMax - 1e-6 ? RES_WHY_BINS_FULL
-             : nDrillOpen == 0 ? RES_WHY_OPENING : RES_WHY_OK;
+             : nDrillOpen == 0 ? RES_WHY_OPENING : nDrillDown == 0 ? RES_WHY_BIT_UP : RES_WHY_OK;
     if (nDrill && drillWhy == RES_WHY_OK) {
         for (i = 0; i < c->nparts; i++) {
             const Part *p = &c->parts[i];
             if (part_alive(p) && g_parts[p->def].kind == PK_DRILL && (p->state & PS_DEPLOYED) &&
-                p->anim >= 1.0f)
+                p->anim >= 1.0f && bit_down(c, p, t))
                 devUse -= (double)g_parts[p->def].ecRate;
         }
     } else drillKgs = 0.0;
@@ -224,13 +253,61 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
 
 void res_step(World *w, int ci, double t, double dt, double q, int landed) {
     if (w->crafts[ci].kind == CRAFT_ASTRONAUT) return;
-    run(w, ci, t, dt, q, landed, 0);
+    run(w, ci, t, dt, q, landed, 0, NULL);
+}
+
+// A long idle step (time warp) is cut where the craft goes into or out of a shadow, so charging
+// and draining happen for as long, and in the order, that its path really is lit and dark.
+#define IDLE_LOOK_S 10.0    // how far apart the path is looked at for a shadow edge
+#define IDLE_LOOK_MAX 32
+
+// Where an idle craft is at time t: parked where it stands, else on its orbit.
+static Vec2d idle_pos(const Craft *c, double t) {
+    Vec2d r = c->parkRel, v;
+    if (!c->parked) orbit_state_at(&c->orbit, t, &r, &v);
+    return v2d_add(body_pos(c->soi, t), r);
+}
+
+static int idle_lit(const Craft *c, double t) {
+    return res_sunlight(c->soi, idle_pos(c, t), t) > 0.0;
+}
+
+// One evenly lit stretch a..b, with the Sun as seen from its middle.
+static void idle_stretch(World *w, int ci, double a, double b) {
+    double mid = 0.5 * (a + b);
+    Vec2d at = idle_pos(&w->crafts[ci], mid);
+    run(w, ci, mid, b - a, 0.0, w->crafts[ci].parked, 1, &at);
+}
+
+void res_idle_span(World *w, int ci, double t0, double t1) {
+    Craft *c = &w->crafts[ci];
+    double dt = t1 - t0, h, a = t0;
+    int n, k, i, was;
+    if (!c->alive || c->kind == CRAFT_ASTRONAUT) return;
+    if (dt <= IDLE_LOOK_S) {   // short: the Sun from where the craft is
+        run(w, ci, t1, dt, 0.0, c->parked, 1, NULL);
+        return;
+    }
+    n = dt > IDLE_LOOK_S * IDLE_LOOK_MAX ? IDLE_LOOK_MAX : (int)ceil(dt / IDLE_LOOK_S);
+    h = dt / n;
+    was = idle_lit(c, t0);
+    for (k = 1; k <= n && c->alive; k++) {
+        double lo = t0 + (k - 1) * h, hi = t0 + k * h;
+        if (idle_lit(c, hi) == was) continue;
+        for (i = 0; i < 10; i++) {   // find the edge
+            double mid = 0.5 * (lo + hi);
+            if (idle_lit(c, mid) == was) lo = mid;
+            else hi = mid;
+        }
+        idle_stretch(w, ci, a, hi);
+        a = hi;
+        was = !was;
+    }
+    idle_stretch(w, ci, a, t1);
 }
 
 void res_idle_step(World *w, int ci, double dt) {
-    Craft *c = &w->crafts[ci];
-    if (!c->alive || c->kind == CRAFT_ASTRONAUT) return;
-    run(w, ci, w->time, dt, 0.0, c->parked, 1);
+    res_idle_span(w, ci, w->time - dt, w->time);
 }
 
 void res_wheel_drain(Craft *c, double wheelWork, double dt) {

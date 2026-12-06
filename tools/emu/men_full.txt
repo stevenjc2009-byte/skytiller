@@ -1,0 +1,8 @@
+# men_full.txt - NEW-14: the saves menu with all five rows holding a 120-part craft.
+# MEN_SAVES=<folder of five saves> py -3 tools/emu/men_run.py ...
+wait 40
+cmd scene saves
+wait 200
+shot men_full
+wait 200
+quit

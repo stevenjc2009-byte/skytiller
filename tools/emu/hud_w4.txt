@@ -1,0 +1,72 @@
+# hud_w4: planned burn by hand, TOO FAST, why it was lost, safe landing, on foot
+# 2 planned burn flown by hand (two nodes), map closed
+cmd navcraft
+wait 40
+cmd orbit Earth 120000
+press A
+wait 10
+cmd point pro
+press SELECT
+wait 20
+cmd node new
+cmd node pro 120
+cmd node t 15
+wait 40
+cmd node add 1 700
+wait 40
+press SELECT
+wait 30
+shot w4_burn_in
+wait 960
+shot w4_burn_now
+cmd throttle 1
+wait 60
+shot w4_burning
+cmd throttle 0
+cmd planstate
+wait 20
+cmd throttle 1
+wait 600
+cmd throttle 0
+wait 20
+shot w4_burn_after
+cmd planstate
+# 3 docked, with a planned burn
+cmd dockcraft
+wait 20
+cmd tp Earth orbit
+wait 30
+cmd zoom 14
+cmd dockspawn 2.5 0.5
+wait 330
+shot w4_docked
+press SELECT
+wait 20
+cmd node new
+cmd node pro 60
+cmd node t 600
+wait 40
+press SELECT
+wait 30
+shot w4_docked_node
+# 4 too fast, then lost
+cmd demo lander
+wait 40
+cmd alt 900 Moon
+press A
+cmd vel 0 -45
+wait 60
+shot w4_fall
+wait 1200
+shot w4_lost
+cmd fstate
+# 5 safe on the ground, then on foot
+cmd demo lander
+wait 40
+cmd land Moon
+wait 120
+shot w4_landed
+cmd eva
+wait 90
+shot w4_eva
+quit

@@ -1,0 +1,83 @@
+# LEFT-HANDED on the screens the menus / flight scripts do not reach: tutorial, debug menu, multiplayer.
+wait 60
+cmd opt 1 0 0
+cmd scene menu
+wait 25
+touch 86 204 2
+wait 40
+shot ms_tutor
+cmd scene settings
+wait 20
+touch 85 172
+wait 8
+shot ms_settings_debug
+touch 246 207
+wait 10
+cmd demo lander_top
+wait 40
+press START
+wait 10
+shot ms_pause_debug
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 10
+shot ms_debugmenu
+press B
+wait 10
+press B
+wait 10
+cmd scene settings
+wait 20
+touch 85 172
+wait 8
+press B
+wait 10
+cmd scene netlobby
+wait 20
+touch 160 66
+wait 10
+cmd net_set addr 127.0.0.1:25999
+cmd net_set name
+wait 5
+touch 94 209
+wait 15
+shot ms_servers
+press B
+wait 10
+press B
+wait 10
+touch 160 120
+wait 10
+touch 160 100
+wait 120
+shot ms_host
+touch 236 209
+wait 20
+shot ms_team_lobby
+press B
+wait 10
+touch 160 169
+wait 30
+shot ms_builder
+cmd bp_clear
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -2.7
+cmd bp_pick lumen
+cmd bp_drop 0 -5.6
+wait 20
+touch 24 225
+wait 90
+shot ms_flight
+touch 253 220 2
+wait 20
+shot ms_team_flight
+quit

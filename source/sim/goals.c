@@ -8,7 +8,7 @@
 unsigned goals_possible(int body) {
     if (body < 0 || body >= BODY_COUNT) return 0;
     unsigned m = (1u << GOAL_ORBIT) | (1u << GOAL_TRANSMIT) | (1u << GOAL_DOCK);
-    if (g_bodies[body].hasSurface) m |= (1u << GOAL_LAND) | (1u << GOAL_FLAG);
+    if (g_bodies[body].hasSurface) m |= (1u << GOAL_LAND) | (1u << GOAL_FLAG) | (1u << GOAL_DRIVE);
     if (body == BODY_EARTH) m |= (1u << GOAL_SPLASH) | (1u << GOAL_ALT);
     else m |= 1u << GOAL_RETURN;   // Earth is home
     return m;
@@ -19,13 +19,15 @@ int goals_done(const World *w, int body, GoalKind kind) {
     if ((w->goals[body] >> kind) & 1) return 1;
     if (kind == GOAL_FLAG)   // a flag planted before goals existed (files older than v4) counts
         for (int i = 0; i < w->nflags && i < WORLD_MAX_FLAGS; i++)
-            if (w->flags[i].body == body) return 1;
+            if (w->flags[i].body == body && !w->flags[i].noGoal) return 1;
     return 0;
 }
 
 int goals_mark(World *w, int body, GoalKind kind, int craftIdx) {
+    // a craft moved by the debug menu ticks nothing
+    if (craftIdx >= 0 && craftIdx < WORLD_MAX_CRAFTS && w->crafts[craftIdx].teleported) return 0;
     if (!(goals_possible(body) & (1u << kind)) || ((w->goals[body] >> kind) & 1)) return 0;
-    w->goals[body] = (uint8_t)(w->goals[body] | (1u << kind));
+    w->goals[body] = (uint16_t)(w->goals[body] | (1u << kind));
     world_push_event(w, EV_GOAL, v2d(0.0, 0.0), v2d(0.0, 0.0), (float)kind, craftIdx, body);
     return 1;
 }
@@ -52,7 +54,7 @@ static int transmitting(const Craft *c) {
 }
 
 static int own_rocket(const Craft *c) {
-    return c->alive && !c->remote && c->kind == CRAFT_ROCKET && !c->destroyedFlag;
+    return c->alive && !c->remote && c->kind == CRAFT_ROCKET && !c->destroyedFlag && !c->teleported;
 }
 
 void goals_check_orbit(World *w) {
@@ -88,6 +90,7 @@ void goals_landed(World *w, int ci, int afloat) {
 int goals_ride_docked(World *w, int ci, int player) {
     const Craft *c = &w->crafts[ci];
     int i, q;
+    if (c->teleported) return 0;   // moved by the debug menu: counts for nothing
     for (i = 0; i < c->nparts; i++) {
         q = c->parts[i].dockWith - 1;
         if (q < 0 || q >= c->nparts || c->parts[i].owner != player || c->parts[q].owner == player) continue;
@@ -106,6 +109,6 @@ void goals_count(const World *w, int *done, int *total) {
 }
 
 const char *goals_kind_name(GoalKind kind) {
-    static const char *const n[GOAL_KINDS] = { "ORBIT", "LAND", "FLAG", "SEND", "HOME", "SPLASH", "DOCK", "SPACE" };
+    static const char *const n[GOAL_KINDS] = { "ORBIT", "LAND", "FLAG", "SEND", "HOME", "SPLASH", "DOCK", "SPACE", "DRIVE" };
     return (unsigned)kind < GOAL_KINDS ? n[kind] : "?";
 }

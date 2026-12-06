@@ -197,6 +197,7 @@ TEST(legs_hold_on_tiny_moons) {
                         double hi, lo;
                         tf_place(&s_w, ci, bodies[b], a, 1.8 - feet_low(ci), 1, -vn[i], vt[k]);
                         s_w.crafts[ci].sas = 0;
+                        s_w.crafts[ci].handTurn = 1;   // the player at the controls, not touching the stick
                         tf_run(&s_w, 120.0);
                         feet(ci, &hi, &lo);
                         n++;
@@ -207,6 +208,58 @@ TEST(legs_hold_on_tiny_moons) {
         }
     printf("  %d landings: %d tipped, %d with a foot off the ground, %d broke\n", n, tipped, up, broke);
     CHECK(n >= 270 && tipped == 0 && up == 0 && broke == 0);
+}
+
+// ... and to the player's own wheel input (ASK-A19): only that tips a landed ship there, either way.
+// Left alone, an autopilot's input or a flat battery: it stays put.
+TEST(legs_player_wheels_tip_on_tiny_moons) {
+    static const int bodies[] = {BODY_PHOBOS, BODY_DEIMOS};
+    static const int legs[] = {P_LEGS_S, P_LEGS_TRUSS, P_LEGS_XL};
+    enum { RIGHT, LEFT, HANDS_OFF, AUTOPILOT, NO_POWER, ARMS };
+    static const char *const names[ARMS] = {"stick +", "stick -", "left alone", "autopilot", "flat battery"};
+    int b, l, arm, k, j;
+    for (b = 0; b < 2; b++)
+        for (l = 0; l < 3; l++)
+            for (arm = 0; arm < ARMS; arm++) {
+                double a = find_slope(bodies[b], 0.0, 3.0), t0, turned = 0.0;
+                int ci = lander(legs[l]), parts = s_w.crafts[ci].nparts;
+                Craft *c = &s_w.crafts[ci];
+                tf_place(&s_w, ci, bodies[b], a, 0.3 - feet_low(ci), 1, -0.2, 0.0);
+                c->sas = 0;
+                tf_run(&s_w, 60.0);
+                t0 = up_tilt(ci);
+                CHECK_MSG(fabs(t0) < 0.2 && c->restFrames > 60, "set-up: tilt %.2f", t0);
+                if (arm == NO_POWER) {
+                    for (j = 0; j < c->nparts; j++)
+                        if (part_content(c->parts[j].def) == PC_EC) c->parts[j].fuel = 0.0f;
+                    c->resCarry[PC_EC] = 0.0;
+                }
+                c->handTurn = arm != AUTOPILOT;
+                c->rotInput = arm == HANDS_OFF ? 0.0f : arm == LEFT ? -1.0f : 1.0f;
+                for (k = 0; k < 600 && fabs(turned) < 0.8; k++) {   // up to 10 s of stick
+                    tf_run(&s_w, TF_DT);
+                    turned = wrap_angle(up_tilt(ci) - t0);
+                }
+                CHECK_MSG(c->tipping == (arm <= LEFT), "%s: feet let go %d", names[arm], c->tipping);
+                if (arm <= LEFT)
+                    CHECK_MSG(turned * (arm == LEFT ? -1.0 : 1.0) >= 0.8, "%s %s %s: turned %.2f rad",
+                              g_bodies[bodies[b]].name, g_parts[legs[l]].name, names[arm], turned);
+                else
+                    CHECK_MSG(fabs(turned) < 0.05, "%s %s %s: turned %.2f rad", g_bodies[bodies[b]].name,
+                              g_parts[legs[l]].name, names[arm], turned);
+                CHECK(c->nparts == parts);
+            }
+}
+
+// Elsewhere nothing changed: a ship on the Moon has no grip to let go of.
+TEST(legs_tipping_is_only_for_tiny_moons) {
+    int ci = lander(P_LEGS_L);
+    tf_place(&s_w, ci, BODY_MOON, find_slope(BODY_MOON, 0.0, 3.0), 0.3 - feet_low(ci), 1, -0.2, 0.0);
+    tf_run(&s_w, 20.0);
+    s_w.crafts[ci].handTurn = 1;
+    s_w.crafts[ci].rotInput = 1.0f;
+    tf_run(&s_w, TF_DT);
+    CHECK(s_w.crafts[ci].tipping == 0);
 }
 
 // ... and they let go at once when the pilot leaves: engine or RCS.

@@ -17,6 +17,7 @@
 #include "net/ngwords.h"
 #include "netteam.h"
 #include "scene.h"
+#include "../core/uiopt.h"
 
 Lb g_lb;
 
@@ -150,8 +151,9 @@ static void update_server(void) {
     if (input_repeat(KEY_DUP, 20, 8)) step(6, -1);
     if (input_repeat(KEY_DDOWN, 20, 8)) step(6, 1);
     for (int i = 0; i < 5; i++)
-        if (ui_tap(LB_X, lb_form_y(i), i == 4 ? LB_BACK_W : LB_W, i == 3 || i == 4 ? LB_BACK_H : 34.0f)) act = i;
-    if (ui_tap(LB_X + LB_LIST_DX, LB_BACK_Y, LB_LIST_W, LB_BACK_H)) act = 5;
+        if (ui_tap(uiopt_mx(LB_X, i == 4 ? LB_BACK_W : LB_W), lb_form_y(i), i == 4 ? LB_BACK_W : LB_W,
+                   i == 3 || i == 4 ? LB_BACK_H : 34.0f)) act = i;
+    if (ui_tap(uiopt_mx(LB_X + LB_LIST_DX, LB_LIST_W), LB_BACK_Y, LB_LIST_W, LB_BACK_H)) act = 5;
     if (act >= 0) g_lb.sel = act;
     else if (input_pressed(KEY_A)) act = g_lb.sel;
     if (input_pressed(KEY_B)) act = 4;
@@ -168,7 +170,8 @@ static void update_local(void) {
     if (input_repeat(KEY_DUP, 20, 8)) step(4, -1);
     if (input_repeat(KEY_DDOWN, 20, 8)) step(4, 1);
     for (int i = 0; i < 4; i++)
-        if (ui_tap(LB_X, lb_local_y(i), i == 3 ? 120.0f : LB_W, i == 0 ? 34.0f : i == 3 ? LB_BACK_H : 44.0f)) act = i;
+        if (ui_tap(uiopt_mx(LB_X, i == 3 ? 120.0f : LB_W), lb_local_y(i), i == 3 ? 120.0f : LB_W,
+                   i == 0 ? 34.0f : i == 3 ? LB_BACK_H : 44.0f)) act = i;
     if (act >= 0) g_lb.sel = act;
     else if (input_pressed(KEY_A)) act = g_lb.sel;
     if (input_pressed(KEY_B)) act = 3;
@@ -198,8 +201,8 @@ static void update_find(void) {
             if (ui_tap(LB_X, lb_game_y(i), LB_W, LB_ROW_H)) { g_lb.sel = g_lb.off + i; do_join_game(g_lb.sel); return; }
         if (input_pressed(KEY_A)) { do_join_game(g_lb.sel); return; }
     }
-    if ((input_pressed(KEY_X | KEY_Y) || ui_tap(LB_X, LB_BACK_Y, 140, LB_BACK_H)) && !g_lb.scanning) do_scan();
-    if (input_pressed(KEY_B) || ui_tap(LB_X + 152, LB_BACK_Y, 140, LB_BACK_H)) lb_go(LB_LOCAL);
+    if ((input_pressed(KEY_X | KEY_Y) || ui_tap(uiopt_mx(LB_X, 140), LB_BACK_Y, 140, LB_BACK_H)) && !g_lb.scanning) do_scan();
+    if (input_pressed(KEY_B) || ui_tap(uiopt_mx(LB_X + 152, 140), LB_BACK_Y, 140, LB_BACK_H)) lb_go(LB_LOCAL);
 }
 
 static void update_lobby(void) {
@@ -219,11 +222,12 @@ static void update_lobby(void) {
         if (input_pressed(KEY_A | KEY_B) || ui_tap(LB_X, LB_BACK_Y, LB_W, LB_BACK_H)) do_leave();
         return;
     }
-    if (input_repeat(KEY_DUP, 20, 8) || input_repeat(KEY_DLEFT, 20, 8)) step(3, -1);
-    if (input_repeat(KEY_DDOWN, 20, 8) || input_repeat(KEY_DRIGHT, 20, 8)) step(3, 1);
+    // left / right follow TEAM and LEAVE, which swap sides in the left-handed layout
+    if (input_repeat(KEY_DUP, 20, 8) || input_repeat(uiopt_left() ? KEY_DRIGHT : KEY_DLEFT, 20, 8)) step(3, -1);
+    if (input_repeat(KEY_DDOWN, 20, 8) || input_repeat(uiopt_left() ? KEY_DLEFT : KEY_DRIGHT, 20, 8)) step(3, 1);
     if (ui_tap(LB_X, 150, LB_W, 38)) { g_lb.sel = 0; scene_set_by_name("builder", NULL); return; }
-    if (ui_tap(LB_X, LB_BACK_Y, 140, LB_BACK_H)) { g_lb.sel = 1; netteam_show(NTM_MAIN); return; }
-    if (ui_tap(LB_X + 152, LB_BACK_Y, 140, LB_BACK_H)) { g_lb.confirm = 1; return; }
+    if (ui_tap(uiopt_mx(LB_X, 140), LB_BACK_Y, 140, LB_BACK_H)) { g_lb.sel = 1; netteam_show(NTM_MAIN); return; }
+    if (ui_tap(uiopt_mx(LB_X + 152, 140), LB_BACK_Y, 140, LB_BACK_H)) { g_lb.confirm = 1; return; }
     if (input_pressed(KEY_A)) {
         if (g_lb.sel == 0) scene_set_by_name("builder", NULL);
         else if (g_lb.sel == 1) netteam_show(NTM_MAIN);

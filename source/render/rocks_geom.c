@@ -9,7 +9,7 @@ double rock_chance(int body) {
     switch (body) {
     case BODY_MOON: case BODY_MERCURY: case BODY_CALLISTO: return 0.34;
     case BODY_MARS: return 0.42;
-    case BODY_PHOBOS: case BODY_DEIMOS: return 0.36;
+    case BODY_PHOBOS: case BODY_DEIMOS: case BODY_CERES: case BODY_VESTA: case BODY_EROS: return 0.36;
     case BODY_VENUS: return 0.32;
     case BODY_TITAN: return 0.38;     // water ice cobbles
     case BODY_IO: case BODY_GANYMEDE: return 0.26;
@@ -53,6 +53,8 @@ int rock_slot(int body, long long k, Rock *out) {
             int near = 0;
             for (int pad = 0; pad < terrain_pads(); pad++)
                 if (fabs(r->ang - terrain_pad_angle(pad)) * R < TERRAIN_PAD_HALFWIDTH + 60.0) near = 1;
+            if ((terrain_pad_angle(0) - r->ang) * R > 0.0 && (terrain_pad_angle(0) - r->ang) * R < TERRAIN_STRIP_LEN + 60.0)
+                near = 1;   // and off the runway
             if (near) continue;
         }
         if (terrain_sea_at(body, r->ang)) continue;

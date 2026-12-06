@@ -4,13 +4,10 @@
 # the course, captures. apstate + a picture every 900 frames. Checked by tools/emu/ap_check.py
 # (DONE in Mars orbit). Turns the setting back OFF at the end.
 wait 90
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press DDOWN
-press DDOWN
-wait 6
-press A
-wait 20
 press DDOWN
 press DDOWN
 press DDOWN
@@ -46,7 +43,7 @@ wait 30
 # BODIES list, the Mars row
 touch 78 228 3
 wait 4
-touch 60 192 3
+touch 60 137 3
 wait 150
 shot ap_mars_panel
 touch 225 228 3
@@ -158,6 +155,7 @@ cmd apstate
 cmd fstate
 cmd scene settings
 wait 20
+press DDOWN
 press DDOWN
 press DDOWN
 press DDOWN

@@ -3,6 +3,7 @@
 // exactly as before. It acts like the capsule's mass sitting a little nearer the shield.
 #include <math.h>
 #include "aero_pod.h"
+#include "bodies.h"
 #include "simint.h"
 
 #define POD_TURN 0.9    // pull: torque = POD_TURN * q * width^3 side on (the air alone pushes the other way by up to 0.6)
@@ -23,6 +24,16 @@ int aero_pod_shield(const Craft *c) {
         }
     }
     return pod ? s : -1;
+}
+
+int aero_pod_hard_fall(const Craft *c, double down) {
+    int i;
+    if (c->soi != BODY_TITAN || down <= TITAN_FALL_V || aero_pod_shield(c) < 0) return 0;
+    for (i = 0; i < c->nparts; i++) {
+        const Part *p = &c->parts[i];
+        if (part_alive(p) && g_parts[p->def].kind == PK_CHUTE && (p->state & PS_ACTIVE)) return 0;
+    }
+    return 1;
 }
 
 double aero_pod_torque(const Craft *c, double vlx, double vly, double q, double rho, double speed,

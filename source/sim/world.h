@@ -15,6 +15,7 @@ typedef struct {
     int body;
     double ang;       // polar angle on body
     char label[12];
+    uint8_t noGoal;   // planted by a debug-moved astronaut: stands, ticks nothing. Saved (v8), not sent
 } Flag;
 
 // Things the renderer/fx/hud should react to this step (explosions, separations...).
@@ -81,6 +82,8 @@ typedef struct {
     int nhits;
 } WorldNet;
 
+#define WORLD_SAVENAME_LEN 21          // the saves list name: 20 characters + end
+
 typedef struct {
     double time;                       // universal time (s)
     Craft crafts[WORLD_MAX_CRAFTS];
@@ -92,9 +95,12 @@ typedef struct {
     int nevents;                       // cleared by the consumer each frame
     int serial;      // another world_init: another number (what the map remembers is per world)
     int nextUid;
-    uint8_t goals[BODY_COUNT];         // per body: bit GoalKind set = goal done (goals.h)
+    uint16_t goals[BODY_COUNT];        // per body: bit GoalKind set = goal done (goals.h)
+    char saveName[WORLD_SAVENAME_LEN]; // the player's name for this flight in the saves list, "" = none
+    uint8_t pad;     // 1..4 = the launch pad this flight started on (all pads on); 0 = before pads could be picked
     Shard shards[SHARD_MAX];           // broken-off panel / antenna pieces (debris.c), not saved
     WorldNet net;                      // multiplayer (remote.c), not saved
+    int dbgCheat;                      // debug menu toggles (CHEAT_*) for my active craft only; not saved
 } World;
 
 // Warp multipliers. Index 0 = 1x. Levels 1..3 are physics warp (2x,3x,4x),

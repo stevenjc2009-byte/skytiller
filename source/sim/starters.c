@@ -37,7 +37,8 @@ static const StarterPart s_orbiter[] = {
     { P_SOLAR_TILE, 4, ATT_SIDE_R, 1, 0.0f },
 };
 
-// One crew to the Moon: booster, transfer stage, and a lander on legs.
+// One crew to the Moon and home: booster, transfer stage, and a lander on legs whose long tank
+// still holds the fuel for the way back.
 static const StarterPart s_lander[] = {
     { P_POD1, 0, ATT_ROOT, 0, 0.0f },
     { P_CHUTE, 0, ATT_TOP, 0, 0.0f },
@@ -45,7 +46,7 @@ static const StarterPart s_lander[] = {
     { P_DECOUPLER_1, 2, ATT_BOTTOM, 0, 0.0f },
     { P_BATT_1, 3, ATT_BOTTOM, 0, 0.0f },
     { P_SOLAR_DRUM, 4, ATT_BOTTOM, 0, 0.0f },
-    { P_TANK_1x2, 5, ATT_BOTTOM, 0, 0.0f },
+    { P_TANK_1x4, 5, ATT_BOTTOM, 0, 0.0f },
     { P_ENG_WREN, 6, ATT_BOTTOM, 0, 0.0f },
     { P_DECOUPLER_1, 7, ATT_BOTTOM, 0, 0.0f },
     { P_ADAPTER_21, 8, ATT_BOTTOM, 0, 0.0f },
@@ -54,7 +55,7 @@ static const StarterPart s_lander[] = {
     { P_DECOUPLER_2, 11, ATT_BOTTOM, 0, 0.0f },
     { P_TANK_2x8, 12, ATT_BOTTOM, 0, 0.0f },
     { P_ENG_HERON, 13, ATT_BOTTOM, 0, 0.0f },
-    { P_LEGS, 6, ATT_SIDE_R, 1, -0.6f },
+    { P_LEGS, 6, ATT_SIDE_R, 1, -1.8f },
     { P_FIN, 13, ATT_SIDE_R, 1, -3.0f },
 };
 

@@ -32,16 +32,23 @@ static int on_view_button(int px, int py) {
     float x, y, w, h;
     bld_menu_btn_rect(&x, &y, &w, &h);
     if ((float)px >= x && (float)px < x + w && (float)py >= y && (float)py < y + h) return 1;
+    bld_paint_btn_rect(&x, &y, &w, &h);
+    if ((float)px >= x && (float)px < x + w && (float)py >= y && (float)py < y + h) return 1;
     return in_rect(bld_zoom_rect, 0, px, py) || in_rect(bld_zoom_rect, 1, px, py) ||
            in_rect(bld_bar_rect, 3, px, py) || in_rect(bld_bar_rect, 4, px, py) ||   // UNDO REDO
            in_rect(bld_bar_rect, 5, px, py) || in_rect(bld_bar_rect, 6, px, py);
 }
+static int over_view_x(int x) {
+    const float vx = bl_view_x();
+    return (float)x >= vx && (float)x < vx + BL_VIEW_W;
+}
 static int in_view(int x, int y) {
-    if (x < BL_VIEW_X || y < BL_VIEW_Y || y >= BL_VIEW_Y + BL_VIEW_H) return 0;
+    if (!over_view_x(x) || y < BL_VIEW_Y || y >= BL_VIEW_Y + BL_VIEW_H) return 0;
     return !on_view_button(x, y);
 }
 static int in_stage_list(int x, int y) {
-    return g_bld.stageMode && x >= 0 && x < BL_LEFT_W && y >= 0 && y < BL_SLIST_H;
+    const float lx = bl_left_x();
+    return g_bld.stageMode && (float)x >= lx && (float)x < lx + BL_LEFT_W && y >= 0 && y < BL_SLIST_H;
 }
 
 static void touch_to_local(int tx, int ty, float *lx, float *ly) {
@@ -80,7 +87,7 @@ static void update_keys(float dt) {
 
 static void update_buttons(void) {
     float x, y, w, h;
-    if (!g_bld.stageMode) {
+    if (!g_bld.stageMode && !bld_paint_mode()) {
         for (int c = 0; c < CAT_COUNT; c++) {
             bl_tab_rect(c, &x, &y, &w, &h);
             if (ui_tap(x, y, w, h)) {
@@ -96,7 +103,9 @@ static void update_buttons(void) {
     if (g_bld.botZoom > 5.0f) g_bld.botZoom = 5.0f;
     bld_menu_btn_rect(&x, &y, &w, &h);
     if (ui_tap(x, y, w, h)) bld_open_modal(BM_MENU);
+    bld_paint_update();
     if (tap_rect(bld_bar_rect, 5)) {
+        bld_paint_set(0);
         g_bld.stageMode = !g_bld.stageMode;
         g_bld.selStage = -1;
         g_bld.sScroll = 0.0f;
@@ -169,7 +178,7 @@ void bld_carry_move(int tx, int ty) {
         g_bld.gValid = 0;
         g_bld.gSx = g_bld.gx = lx;
         g_bld.gSy = g_bld.gy = ly;
-    } else if (g_bld.overDel || tx < BL_VIEW_X || ty >= BL_VIEW_Y + BL_VIEW_H) {
+    } else if (g_bld.overDel || !over_view_x(tx) || ty >= BL_VIEW_Y + BL_VIEW_H) {
         g_bld.ghostOn = 0;
     } else {
         bld_carry_ghost(lx, ly);
@@ -197,7 +206,7 @@ static void update_touch(float dt) {
         g_bld.partTouch = -1;
         g_bld.tagTouch = 0;
         if ((g_bld.sizeTouch = bld_size_hit(tx, ty)) != 0) return;   // the size panel's buttons
-        int cell = g_bld.stageMode ? -1 : bl_grid_hit((float)tx, (float)ty, g_bld.scroll, n);
+        int cell = g_bld.stageMode || bld_paint_mode() ? -1 : bl_grid_hit((float)tx, (float)ty, g_bld.scroll, n);
         if (in_stage_list(tx, ty)) {
             g_bld.rowTouch = 1;
             g_bld.rowDown = bl_stage_row_hit((float)ty, g_bld.sScroll, g_bld.nStages);
@@ -223,7 +232,7 @@ static void update_touch(float dt) {
         update_stage_touch(ty, dt);
         return;
     }
-    int inView = tx >= BL_VIEW_X && ty < BL_VIEW_Y + BL_VIEW_H;
+    int inView = over_view_x(tx) && ty < BL_VIEW_Y + BL_VIEW_H;
     float lx, ly;
     touch_to_local(tx, ty, &lx, &ly);
     if (g_bld.carrying) {   // a placed part on the stylus: over the picker = delete
@@ -296,6 +305,7 @@ static void builder_enter(void *arg) {
     g_bld.carrying = g_bld.carryWhole = g_bld.overDel = 0;
     g_bld.partTouch = -1;
     g_bld.stageMode = 0;
+    bld_paint_set(0);
     g_bld.selStage = -1;
     g_bld.nStages = 0;
     g_bld.sScroll = 0.0f;

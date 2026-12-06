@@ -57,10 +57,5 @@ cmd tp Titan orbit
 wait 60
 shot titan_orbit
 cmd tpcheck
-cmd scene debug
-wait 20
-shot dbg_menu
-cmd scene goals
-wait 20
-shot goals
+# debug menu and goals screens: photographed by debug_menu_ui and goals_main (no scene of that name)
 quit

@@ -11,6 +11,7 @@ typedef enum {
     BODY_MARS, BODY_PHOBOS, BODY_DEIMOS, BODY_JUPITER,
     BODY_IO, BODY_EUROPA, BODY_GANYMEDE, BODY_CALLISTO,
     BODY_SATURN, BODY_TITAN,   // new bodies go at the END: saves and the net store these numbers
+    BODY_CERES, BODY_VESTA, BODY_EROS,   // asteroids (ASK-A1), round the Sun
     BODY_COUNT
 } BodyId;
 

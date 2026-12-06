@@ -1,0 +1,33 @@
+# pil_pics.txt - the bigger ready-made LANDER, the builder menu's LAUNCH PAD row and a launch from
+# pad 3.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+# menu: LAUNCH PAD: 1
+touch 307 13
+wait 8
+shot pil_menu_pad1
+# tap it twice: pad 3, the menu stays open
+touch 160 214
+wait 6
+touch 160 214
+wait 8
+shot pil_menu_pad3
+# LOAD -> LANDER
+touch 160 89
+wait 8
+shot pil_load
+touch 240 51
+wait 12
+shot pil_lander
+cmd bp_stats
+# GO from pad 3
+touch 295 226
+wait 90
+shot pil_launched_pad3
+wait 120
+shot pil_pad3_still
+cmd fstate
+quit

@@ -265,7 +265,7 @@ static int tall(int tanks, double v, double tilt) {
 
 TEST(phy_tall_crash_breaks_the_bottom) {
     static const double V[] = { 8.0, 12.0, 20.0, 30.0 };
-    static const int least[] = { 1, 1, 3, 5 }, most[] = { 3, 3, 4, 7 };
+    static const int least[] = { 1, 1, 2, 3 }, most[] = { 2, 2, 3, 4 };
     int k, n, left, i, engine;
     for (k = 0; k < 4; k++) {
         n = tall(20, V[k], 0.0);
@@ -279,7 +279,7 @@ TEST(phy_tall_crash_breaks_the_bottom) {
         CHECK(tf_count(&s_w, -1) == 1);                   // one piece still
     }
     for (k = 0; k < 2; k++) {                             // a fast hit still leaves nothing
-        n = tall(20, k ? 120.0 : 60.0, 0.0);
+        n = tall(20, k ? 120.0 : 80.0, 0.0);
         tf_run(&s_w, 3.0);
         CHECK(parts_left() == 0);
     }

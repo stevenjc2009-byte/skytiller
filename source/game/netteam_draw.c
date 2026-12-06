@@ -7,6 +7,7 @@
 #include "netgame.h"
 #include "nethud.h"
 #include "netplay.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../net/ngwords.h"
@@ -33,14 +34,17 @@ static Rect goal_rect(int i) {
     return r;
 }
 
-static bool tap(const Rect *r) { return ui_tap(r->x, r->y, r->w, r->h); }
+// LEFT-HANDED mirrors the rectangles: the two buttons of a row change places.
+static float left_of(const Rect *r) { return uiopt_mx(r->x, r->w); }
+static bool tap(const Rect *r) { return ui_tap(left_of(r), r->y, r->w, r->h); }
 
 // A button with a second, smaller line.
 static void button2(const Rect *r, const char *a, const char *b, int flags) {
     uint32_t col = (flags & UI_DISABLED) ? UI_DIM : (flags & UI_ON) ? UI_ACCENT : UI_TEXT;
-    ui_button(r->x, r->y, r->w, r->h, -1, NULL, flags);
-    font_draw(r->x + r->w * 0.5f, r->y + (b ? 11.0f : r->h * 0.5f - 4.0f), 1.0f, col, FONT_CENTER, a);
-    if (b) font_draw(r->x + r->w * 0.5f, r->y + 25.0f, 1.0f, UI_DIM, FONT_CENTER, b);
+    float x = left_of(r);
+    ui_button(x, r->y, r->w, r->h, -1, NULL, flags);
+    font_draw(x + r->w * 0.5f, r->y + (b ? 11.0f : r->h * 0.5f - 4.0f), 1.0f, col, FONT_CENTER, a);
+    if (b) font_draw(x + r->w * 0.5f, r->y + 25.0f, 1.0f, UI_DIM, FONT_CENTER, b);
 }
 
 static int in(int mask, int p) { return mask >> (p - 1) & 1; }
@@ -70,7 +74,7 @@ static void update_race(const NetRace *q) {
     if (race_free(q)) {
         for (i = 0; i < NET_RACE_KINDS; i++) {
             Rect r = goal_rect(i);
-            if (tap(&r)) { nt_race(NET_RACE_OP_OPEN, i); return; }
+            if (ui_tap(r.x, r.y, r.w, r.h)) { nt_race(NET_RACE_OP_OPEN, i); return; }
         }
         return;
     }
@@ -98,7 +102,7 @@ void netteam_update(void) {
     case NTM_SAY:
         for (i = 0; i < NET_SAY_COUNT; i++) {
             Rect r = say_rect(i);
-            if (nt_say_ready() && tap(&r)) { nt_say(i); return; }
+            if (nt_say_ready() && ui_tap(r.x, r.y, r.w, r.h)) { nt_say(i); return; }
         }
         break;
     case NTM_RACE: update_race(netsync_race(s)); break;

@@ -1,0 +1,74 @@
+# NEW-7/8, ASK-A11: build a buggy on Rover Wheels, GO, drive it both ways along the runway (circle pad),
+# brakes, the goals screen with DRIVE, show18, and the far end of the runway.
+cmd fps 30
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 0
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 1x4
+cmd bp_drop 0 -3.1
+cmd bp_pick rover wheel
+cmd bp_drop 1.2 -1.6
+cmd bp_pick rover wheel
+cmd bp_drop 1.2 -4.85
+cmd bp_stats
+cmd bp_pick rover wheel
+cmd bp_cat 5
+wait 6
+shot rov_builder
+touch 296 226 2
+wait 90
+cmd fstate
+shot rov_pad
+cmd zoom 22
+wait 20
+shot rov_pad_close
+hold CPAD_RIGHT 240
+cmd fstate
+shot rov_drive_right
+release ALL
+wait 30
+hold CPAD_LEFT 120
+cmd fstate
+shot rov_drive_left
+release ALL
+wait 20
+touch 67 212 2
+wait 8
+shot rov_systems
+release ALL
+press START
+wait 10
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+press A
+wait 15
+shot rov_goals
+press B
+wait 10
+press B
+wait 10
+cmd goals
+cmd nohud 1
+cmd demo show18
+wait 60
+cmd zoom 18
+wait 20
+shot rov_show18
+cmd land Earth 1.5671862
+wait 30
+cmd zoom 2
+wait 30
+shot rov_runway_end
+cmd land Earth 1.5689
+wait 30
+cmd zoom 2
+wait 30
+shot rov_runway_mid
+quit

@@ -73,14 +73,14 @@ TEST(mapview_cycle_list) {
     int l[BODY_COUNT], n;
     bodies_init();
     n = mv_cycle_list(BODY_EARTH, l);
-    CHECK(n == 8);
+    CHECK(n == 11);   // Earth, Moon, Sun, 5 more planets and the 3 asteroids
     CHECK(l[0] == BODY_EARTH);
     CHECK(l[1] == BODY_MOON);
     CHECK(l[2] == BODY_SUN);
     n = mv_cycle_list(BODY_MARS, l);
     CHECK(l[0] == BODY_MARS && l[1] == BODY_PHOBOS && l[2] == BODY_DEIMOS && l[3] == BODY_SUN);
     n = mv_cycle_list(BODY_SUN, l);
-    CHECK(l[0] == BODY_SUN && n == 7);
+    CHECK(l[0] == BODY_SUN && n == 10);
     n = mv_cycle_list(BODY_MOON, l);
     CHECK(l[0] == BODY_MOON && l[1] == BODY_EARTH && l[2] == BODY_SUN);
     {   // no duplicates ever

@@ -7,6 +7,8 @@
 #include "sim/autopilot.h"
 #include "sim/bodies.h"
 #include "sim/design_info.h"
+#include "sim/maneuver.h"
+#include "sim/orbit.h"
 #include "sim/starters.h"
 #include "sim/terrain.h"
 
@@ -194,6 +196,90 @@ static double set_down(World *w) {
     return -1.0;
 }
 
+// Lets time run on rails (as fast as the world allows) until `until` or the craft leaves body `soi`.
+static void coast_rails(World *w, int soi, double until) {
+    while (w->time < until && act(w)->soi == soi) {
+        double left = until - w->time;
+        int i = world_warp_count - 1;
+        while (i > 0 && (double)world_warp_levels[i] * TF_DT > 0.5 * left) i--;
+        w->warpIndex = world_clamp_warp(w, i);
+        act(w)->throttle = 0.0f;
+        step(w);
+    }
+    w->warpIndex = 0;
+}
+
+// The low point (radius) of the path with that sideways speed instead of the present one.
+static double low_point(World *w, Vec2d r, Vec2d v, double vt) {
+    Vec2d up = v2d_norm(r);
+    Orbit o;
+    Vec2d u = v2d_add(v2d_scale(up, v2d_dot(v, up)), v2d_scale(v2d_perp(up), vt));
+    if (orbit_from_state(&o, act(w)->soi, g_bodies[act(w)->soi].gm, r, u, w->time)) return 0.0;
+    return o.rp;
+}
+
+// From low Moon orbit: one burn that drops the path to Earth, a small sideways correction there so it
+// dips into the air, then shield first and parachute. Returns the touchdown speed, -1 = lost;
+// *left = the speed change still in the tanks when the pod lets the lander go.
+static double fly_home(World *w, float *left) {
+    static Autopilot ap;
+    ApControl k;
+    double R = g_bodies[BODY_EARTH].radius, best = 1e30, bt = 0.0, bp = 0.0;
+    float dv[16], twr[16];
+    int n;
+    Orbit o;
+    *left = 0.0f;
+    if (orbit_from_state(&o, BODY_MOON, g_bodies[BODY_MOON].gm, tf_rel_pos(w, w->active), tf_rel_vel(w, w->active), w->time))
+        return -1.0;
+    for (int i = 0; i < 90; i++)
+        for (double pro = 150.0; pro <= 300.0; pro += 1.0) {
+            MnvPredict p;
+            double t = w->time + 300.0 + o.period * i / 90.0;
+            if (!mnv_predict(&o, t, pro, 0.0, &p) || !p.exits || !p.outerOk || p.outer.body != BODY_EARTH) continue;
+            double cost = fabs(p.outer.rp - (R + 12000.0)) + 2000.0 * pro;
+            if (cost < best) { best = cost; bt = t; bp = pro; }
+        }
+    if (best >= 1e30 || !ap_start_node(&ap, w, bt, mnv_dv_vec(&o, bt, bp, 0.0))) return -1.0;
+    for (int f = 0; f < 600000; f++) {
+        ap_update(&ap, w, TF_DT, &k);
+        ap_apply(w, &k);
+        step(w);
+        if (k.done || k.failed) break;
+    }
+    if (!k.done) return -1.0;
+    w->warpIndex = 0;
+    coast_rails(w, BODY_MOON, w->time + 1.0e6);
+    if (act(w)->soi != BODY_EARTH) return -1.0;
+    coast_rails(w, BODY_EARTH, w->time + 600.0);
+    for (int f = 0; f < 60 * 900; f++) {   // the correction: sideways only
+        Vec2d r = tf_rel_pos(w, w->active), v = tf_rel_vel(w, w->active), up = v2d_norm(r), side = v2d_perp(up);
+        double vt = v2d_dot(v, side), dir = vt >= 0.0 ? 1.0 : -1.0, lo = 0.0, hi = 400.0;
+        for (int i = 0; i < 40; i++) {
+            double mid = 0.5 * (lo + hi);
+            if (low_point(w, r, v, dir * mid) > R + 12000.0) hi = mid; else lo = mid;
+        }
+        double err = dir * lo - vt;
+        if (fabs(err) < 0.05) break;
+        Vec2d d = v2d_scale(side, err > 0.0 ? 1.0 : -1.0);
+        point(w, d);
+        double off = fabs(wrap_angle(atan2(-d.x, d.y) - act(w)->rot));
+        act(w)->throttle = off < 0.05 ? (float)fmin(1.0, fabs(err) / 20.0 + 0.01) : 0.0f;
+        step(w);
+    }
+    act(w)->throttle = 0.0f;
+    if (low_point(w, tf_rel_pos(w, w->active), tf_rel_vel(w, w->active),
+                  v2d_dot(tf_rel_vel(w, w->active), v2d_perp(v2d_norm(tf_rel_pos(w, w->active))))) > R + 20000.0) return -1.0;
+    {   // wait on rails until close to the air
+        Orbit e;
+        orbit_from_state(&e, BODY_EARTH, g_bodies[BODY_EARTH].gm, tf_rel_pos(w, w->active), tf_rel_vel(w, w->active), w->time);
+        double tAir = orbit_time_to_radius(&e, w->time, R + 60000.0, 0);
+        if (tAir < 0.0) return -1.0;
+        coast_rails(w, BODY_EARTH, tAir);
+    }
+    *left = total_dv(act(w), dv, twr, &n);
+    return come_home(w, 6000.0);
+}
+
 // How far the ground 4 m either side of the craft lies off level (rise over run, the worse side).
 static double ground_grade(const World *w) {
     Vec2d r = tf_rel_pos((World *)w, w->active);
@@ -203,10 +289,10 @@ static double ground_grade(const World *w) {
     return (l > g ? l : g) / 4.0;
 }
 
-// Pad to the Moon, down on the legs at many places, up into Moon orbit again. The test pilot comes
-// down blind, so only landings on gentle ground must stay upright.
+// Pad to the Moon, down on the legs at many places, up into Moon orbit again and home to Earth. The
+// test pilot comes down blind, so only landings on gentle ground must stay upright.
 TEST(starter_lander_flies_the_moon) {
-    static World w, orbit, down;
+    static World w, orbit;
     static Craft bp;
     float dv[16], twr[16], left;
     int n, legs = 0, gentle = 0, upright = 0;
@@ -242,18 +328,28 @@ TEST(starter_lander_flies_the_moon) {
         gentle++;
         if (hit < 5.0 && crew_alive(&w) && act(&w)->nparts == before && lean < 0.35 && left > 650.0f) {
             upright++;
-            down = w;
         }
     }
     CHECK_MSG(gentle >= 4 && upright == gentle, "%d of %d gentle landings upright", upright, gentle);
     if (!upright) return;
-    w = down;
-    // It lifts off again on the autopilot. That then stops for want of the fuel to brake into an Earth
-    // orbit (a returning pod lets the air do that), so what counts is the orbit and the fuel it has.
-    fly_to(&w, BODY_EARTH, 3.0e6);
-    left = total_dv(act(&w), dv, twr, &n);
-    double pe = act(&w)->orbit.rp - g_bodies[BODY_MOON].radius;
-    printf("  lander: back in Moon orbit, periapsis %.1f km, %.0f m/s left\n", pe / 1000.0, (double)left);
-    CHECK(act(&w)->soi == BODY_MOON && act(&w)->orbit.e < 1.0 && pe > 2000.0);
-    CHECK_MSG(left > 250.0f && crew_alive(&w), "%.0f m/s left for the way home", (double)left);
+    // Up again on the autopilot into low Moon orbit, then home, from three of those landings.
+    int flown = 0, home = 0;
+    for (int k = 0; k < 12 && flown < 3; k += 4) {
+        float spare = 0.0f;
+        w = orbit;
+        tf_run(&w, 150.0 * (k + 1));
+        double hit = set_down(&w);
+        if (hit < 0.0 || ground_grade(&w) > 0.10 || !crew_alive(&w) || act(&w)->nparts != before) continue;
+        flown++;
+        left = total_dv(act(&w), dv, twr, &n);
+        int up = fly_to(&w, BODY_MOON, 3.0e5);
+        float orbitLeft = total_dv(act(&w), dv, twr, &n);
+        double pe = act(&w)->orbit.rp - g_bodies[BODY_MOON].radius;
+        hit = up ? fly_home(&w, &spare) : -1.0;
+        printf("  lander: landed with %.0f m/s, Moon orbit %.1f km with %.0f, at Earth's air %.0f m/s left, down at %.1f m/s\n",
+               (double)left, pe / 1000.0, (double)orbitLeft, (double)spare, hit);
+        // 400 m/s spare at the end: a player flying by hand wastes much more than the autopilot
+        if (up && hit >= 0.0 && hit < 10.0 && spare > 400.0f && crew_alive(&w) && w.crafts[w.active].soi == BODY_EARTH) home++;
+    }
+    CHECK_MSG(flown >= 2 && home == flown, "%d of %d flew home with fuel to spare", home, flown);
 }

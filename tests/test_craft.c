@@ -130,6 +130,7 @@ TEST(craft_leg_foot_deploy_is_eased) {
     Part p;
     const PartDef *d = &g_parts[P_LEGS];
     float L = d->h * (1.0f - LEG_HINGE - LEG_TIP), prev;
+    float Lo = L * (1.0f + LEG_REACH);   // fully out the leg is longer than stowed
     Vec2f h, f;
     int i;
     memset(&p, 0, sizeof p);
@@ -143,12 +144,12 @@ TEST(craft_leg_foot_deploy_is_eased) {
     CHECK(part_leg_foot(&p).y > p.y - d->h * 0.5f);                  // and above the part bottom
     p.anim = 1.0f;
     f = part_leg_foot(&p);
-    CHECK_NEAR(f.x, h.x + L * sinf(LEG_SWING), 1e-5);               // full reach: outward and down
-    CHECK_NEAR(f.y, h.y + L * cosf(LEG_SWING), 1e-5);
+    CHECK_NEAR(f.x, h.x + Lo * sinf(LEG_SWING), 1e-5);              // full reach: outward and down
+    CHECK_NEAR(f.y, h.y + Lo * cosf(LEG_SWING), 1e-5);
     CHECK((p.y - g_parts[p.def].h * 0.5f) - part_leg_foot(&p).y > 0.9f);                                // foot ends ~1 m below the part
     p.flip = 1;
     CHECK_NEAR(part_leg_hinge(&p).x, -h.x, 1e-6);                   // hub sinks into the hull on its own side
-    CHECK_NEAR(part_leg_foot(&p).x, -h.x - L * sinf(LEG_SWING), 1e-5);  // mirrored leg swings left
+    CHECK_NEAR(part_leg_foot(&p).x, -h.x - Lo * sinf(LEG_SWING), 1e-5);  // mirrored leg swings left
     p.flip = 0;
     p.anim = 0.5f;
     f = part_leg_foot(&p);
@@ -156,7 +157,7 @@ TEST(craft_leg_foot_deploy_is_eased) {
     p.anim = 0.05f;
     CHECK(part_leg_foot(&p).x - h.x < 0.06f);                       // slow start (linear would be ~0.18)
     p.anim = 0.95f;
-    CHECK(part_leg_foot(&p).y - (h.y + L * cosf(LEG_SWING)) < 0.03f);  // slow finish (linear ~0.12)
+    CHECK(part_leg_foot(&p).y - (h.y + Lo * cosf(LEG_SWING)) < 0.1f);   // slow finish (linear ~0.3)
     prev = h.y + L + 1e-3f;
     for (i = 0; i <= 20; i++) {
         p.anim = (float)i / 20.0f;

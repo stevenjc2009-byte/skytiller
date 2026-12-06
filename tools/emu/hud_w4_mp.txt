@@ -1,0 +1,43 @@
+# hud_w4_mp: the new readouts with the multiplayer lines up. Needs a LOCAL server on
+# 127.0.0.1:27399 (code abc) and one netbot as the other player (build-host/tmp/hud_mp.sh).
+wait 40
+cmd scene menu
+wait 10
+cmd net_set name
+cmd net_join 127.0.0.1:27399 abc
+cmd net_wait 20
+wait 60
+cmd dockcraft
+wait 60
+cmd tp Earth orbit
+wait 60
+# start a race from the TEAM tab, so both multiplayer boxes are up
+touch 67 185 3
+wait 10
+touch 67 219 3
+wait 10
+touch 236 171 3
+wait 10
+touch 80 67 3
+wait 60
+wait 400
+touch 160 217 3
+wait 15
+touch 160 217 3
+wait 15
+# plan a burn on top of that
+press SELECT
+wait 20
+cmd node new
+cmd node pro 60
+cmd node t 600
+wait 40
+press SELECT
+wait 40
+shot w4_mp_burn
+# and a fall that is too fast, with the multiplayer boxes still up
+cmd alt 900 Moon
+cmd vel 0 -45
+wait 90
+shot w4_mp_toofast
+quit

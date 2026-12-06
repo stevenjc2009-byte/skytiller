@@ -296,6 +296,7 @@ void ap_apply(World *w, const ApControl *k) {
     c = &w->crafts[w->active];
     c->throttle = k->throttle;
     c->rotInput = k->rotInput;
+    c->handTurn = 0;
     c->sas = k->sas;
     c->sasMode = k->sasMode;
     if (k->rcs == 1 || k->rcs == 2) {   // docking: RCS armed, translate as asked

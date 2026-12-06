@@ -1,5 +1,6 @@
 // draw.c - see draw.h
 #include "draw.h"
+#include "../core/uiopt.h"
 
 #include <math.h>
 
@@ -90,7 +91,7 @@ void draw_sprite(SheetId sheet, int idx, float x, float y, float cx, float cy,
         .angle = rot,
     };
     C2D_ImageTint t;
-    C2D_PlainImageTint(&t, tint, 1.0f);
+    C2D_PlainImageTint(&t, sheet == SHEET_UI ? uiopt_ink(tint) : tint, 1.0f);   // icons soften with dim panels
     C2D_DrawImage(img, &p, &t);
 }
 
@@ -196,5 +197,10 @@ static void flat_panel(float x, float y, float w, float h, uint32_t fill, uint32
 
 void draw_panel(float x, float y, float w, float h, uint32_t fill, uint32_t edge)
 {
-    flat_panel(x, y, w, h, fill, edge);
+    flat_panel(x, y, w, h, uiopt_fill(fill), uiopt_edge(edge));
+}
+
+void draw_swatch(float x, float y, float w, float h, uint32_t fill, uint32_t edge)
+{
+    flat_panel(x, y, w, h, fill, uiopt_edge(edge));
 }

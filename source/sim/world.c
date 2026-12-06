@@ -17,6 +17,8 @@
 #include "collide_craft.h"
 #include "remote.h"
 #include "world_int.h"
+#include "legs.h"
+#include "abort.h"
 
 const float world_warp_levels[] = { 1, 2, 3, 4, 10, 50, 100, 500, 1000, 10000, 100000 };
 const int world_warp_count = (int)(sizeof world_warp_levels / sizeof world_warp_levels[0]);
@@ -171,7 +173,7 @@ void world_move_rails(World *w, int i, double t0) {
     orbit_state_at(&c->orbit, tq, &r, &v);
     c->pos = v2d_add(body_pos(c->soi, w->time), r);
     c->vel = v2d_add(body_vel(c->soi, w->time), v);
-    if (!c->remote) res_idle_step(w, i, tq - t0);   // power, refinery, fuel cells over the warp step
+    if (!c->remote) res_idle_span(w, i, t0, tq);    // power, refinery, fuel cells over the warp step
     if (c->needSplit) {   // the Sun's heat burned parts off on the way: warp ends for the flown craft
         c->onRails = 0;
         if (i == w->active) w->warpIndex = 0;
@@ -230,6 +232,7 @@ static void phys_tick(World *w, double dt, const int *defer, int last, double sp
     debris_step(w, dt);        // the loose pieces of earlier steps; new ones below start at w->time
     for (k = 0; k < n; k++)
         if (w->crafts[list[k]].alive && w->crafts[list[k]].needSplit) world_split(w, list[k], NULL);
+    for (k = 0; k < n; k++) abort_drop_spent(w, list[k]);
     for (k = 0; k < WORLD_MAX_CRAFTS; k++) {
         Craft *c = &w->crafts[k];
         if (!c->alive) continue;
@@ -302,6 +305,8 @@ static void rails_tick(World *w, double span) {
 void world_step(World *w, double dt) {
     int level = world_clamp_warp(w, w->warpIndex), i;
     w->warpIndex = level;
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++)   // debug toggles: my active craft only, never a partner's
+        w->crafts[i].cheat = (i == w->active && !w->crafts[i].remote) ? w->dbgCheat : 0;
     if (level <= WORLD_PHYS_WARP_MAX) {
         int mult = (int)world_warp_levels[level];
         int defer[WORLD_MAX_CRAFTS];
@@ -328,6 +333,7 @@ void world_set_active(World *w, int idx) {
     c = &w->crafts[idx];
     w->active = idx;
     if (c->parked) {
+        legs_unbury(c, w->time);   // parked by a game with shorter legs
         c->parked = 0;
         c->restFrames = 100000;
     }

@@ -26,7 +26,7 @@ wait 10
 shot nav_closed
 touch 78 228 3
 wait 6
-touch 60 192 3
+touch 60 137 3
 wait 120
 shot nav_mars_panel
 cmd mapfocus Sun

@@ -223,6 +223,15 @@ static void finish(TransferJob *j) {
 
 static int sgn(double x) { return x < 0.0 ? -1 : 1; }
 
+// SIBLING: how close the arrival must be before the fine aim takes over: twice the target's
+// sphere of influence, but never under the distance the target moves in two parking orbits.
+// The phase steps pick the burn from a scan of one parking orbit, so they swing about that
+// much either way; a small asteroid's sphere is smaller (Eros: 17 km). The fine aim can do it.
+static double phase_tol(const TransferJob *j) {
+    double soi2 = 2.0 * g_bodies[j->leg.tgt].soi, floor_ = 2.0 * SKY_TAU * j->leg.rT / body_period(j->leg.tgt) * j->Pc;
+    return soi2 > floor_ ? soi2 : floor_;
+}
+
 static void step_one(TransferJob *j) {
     Orbit o1;
     TrPredict pr;
@@ -283,7 +292,7 @@ static void step_one(TransferJob *j) {
         dv = eval(j, j->bestT, &o1, &pr);
         if (dv < 0.0 || j->iter > J_MAX_PHASE) { fail(j, "NO TRANSFER FOUND"); return; }
         j->i = 0;
-        if (fabs(pr.dtheta) * j->leg.rT < 2.0 * g_bodies[j->leg.tgt].soi) {
+        if (fabs(pr.dtheta) * j->leg.rT < phase_tol(j)) {
             if (!j->earlier && j->tw - j->syn >= j->tmin) {
                 j->earlier = 1;
                 j->tw -= j->syn * floor((j->tw - j->tmin) / j->syn);

@@ -210,7 +210,7 @@ typedef struct { const char *title, *line[TUTOR_LINES]; } Text;
 static const Text k_text[TS_COUNT] = {
     [TS_OTHER]       = { "TUTORIAL",      { "GO BACK TO YOUR", "ROCKET TO GO ON." } },
     [TS_THROTTLE]    = { "1 THROTTLE",    { "YOUR ROCKET IS ON", "THE PAD. PUSH THE", "SLIDER ALL THE WAY", "UP, OR HOLD X." } },
-    [TS_LAUNCH]      = { "2 LAUNCH",      { "PRESS STAGE (OR A)", "TO START THE", "ENGINE." } },
+    [TS_LAUNCH]      = { "2 LAUNCH",      { "PRESS STAGE (OR A)", "TO START", "THE ENGINE." } },
     [TS_CLIMB]       = { "3 CLIMB",       { "GO STRAIGHT UP.", "DO NOT TURN YET." } },
     [TS_TURN]        = { "4 TURN",        { NULL } },
     [TS_THROTTLE_UP] = { "FULL THROTTLE", { "YOU NEED ALL THE", "POWER NOW: SLIDER", "UP, OR HOLD X." } },
@@ -231,10 +231,10 @@ static const Text k_text[TS_COUNT] = {
     [TS_FALL_WARP]   = { "BACK TO EARTH", { "PRESS WARP TWICE OR", "MORE. IT STOPS BY", "ITSELF AT THE AIR." } },
     [TS_FALL]        = { "BACK TO EARTH", { "LET IT FALL. AIR", "SLOWS YOU DOWN." } },
     [TS_CHUTE]       = { "9 PARACHUTE",   { "PRESS STAGE (OR A)", "TO OPEN IT." } },
-    [TS_CHUTE_WAIT]  = { "9 PARACHUTE",   { "IT OPENS BY ITSELF", "WHEN YOU ARE SLOW", "ENOUGH." } },
+    [TS_CHUTE_WAIT]  = { "9 PARACHUTE",   { "IT OPENS BY ITSELF", "WHEN YOU ARE", "SLOW ENOUGH." } },
     [TS_FLOAT]       = { "10 LAND",       { "FLOAT DOWN TO THE", "GROUND OR THE SEA." } },
     [TS_DONE]        = { "YOU DID IT!",   { NULL } },
-    [TS_STUCK]       = { "NO FUEL LEFT",  { "YOU CANNOT COME", "DOWN. PRESS START", "AND REVERT TO TRY", "AGAIN." } },
+    [TS_STUCK]       = { "NO FUEL LEFT",  { "YOU CANNOT COME", "DOWN. PRESS START", "AND REVERT TO", "TRY AGAIN." } },
 };
 
 int tutor_text(const Tutor *t, const char **title, char line[TUTOR_LINES][TUTOR_LINE_LEN]) {

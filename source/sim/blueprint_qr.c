@@ -5,13 +5,15 @@
 #include "blueprint.h"
 #include "blueprint_join.h"
 #include "parts.h"
+#include "paint.h"
 #include "simint.h"
 
 #define POS_SCALE 1024.0f
 #define POS_BITS 20
-#define FORMAT 3        // 1 = up to 64 parts, no sizes (still read); 2 = 7-bit indices + sizes;
-                        // 3 = several pieces (written only then): root flag + place of each root
-#define PACK_MAX 1400   // bytes; 128 worst-case parts need ~1350
+#define FORMAT 4        // 1 = up to 64 parts, no sizes (still read); 2 = 7-bit indices + sizes;
+                        // 3 = several pieces (written only then): root flag + place of each root;
+                        // 4 = painted (written only then): format 3 plus the paint of each part
+#define PACK_MAX 1400   // bytes; 120 worst-case painted parts need ~1370
 #define OFF_SCALE 8192.0f   // offsets to 0.00012 m, as fine as the slot files keep them
 #define OFF_BITS 21
 #define SIZE_SCALE 128.0f   // part width / height to 1/128 m, 11 bits = up to 16 m
@@ -64,7 +66,7 @@ static int name_char_ok(int c) { return c > 0x20 && c < 0x7F; }
 static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
     Bits b = { out, 0, PACK_MAX * 8 };
     char nm[sizeof bp->name];
-    int n = bp->nparts, len, fmt = bpj_pieces(bp, NULL) > 1 ? FORMAT : 2;
+    int n = bp->nparts, len, fmt = craft_painted(bp) ? 4 : bpj_pieces(bp, NULL) > 1 ? 3 : 2;
     if (n < 1 || n > CRAFT_MAX_PARTS) return -1;
     memset(out, 0, PACK_MAX);
     const char *src = name ? name : bp->name;
@@ -109,6 +111,11 @@ static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
         uint32_t ef = (uint32_t)roundf(fminf(fmaxf(p->emptyFrac, 0.0f), 1.0f) * 1023.0f);
         put(&b, ef != 0, 1);
         if (ef) put(&b, ef, FILL_BITS);
+        if (fmt >= 4) {
+            if (!paint_ok(p->paint)) return -1;
+            put(&b, p->paint != 0, 1);
+            if (p->paint) put(&b, p->paint, 4);
+        }
     }
     int bytes = (b.pos + 7) / 8;
     if (bytes + 2 > PACK_MAX) return -1;
@@ -190,8 +197,12 @@ static int unpack_parts(Bits *b, Craft *bp, int n, int fmt) {
             if (!get(b, 1, &filled) || (filled && (!get(b, FILL_BITS, &ef) || ef == 0 || ef > 1023)))
                 return -1;
         }
+        uint32_t painted = 0, paint = 0;
+        if (fmt >= 4 && (!get(b, 1, &painted) || (painted && (!get(b, 4, &paint) || paint == 0 || !paint_ok(paint)))))
+            return -1;
         memset(p, 0, sizeof *p);
         p->def = (uint8_t)def;
+        p->paint = (uint8_t)paint;
         p->parent = (int8_t)(root ? -1 : (int)parent);
         p->attach = (uint8_t)attach;
         p->x = unpos(rx);   // only a root keeps these: the layout places the rest

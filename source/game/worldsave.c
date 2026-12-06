@@ -5,6 +5,7 @@
 #include "worldsave.h"
 #include "worldsave_fmt.h"
 #include "../sim/blueprint.h"
+#include "../sim/terrain.h"
 #include "../platform/log.h"
 #include "../platform/save.h"
 #ifdef __3DS__
@@ -24,6 +25,8 @@ static void slot_path(int slot, char *out, size_t n) {
     else if (slot == WORLDSAVE_QUICK) snprintf(out, n, "%s/quick.sav", s_slotDir);
     else snprintf(out, n, "%s/slot%d.sav", s_slotDir, slot);
 }
+
+void worldsave_path(int slot, char *out, size_t n) { slot_path(slot, out, n); }
 
 // What this run knows of each slot: SLOT_UNKNOWN (ask the card), SLOT_EMPTY, SLOT_TAKEN.
 // worldsave_slot_used() answers from it: the file opens it replaces cost 73 ms in one frame
@@ -137,6 +140,7 @@ int worldsave_load_buf(int slot, const void *buf, size_t n) {
     if (bp.nparts > 0) blueprint_layout(&bp);
     w->serial = world_new_serial();
     g_game.world = *w;
+    terrain_set_pads(w->pad ? TERRAIN_MAX_PADS : 1);   // the ground this flight was saved on
     g_game.launched = bp;
     g_game.flightActive = 1;
     g_game.worldSlot = slot < WORLDSAVE_SLOTS ? slot : -1;   // AUTO / QUICK: SAVE picks a manual slot

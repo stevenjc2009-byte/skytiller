@@ -19,7 +19,7 @@ Waits: `waitjoin [s]`, `wait <s>`, `waitworld <s>`, `waitcraft <name> [s]`, `wai
 Craft: `spawn <rocket|tugA|tugB|probe> <name>`, `fly <name>`, `throttle <0..1>`, `stage`, `sas <hold|prograde|retro|in|out|up|off>`,
 `heading <deg>`, `pitch <deg>`, `free`, `ascend <peAlt m>`.
 Test placement: `orbit <alt> [angDeg]`, `suborb <alt> <speedFrac> [angDeg]`, `ram <name> <speed> <dist> [up|track]`.
-Other: `warp <level>`, `dock <name>`, `undock`, `eva`, `flag`, `leave`, `rejoin`, `print`, `mark <text>`, `setlog <hz>`, `mut <out> <in>`, `junk <n>`, `exit [rc]`, `crash`, `say <0..>`, `race <op> <kind>`, `hand`.
+Other: `warp <level>`, `dock <name>`, `undock`, `eva`, `flag`, `leave`, `rejoin`, `print`, `mark <text>`, `setlog <hz>`, `mut <out> <in>`, `junk <n>`, `exit [rc]`, `crash`, `say <0..>`, `race <op> <kind>`, `hand`, `point <name> [dx dy]` ("look here" on the map).
 
 Log lines: `L` text, `S` all crafts (uid,owner,soi,rx,ry,vx,vy,parts,fuel,hash,flags,name) in world time, `N` net status each second, `E` world events.
 

@@ -1,0 +1,62 @@
+// gen_v7_rov.c - built against the 0.2.0 code (build/base1250, read only): lands ships along the future
+// runway and beyond, saves a version-7 world, and writes each ship's height over the 0.2.0 ground.
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "../source/game/worldsave_fmt.c"
+#include "../source/game/worldsave_io.c"
+#include "../source/game/worldsave_v1.c"
+#include "test_flight_util.h"
+#include "sim/bodies.h"
+#include "sim/terrain.h"
+#include "sim/simint.h"
+
+static World w;
+static Craft bp, c;
+
+int main(int argc, char **argv) {
+    // m along the ground from pad 0, + = clockwise (the runway side); the last is on the Moon
+    static const double way[] = { 0.0, 250.0, 600.0, 900.0, 1150.0, 1300.0, 1500.0, -300.0, 0.0 };
+    int n = (int)(sizeof way / sizeof way[0]), i;
+    size_t sz;
+    unsigned char *buf;
+    FILE *f;
+    if (argc < 3) return 1;
+    blueprint_clear(&bp);
+    blueprint_attach(&bp, P_TANK_2x2, blueprint_place_root(&bp, P_POD1), ATT_BOTTOM, 0.0f, 0);
+    blueprint_autostage(&bp);
+    world_init(&w);
+    for (i = 0; i < n; i++) {
+        int body = i == n - 1 ? BODY_MOON : BODY_EARTH, ci;
+        double ang = i == n - 1 ? 1.0 : TERRAIN_PAD_ANGLE - way[i] / g_bodies[BODY_EARTH].radius;
+        blueprint_spawn(&bp, &c, 0.0, 0, 0);
+        ci = world_add_craft(&w, &c);
+        tf_place(&w, ci, body, ang, 3.0, 1, 0.0, 0.0);
+    }
+    w.active = 0;
+    w.goals[BODY_EARTH] = 3;
+    w.goals[BODY_MOON] = 7;
+    tf_run(&w, 20.0);
+    f = fopen(argv[2], "w");
+    if (!f) return 2;
+    for (i = 0; i < n; i++) {
+        Craft *k = &w.crafts[i];
+        Vec2d rel = k->parked ? k->parkRel : v2d_sub(k->pos, body_pos(k->soi, w.time));
+        double ang = atan2(rel.y, rel.x);
+        int alive = 1, j;
+        for (j = 0; j < k->nparts; j++) alive &= part_alive(&k->parts[j]);
+        fprintf(f, "%d %d %.6f %.4f %d %d %d\n", i, k->soi, ang,
+                v2d_len(rel) - (g_bodies[k->soi].radius + terrain_height(k->soi, ang)), k->parked, k->nparts, alive);
+    }
+    fclose(f);
+    sz = wsfmt_encoded_size(&w, &bp);
+    buf = (unsigned char *)malloc(sz);
+    if (!buf || wsfmt_encode(&w, &bp, "RUNWAY", buf, sz) != sz) return 3;
+    f = fopen(argv[1], "wb");
+    if (!f) return 4;
+    fwrite(buf, 1, sz, f);
+    fclose(f);
+    printf("wrote %u bytes, version %d\n", (unsigned)sz, buf[4]);
+    return 0;
+}

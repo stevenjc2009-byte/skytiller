@@ -97,6 +97,8 @@ static void finish_move(Craft *c, int body, int landed) {
     World *w = &g_game.world;
     int i;
     c->soi = body;
+    c->teleported = 1;          // ticks no goals, sets no records from now on
+    c->rec.flying = 0;          // the flight in progress ends here (records kept as they were)
     c->angv = 0.0;
     c->throttle = 0.0f;
     c->rotInput = 0.0f;

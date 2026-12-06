@@ -103,7 +103,7 @@ static void draw_rows(const NhLine *ln, float x, float y, float w, float pitch, 
 }
 
 void nethud_step(World *w) {
-    int on = netgame_on(), want = on ? TERRAIN_MAX_PADS : 1;
+    int on = netgame_on(), want = on || w->pad ? TERRAIN_MAX_PADS : 1;
     if (terrain_pads() != want) terrain_set_pads(want);
     if (!on) { if (s_notices.n) nh_notices_reset(&s_notices); return; }
     if (++s_tick % NOTICE_EVERY != 0) return;

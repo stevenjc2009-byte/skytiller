@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #define NET_MAGIC 0x5354        // "ST"
-#define NET_PROTO_VER 2         // in HELLO: two games of different numbers refuse each other (NET_REFUSE_VERSION)
+#define NET_PROTO_VER 3         // in HELLO: two games of different numbers refuse each other (NET_REFUSE_VERSION)
 #define NET_WIRE_VER 1          // in every datagram: never changed, so that an old game still gets that answer
 #define NET_PORT 25580          // UDP
 #define NET_MTU 1200            // biggest datagram (3DS local wireless allows 1478)
@@ -47,9 +47,11 @@ enum {                  // payloads, in order (u8 / u16 / u32 / f32 / f64 little
     NM_SAY,             // u8 NET_SAY_*; from the relay: u8 player, u8 NET_SAY_*
     NM_RACE,            // to the relay: u8 NET_RACE_OP_*, u8 kind, u32 uid; from the relay: the whole race (NetRace),
                         // u8 state, kind, host, joined, left, winner, f64 start, NET_PLAYERS times f64 finish
+    NM_MARK,            // "look here" on the map (net_mark.h): u8 body, u32 uid, f64 x, f64 y; from the relay
+                        // u8 player first
     NM_COUNT
 };
-// Sent reliable ordered: WELCOME PLAYERS WARP CRAFT GONE OWN HIT DOCK_REQ DOCK_OK UNDOCK FLAG GROUP SYNCED SAY RACE.
+// Sent reliable ordered: WELCOME PLAYERS WARP CRAFT GONE OWN HIT DOCK_REQ DOCK_OK UNDOCK FLAG GROUP SYNCED SAY RACE MARK.
 // The rest are sent once and may be lost.
 
 enum { NET_REFUSE_FULL = 1, NET_REFUSE_VERSION, NET_REFUSE_CODE };

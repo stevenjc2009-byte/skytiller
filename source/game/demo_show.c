@@ -251,12 +251,21 @@ static const ShowPart s_show17[] = {
     { P_WHEEL, 1, ATT_SIDE_R, 0, -1.75f },
 };
 
+// moon buggy: a battery and a tank lying on two motor wheels (NEW-7)
+static const ShowPart s_show18[] = {
+    { P_POD1, 0, ATT_ROOT, 0, 0.0f },
+    { P_BATT_1, 0, ATT_BOTTOM, 0, 0.0f },
+    { P_TANK_1x4, 1, ATT_BOTTOM, 0, 0.0f },
+    { P_ROVER_WHEEL, 2, ATT_SIDE_R, 0, 2.0f },
+    { P_ROVER_WHEEL, 2, ATT_SIDE_R, 0, -0.3f },
+};
+
 #define SHOW(n) { #n, s_##n, (int)(sizeof s_##n / sizeof s_##n[0]) }
 static const Show s_shows[] = {
     SHOW(show1), SHOW(show2), SHOW(show3), SHOW(show4), SHOW(show5), SHOW(show6),
     SHOW(show7), SHOW(show8), SHOW(show9), SHOW(show10), SHOW(show11),
     SHOW(show12), SHOW(show13), SHOW(show14), SHOW(show15), SHOW(show16),
-    SHOW(show17),
+    SHOW(show17), SHOW(show18),
 };
 
 int demo_show_count(void) { return (int)(sizeof s_shows / sizeof s_shows[0]); }

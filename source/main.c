@@ -5,9 +5,11 @@
 #include <string.h>
 #include <strings.h>
 
+#include "core/tapmute.h"
 #include "game/game.h"
 #include "game/netgame.h"
 #include "game/netplay.h"
+#include "game/photo.h"
 #include "game/scene.h"
 #include "gfx/draw.h"
 #include "gfx/font.h"
@@ -133,10 +135,12 @@ int main(int argc, char **argv)
         scene_draw_top();
         if (quit_confirm) draw_quit_confirm(TOP_W / 2.0f, 120.0f);
         gfx_begin_bottom();
+        tapmute_clear();   // the controls drawn now decide which taps are silent
         scene_draw_bottom();
         netprobe_draw_bottom();
         if (quit_confirm) draw_quit_confirm(BOT_W / 2.0f, 120.0f);
         gfx_frame_end();
+        photo_after_frame();   // PHOTO: copy the view just drawn
         timing_frame_end();
 
         autotest_after_frame();   // screenshots of the frame just drawn

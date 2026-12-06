@@ -45,7 +45,7 @@ void bld_update_cameras(void) {
     g_bld.topCam.pos = v2d((double)(cx + g_bld.topPanX), (double)(cy + g_bld.topPanY));
 
     if (g_bld.carrying) return;   // the view holds still while a part is dragged off it
-    camera_init(&g_bld.botCam, BL_VIEW_X + BL_VIEW_W * 0.5f, BL_VIEW_Y + BL_FIT_H * 0.5f);
+    camera_init(&g_bld.botCam, bl_view_x() + BL_VIEW_W * 0.5f, BL_VIEW_Y + BL_FIT_H * 0.5f);
     bl_view_fit(x0, y0, x1, y1, &cx, &cy, &s);
     g_bld.botCam.scale = s * g_bld.botZoom;
     g_bld.botCam.pos = v2d((double)(cx + g_bld.botPanX), (double)(cy + g_bld.botPanY));

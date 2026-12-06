@@ -58,5 +58,7 @@ void draw_tri(float x1, float y1, float x2, float y2, float x3, float y3, uint32
 
 // Panel: a flat rounded rectangle in `fill` with a 1px `edge` border.
 void draw_panel(float x, float y, float w, float h, uint32_t fill, uint32_t edge);
+// The same panel, but the fill is a colour sample: dim panels never changes it.
+void draw_swatch(float x, float y, float w, float h, uint32_t fill, uint32_t edge);
 
 #endif

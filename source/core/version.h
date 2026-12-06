@@ -2,6 +2,6 @@
 #ifndef SKY_VERSION_H
 #define SKY_VERSION_H
 
-#define GAME_VERSION "0.2.0"
+#define GAME_VERSION "0.3.0"
 
 #endif

@@ -145,6 +145,13 @@ void mv_draw_view_sky(const MvFrame *f);
 void mv_draw_bodies(const MvFrame *f);
 void mv_draw_flags(const MvFrame *f);
 
+// ---- mapview_mark.c: "look here" (multiplayer)
+int mv_mark_armed(void);                       // the next tap on the map places a mark
+void mv_mark_arm(int on);
+void mv_mark_place(const World *w, int x, int y);
+void mv_mark_block(void);                      // labels keep off the hint
+void mv_mark_draw(const MvFrame *f);           // everybody's marks, and the hint while armed
+
 // ---- mapview_draw.c
 // Map label: clamped on screen, skipped (returns 0) when it would overlap a label already
 // drawn this frame.

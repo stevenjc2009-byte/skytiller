@@ -3,7 +3,10 @@
 #include "abort.h"
 #include "bodies.h"
 #include "staging.h"
+#include "collide_craft.h"
 #include "simint.h"
+
+#define DROP_V 3.0   // m/s: how fast a spent escape booster is pushed off the pod
 
 // The pod to save: one with crew in it, else the first.
 static int the_pod(const Craft *c) {
@@ -90,8 +93,9 @@ int abort_fire(World *w, int ci) {
     }
     p->state |= PS_ACTIVE;
     world_push_event(w, EV_SEPARATE, craft_local_to_world(c, v2f(p->x, p->y)), c->vel, g_parts[p->def].w, ci, p->def);
-    for (i = 0; i < n; i++)   // boosters on the pod's side pull it away
-        if (in[i] && g_parts[c->parts[i].def].kind == PK_SRB) c->parts[i].state |= PS_ACTIVE;
+    for (i = 0; i < n; i++)   // boosters on the pod's side pull it away; PS_ARMED: drops off when spent
+        if (in[i] && g_parts[c->parts[i].def].kind == PK_SRB && !(c->parts[i].state & PS_ACTIVE))
+            c->parts[i].state |= PS_ACTIVE | PS_ARMED;
     c->throttle = 0.0f;       // both pieces
     c->parked = 0;
     c->restFrames = 0;
@@ -106,7 +110,67 @@ int abort_fire(World *w, int ci) {
     if (dv > ABORT_KICK) dv = ABORT_KICK;
     c->vel = v2d_add(c->vel, v2d_rot(v2d(dv * sin(side), dv * cos(side)), rot));
     c->grounded = 0;
+    for (;;) {   // stages whose parts left with the rest of the rocket are skipped
+        int mx = craft_max_stage(c), has = 0;
+        if (c->nextStage > mx) break;
+        for (i = 0; i < c->nparts && !has; i++) has = part_alive(&c->parts[i]) && c->parts[i].stage == c->nextStage;
+        if (has) break;
+        c->nextStage++;
+    }
     staging_arm_chutes(w, pc);
     if (ci == w->active && pc != ci) world_set_active(w, pc);
     return pc;
+}
+
+// Part i is a spent escape booster: returns the part that lets go for it (its side separator, else
+// itself) and in[] = that part and all that hangs on it. -1 when it is not one, or must stay.
+static int spent(const Craft *c, int i, uint8_t *in) {
+    const Part *p = &c->parts[i];
+    int j, r = i, up = p->parent, chuteOff = 0, chuteOn = 0;
+    if (!part_alive(p) || g_parts[p->def].kind != PK_SRB || up < 0) return -1;
+    if ((p->state & (PS_ARMED | PS_FLAMEOUT)) != (PS_ARMED | PS_FLAMEOUT)) return -1;
+    if (g_parts[c->parts[up].def].kind == PK_SIDESEP && c->parts[up].parent >= 0) r = up;
+    subtree(c, r, in);
+    for (j = 0; j < c->nparts; j++) {
+        PartKind k = g_parts[c->parts[j].def].kind;
+        if (!part_alive(&c->parts[j])) continue;
+        if (in[j] && k == PK_POD) return -1;
+        if (k == PK_CHUTE) { if (in[j]) chuteOff = 1; else chuteOn = 1; }
+    }
+    return !chuteOff || chuteOn ? r : -1;
+}
+
+void abort_drop_spent(World *w, int ci) {
+    uint8_t in[CRAFT_MAX_PARTS];
+    int map[CRAFT_MAX_PARTS], i, r = -1, a, b, par;
+    Craft *c = &w->crafts[ci];
+    Part *p;
+    Vec2d axis;
+    double ma, mb, rot;
+    if (!c->alive || c->remote) return;
+    for (i = 0; i < c->nparts && (r = spent(c, i, in)) < 0; i++) {}
+    if (r < 0) return;   // one a step: the next one goes on the next
+    c->parts[i].state &= (uint8_t)~PS_ARMED;
+    p = &c->parts[r];
+    par = p->parent;
+    // away from the pod; one on the nose or the tail also goes to a side, out of the pod's way
+    if (p->attach == ATT_TOP || p->attach == ATT_BOTTOM) axis = v2d(0.6, p->attach == ATT_TOP ? 0.8 : -0.8);
+    else axis = v2d(p->x >= c->parts[par].x ? 1.0 : -1.0, 0.0);
+    if (r != i) p->state |= PS_ACTIVE;   // the side separator has fired
+    p->parent = -1;
+    world_push_event(w, EV_SEPARATE, craft_local_to_world(c, v2f(p->x, p->y)), c->vel, g_parts[p->def].h, ci, p->def);
+    rot = c->rot;
+    world_split(w, ci, map);
+    a = map[r];
+    b = map[par];
+    if (a < 0 || b < 0 || a == b) return;
+    collide_craft_mark_pair(&w->crafts[a], &w->crafts[b]);   // they start touching
+    ma = (double)w->crafts[a].mass;
+    mb = (double)w->crafts[b].mass;
+    if (ma + mb > 0.0) {
+        axis = v2d_rot(axis, rot);
+        w->crafts[a].vel = v2d_add(w->crafts[a].vel, v2d_scale(axis, DROP_V * mb / (ma + mb)));
+        w->crafts[b].vel = v2d_sub(w->crafts[b].vel, v2d_scale(axis, DROP_V * ma / (ma + mb)));
+    }
+    if (ci == w->active && b != ci) world_set_active(w, b);
 }

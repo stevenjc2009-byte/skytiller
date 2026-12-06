@@ -4,13 +4,10 @@
 # the course, captures. apstate + a picture every 600 frames. Checked by tools/emu/ap_check.py
 # (DONE in Moon orbit). Turns the setting back OFF at the end.
 wait 90
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press DDOWN
-press DDOWN
-wait 6
-press A
-wait 20
 press DDOWN
 press DDOWN
 press DDOWN

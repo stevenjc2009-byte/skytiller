@@ -1,4 +1,4 @@
-// saves.c - "saves": three flight slots plus the AUTO and QUICK saves, LOAD / DELETE (confirmed) / BACK.
+// saves.c - "saves": three flight slots plus the AUTO and QUICK saves, LOAD / DELETE (confirmed) / RENAME / BACK.
 #include <3ds.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,9 +14,11 @@
 #include "builder_confirm.h"
 #include "game.h"
 #include "menu_common.h"
+#include "saves_extra.h"
 #include "scene.h"
 #include "worldsave.h"
 #include "worldsave_fmt.h"
+#include "../core/uiopt.h"
 
 #define SLOT_X 10.0f
 #define SLOT_W 300.0f
@@ -25,6 +27,9 @@
 #define SLOT_GAP 3.0f
 #define BTN_Y 202.0f
 #define BTN_H 32.0f
+#define BTN_W 72.0f      // LOAD, DELETE, RENAME, BACK side by side
+#define BTN_X(k) uiopt_mx(10.0f + (float)(k) * 76.0f, BTN_W)
+#define TEXT_X 90.0f     // row text starts right of the little pictures (saves_extra.c)
 #define NSLOT WORLDSAVE_FILES   // rows: slots 1..3, AUTO, QUICK
 
 static char s_first[NSLOT][48];   // "FALCON" - name part of the description, '_' as space
@@ -78,6 +83,7 @@ static void slot_read_done(void *data, size_t size, bool found, int user)
         char desc[80];
         desc[0] = 0;
         set_slot(i, worldsave_info_buf(i, data, size, found, desc, (int)sizeof desc), desc);
+        if (s_used[i]) saves_extra_read(i, data, size);
     }
     free(data);
 }
@@ -87,6 +93,7 @@ static void slot_read_done(void *data, size_t size, bool found, int user)
 static void refresh(void)
 {
     s_gen = (s_gen + 1) & 0xFFFFF;
+    saves_extra_reset();
     for (int i = 0; i < NSLOT; i++) {
         s_used[i] = s_bad[i] = s_old[i] = 0;
         s_first[i][0] = s_rest[i][0] = 0;
@@ -111,6 +118,7 @@ static void saves_enter(void *arg)
     s_loading = 0;
     s_t = 0.0f;
     s_msg[0] = 0;
+    saves_extra_bind(s_msg, sizeof s_msg);
     refresh();
 }
 
@@ -161,6 +169,13 @@ static void do_load(void)
     else load_now();
 }
 
+static void do_rename(void)
+{
+    if (g_game.online) snprintf(s_msg, sizeof s_msg, "NOT IN MULTIPLAYER");
+    else if (s_used[s_sel]) saves_extra_rename(s_sel);
+    else snprintf(s_msg, sizeof s_msg, s_bad[s_sel] ? "CANNOT RENAME THIS SAVE" : "SLOT IS EMPTY");
+}
+
 static void do_delete(void)
 {
     s_confirm = 0;
@@ -186,6 +201,7 @@ static void delete_done(int ok)
     snprintf(s_msg, sizeof s_msg, "%s DELETED", slot_title(s_sel));
     s_used[s_sel] = s_bad[s_sel] = s_old[s_sel] = 0;
     s_first[s_sel][0] = s_rest[s_sel][0] = 0;
+    saves_extra_forget(s_sel);
 }
 
 static void saves_update(float dt)
@@ -193,8 +209,9 @@ static void saves_update(float dt)
     s_t += dt;
     ui_update();
     if (s_loading) return;   // LOADING...: load_read_done leaves for the flight (or says why not)
+    if (saves_extra_busy()) return;   // a new name is being written
     if (s_pending) {   // still reading the slots: only BACK works (LOAD / DELETE need them)
-        if (input_pressed(KEY_B) || ui_tap(214, BTN_Y, 96, BTN_H)) scene_set_by_name("menu", NULL);
+        if (input_pressed(KEY_B) || ui_tap(BTN_X(3), BTN_Y, BTN_W, BTN_H)) scene_set_by_name("menu", NULL);
         return;
     }
     if (s_replace) {
@@ -225,12 +242,13 @@ static void saves_update(float dt)
             if (s_armed == i) do_load();
             else select_slot(i);
         }
-    if (input_pressed(KEY_A) || ui_tap(10, BTN_Y, 96, BTN_H)) do_load();
-    if (input_pressed(KEY_X | KEY_Y) || ui_tap(112, BTN_Y, 96, BTN_H)) {
+    if (input_pressed(KEY_A) || ui_tap(BTN_X(0), BTN_Y, BTN_W, BTN_H)) do_load();
+    if (input_pressed(KEY_X | KEY_Y) || ui_tap(BTN_X(1), BTN_Y, BTN_W, BTN_H)) {
         if (s_used[s_sel] || s_bad[s_sel]) s_confirm = 1;
         else snprintf(s_msg, sizeof s_msg, "SLOT IS EMPTY");
     }
-    if (input_pressed(KEY_B) || ui_tap(214, BTN_Y, 96, BTN_H)) scene_set_by_name("menu", NULL);
+    if (input_pressed(KEY_R) || ui_tap(BTN_X(2), BTN_Y, BTN_W, BTN_H)) do_rename();
+    if (input_pressed(KEY_B) || ui_tap(BTN_X(3), BTN_Y, BTN_W, BTN_H)) scene_set_by_name("menu", NULL);
 }
 
 static void saves_draw_top(void)
@@ -242,6 +260,10 @@ static void saves_draw_top(void)
     font_draw(200, 90, 1.0f, UI_ACCENT, FONT_CENTER, slot_title(s_sel));
     if (s_pending & (1 << s_sel)) {
         // not read yet (a frame or two): no "EMPTY SLOT" flash
+    } else if (s_used[s_sel] && saves_extra_name(s_sel)[0]) {
+        // the player's name for it, the auto-made description small underneath
+        font_draw(200, 108, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, saves_extra_name(s_sel));
+        font_drawf(200, 128, 1.0f, UI_DIM, FONT_CENTER, "%s - %s", s_first[s_sel], s_rest[s_sel]);
     } else if (s_used[s_sel]) {
         font_draw(200, 108, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, s_first[s_sel]);
         font_draw(200, 128, 1.0f, UI_DIM, FONT_CENTER, s_rest[s_sel]);
@@ -272,18 +294,24 @@ static void saves_draw_bottom(void)
         if (s_pending & (1 << i)) {
             // not read yet: blank for a frame or two
         } else if (s_used[i]) {
-            font_draw(SLOT_X + 46, y + 4, 1.0f, col, FONT_LEFT, s_first[i]);
-            font_draw(SLOT_X + 46, y + 16, 1.0f, UI_DIM, FONT_LEFT, s_rest[i]);
+            saves_extra_draw(i, y, SLOT_H);
+            if (saves_extra_name(i)[0]) {
+                font_draw(SLOT_X + TEXT_X, y + SLOT_H * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, saves_extra_name(i));
+            } else {
+                font_draw(SLOT_X + TEXT_X, y + 4, 1.0f, col, FONT_LEFT, s_first[i]);
+                font_draw(SLOT_X + TEXT_X, y + 16, 1.0f, UI_DIM, FONT_LEFT, s_rest[i]);
+            }
         } else if (s_bad[i]) {
-            font_draw(SLOT_X + 46, y + SLOT_H * 0.5f, 1.0f, UI_BAD, FONT_LEFT | FONT_VCENTER,
+            font_draw(SLOT_X + TEXT_X, y + SLOT_H * 0.5f, 1.0f, UI_BAD, FONT_LEFT | FONT_VCENTER,
                       s_old[i] ? "OLD VERSION - CANNOT LOAD" : "DAMAGED - CANNOT LOAD");
         } else {
-            font_draw(SLOT_X + 46, y + SLOT_H * 0.5f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "EMPTY");
+            font_draw(SLOT_X + TEXT_X, y + SLOT_H * 0.5f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "EMPTY");
         }
     }
-    ui_button(10, BTN_Y, 96, BTN_H, -1, "LOAD", s_used[s_sel] ? 0 : UI_DISABLED);
-    ui_button(112, BTN_Y, 96, BTN_H, -1, "DELETE", s_used[s_sel] || s_bad[s_sel] ? 0 : UI_DISABLED);
-    ui_button(214, BTN_Y, 96, BTN_H, -1, "BACK", 0);
+    ui_button(BTN_X(0), BTN_Y, BTN_W, BTN_H, -1, "LOAD", s_used[s_sel] ? 0 : UI_DISABLED);
+    ui_button(BTN_X(1), BTN_Y, BTN_W, BTN_H, -1, "DELETE", s_used[s_sel] || s_bad[s_sel] ? 0 : UI_DISABLED);
+    ui_button(BTN_X(2), BTN_Y, BTN_W, BTN_H, -1, "RENAME", s_used[s_sel] ? 0 : UI_DISABLED);
+    ui_button(BTN_X(3), BTN_Y, BTN_W, BTN_H, -1, "BACK", 0);
     if (s_confirm) {
         draw_rect(0, 0, BOT_W, BOT_H, RGBA(0, 0, 0, 170));
         ui_panel(20, 80, 280, 110);
@@ -301,6 +329,11 @@ static void saves_draw_bottom(void)
         draw_rect(0, 0, BOT_W, BOT_H, RGBA(0, 0, 0, 170));
         ui_panel(60, 100, 200, 50);
         font_draw(160, 125, 1.0f, UI_ACCENT, FONT_CENTER | FONT_BIG | FONT_VCENTER, "LOADING...");
+    }
+    if (saves_extra_busy()) {
+        draw_rect(0, 0, BOT_W, BOT_H, RGBA(0, 0, 0, 170));
+        ui_panel(60, 100, 200, 50);
+        font_draw(160, 125, 1.0f, UI_ACCENT, FONT_CENTER | FONT_BIG | FONT_VCENTER, "SAVING...");
     }
 }
 

@@ -10,6 +10,7 @@
 #include "worldsave_int.h"
 #include "../sim/bodies.h"
 #include "../sim/resources.h"
+#include "../sim/paint.h"
 
 static uint32_t fnv(const unsigned char *p, size_t n) {
     uint32_t h = 2166136261u;
@@ -153,6 +154,7 @@ static int craft_ok(const Craft *c) {
         if (c->parts[i].parent < -1 || c->parts[i].parent >= c->nparts) return 0;
         if (c->parts[i].dockWith > c->nparts || c->parts[i].inv > 1) return 0;   // v5 docking link
         if (c->parts[i].ship > CRAFT_SHIPS) return 0;   // v7
+        if (!paint_ok(c->parts[i].paint)) return 0;     // v8
     }
     return 1;
 }

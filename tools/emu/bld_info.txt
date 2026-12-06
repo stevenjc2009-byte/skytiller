@@ -89,7 +89,7 @@ cmd bp_drop 0 -6.3
 wait 8
 shot info_legs
 cmd bp_stats
-cmd bp_pick Adapter 1-0
+cmd bp_pick Adapter 0-1
 wait 4
 shot info_adapter
 quit

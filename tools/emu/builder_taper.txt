@@ -51,7 +51,7 @@ cmd bp_stats
 cmd bp_clear
 cmd bp_pick pod1
 cmd bp_drop 0 0
-cmd bp_pick fairing 2m
+cmd bp_pick fairing size 2
 cmd bp_drop 0 -0.9
 cmd bp_pick tank 2x4
 cmd bp_drop 0 -3.1
@@ -65,7 +65,7 @@ cmd bp_pick pod1
 cmd bp_drop 0 0
 cmd bp_pick tank 1x2
 cmd bp_drop 0 -1.9
-cmd bp_pick fairing 2m
+cmd bp_pick fairing size 2
 cmd bp_drop 0 -3.3
 cmd bp_pick tank 2x4
 cmd bp_drop 0 -5.5

@@ -78,7 +78,7 @@ TEST(net_ships_refuses_junk) {
     tf_place(&w, ia, BODY_EARTH, 0.3, 300000.0, 0, 0.0, 7000.0);
     c = &w.crafts[ia];
     CHECK(bytes_of(c, 0.0, buf, &n) == 0 && read_back(buf, n, &got, NULL) == 0);
-    e = n - 56;
+    e = n - 57;   // the records, the ship count and the one part's paint byte
     for (i = 0; i < (int)(sizeof bad / sizeof bad[0]); i++) {
         uint8_t keep[8];
         memcpy(keep, buf + e + bad[i].from, 8);
@@ -94,7 +94,7 @@ TEST(net_ships_refuses_junk) {
     // a part of a ship that was not sent
     c = biggest();
     CHECK(bytes_of(c, 0.0, buf, &n) == 0 && read_back(buf, n, &got, NULL) == 0);
-    buf[n - 1] = CRAFT_SHIPS + 1;
+    buf[n - 1 - (size_t)c->nparts] = CRAFT_SHIPS + 1;   // the last Part.ship; the paint bytes follow
     CHECK(read_back(buf, n, &got, NULL) == -1);
     c->ships[3].rec.topAlt = NAN;
     CHECK(bytes_of(c, 0.0, buf, &n) == 0 && read_back(buf, n, &got, NULL) == -1);

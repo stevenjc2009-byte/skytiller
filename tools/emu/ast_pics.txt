@@ -1,0 +1,45 @@
+# ast_pics.txt - helper ast (ASK-A1/A4): landed on Eros, Ceres and Vesta, Eros orbit and view,
+# the Sun map with the asteroids, Titan's ground by day. Debug menu and goals: ast_dbg.txt;
+# the rest of Titan: ast_titan.txt.
+cmd demo lander_top
+wait 30
+cmd tp Eros land
+wait 200
+cmd tpcheck
+cmd fstate
+shot ast_eros_land
+cmd zoom 0.3
+wait 60
+shot ast_eros_land_wide
+cmd tp Eros orbit
+wait 60
+cmd tpcheck
+shot ast_eros_orbit
+cmd tp Ceres land
+wait 200
+cmd tpcheck
+shot ast_ceres_land
+cmd tp Vesta land
+wait 200
+cmd tpcheck
+shot ast_vesta_land
+cmd tp Eros view
+wait 40
+shot ast_eros_view
+press B
+wait 10
+press SELECT
+wait 20
+cmd mapfocus Sun
+cmd mapscale -9.0
+wait 20
+shot ast_sun_map_90
+cmd mapscale -8.3
+wait 20
+shot ast_sun_map_83
+press SELECT
+wait 10
+cmd land Titan 0.01
+wait 200
+shot ast_titan_a0
+quit

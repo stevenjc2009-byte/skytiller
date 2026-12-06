@@ -3,14 +3,16 @@
 wait 40
 cmd scene builder
 wait 30
+cmd bp_clear
+wait 4
 shot bld_empty
-# real touches: COMMAND tab, Acorn Pod cell, then tap the placement view
+# real touches: COMMAND tab, Acorn Pod cell (a tap shows its card), then drag it into the view
 touch 11 12
 wait 4
-touch 22 66
+touch 110 66
 wait 6
 shot bld_picked
-touch 227 92
+drag 110 66 227 92 12
 wait 10
 shot bld_root
 cmd bp_stats
@@ -21,7 +23,7 @@ cmd bp_pick tank 2x4
 cmd bp_drop 0 -2.7
 cmd bp_pick lumen
 cmd bp_drop 0 -5.6
-cmd bp_pick splitter 2m
+cmd bp_pick splitter size 2
 cmd bp_drop 0 -6.65
 # lower stage
 cmd bp_pick tank 2x8
@@ -35,7 +37,7 @@ cmd bp_pick side clamp
 cmd bp_drop 1.15 -10.8
 cmd bp_pick tank 1x4
 cmd bp_drop 1.9 -10.8
-cmd bp_pick cone 1m
+cmd bp_pick cone size 1
 cmd bp_drop 1.9 -7.8
 cmd bp_pick kestrel
 cmd bp_drop 1.9 -13.8

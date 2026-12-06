@@ -109,7 +109,7 @@ double res_rcs(Craft *c, double pfrac, double dt, double rx, double ry, double r
         if (pass == 0) {
             if (need <= 0.0) return 0.0;
             if (need > mono) frac = mono / need;
-            res_pool_add(c, PC_MONO, -need * frac);
+            if (!(c->cheat & CHEAT_FUEL)) res_pool_add(c, PC_MONO, -need * frac);   // debug INFINITE FUEL: kept
         }
     }
     *forceLocal = v2d(fx, fy);

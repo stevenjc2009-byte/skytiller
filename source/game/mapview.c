@@ -3,6 +3,8 @@
 #include <math.h>
 #include "mapview_int.h"
 #include "netplay.h"
+#include "netteam.h"
+#include "undock_pick.h"
 #include "../platform/input.h"
 #include "../sim/bodies.h"
 #include "../sim/terrain.h"
@@ -157,6 +159,8 @@ void mapview_open(const World *w) {
     mv_list_set(MV_LIST_NONE);
     mv_popup_close();
     mv_panel_reset();
+    if (netteam_page()) netteam_show(NTM_CLOSED);
+    undock_pick_close();
     mv_fit_view(w);
     note_ids(w);
     m->cycleHome = m->focus;
@@ -167,6 +171,8 @@ void mapview_close(World *w) {
     mv_popup_close();
     mv_list_set(MV_LIST_NONE);
     mv_panel_reset();
+    if (netteam_page()) netteam_show(NTM_CLOSED);
+    undock_pick_close();
     g_map.open = 0;
 }
 

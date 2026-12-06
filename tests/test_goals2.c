@@ -255,8 +255,8 @@ TEST(goals2_save_v7_and_old_file) {
     uint32_t sum;
     pod(&bp);
     ci = tf_spawn(&w, &bp);
-    w.goals[BODY_EARTH] = (uint8_t)goals_possible(BODY_EARTH);
-    w.goals[BODY_MOON] = (uint8_t)goals_possible(BODY_MOON);
+    w.goals[BODY_EARTH] = (uint16_t)goals_possible(BODY_EARTH);   // DRIVE too: the v8 byte
+    w.goals[BODY_MOON] = (uint16_t)goals_possible(BODY_MOON);
     w.crafts[ci].been = 0x1209u;
     n = wsfmt_encoded_size(&w, &bp);
     buf = (unsigned char *)malloc(n);

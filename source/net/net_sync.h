@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "net/net_link.h"
+#include "net/net_mark.h"
 #include "sim/world.h"
 
 typedef struct NetSync NetSync;
@@ -56,5 +57,13 @@ int netsync_passenger(const NetSync *s);
 enum { NS_HAND_OK = 0, NS_HAND_WARP, NS_HAND_NOBODY, NS_HAND_WAIT };   // sent / warp is on or asked for / no passenger / try again
 int netsync_hand_over(NetSync *s);
 int netsync_hand_failed(NetSync *s);                      // 1 once: the hand over did not happen, I still steer
+
+// ---- "look here" on the map (net_sync_mark.c) ----
+// The mark for a tap at pos (system frame) at the world's time: on the craft in `slot` when slot >= 0.
+void netsync_mark_at(const World *w, int slot, Vec2d pos, NetMark *m);
+Vec2d netsync_mark_pos(const World *w, const NetMark *m); // where that mark is now (system frame)
+int netsync_mark(NetSync *s, const NetMark *m);           // show it to the others. 1 = sent, 0 = not now
+// Player's mark while it is shown (mine too), ageMs = how long ago it came. 0 = none.
+int netsync_mark_get(const NetSync *s, int player, NetMark *out, uint32_t *ageMs);
 
 #endif

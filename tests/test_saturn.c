@@ -29,7 +29,8 @@ int nav_test_orbit(World *w, int body, double alt, double ang);
 TEST(saturn_ids_at_the_end) {
     CHECK(g_bodies[BODY_TITAN].name != NULL);
     if (!g_bodies[BODY_TITAN].name) return;
-    CHECK(BODY_CALLISTO == 12 && BODY_SATURN == 13 && BODY_TITAN == 14 && BODY_COUNT == 15);
+    CHECK(BODY_CALLISTO == 12 && BODY_SATURN == 13 && BODY_TITAN == 14 &&
+          BODY_CERES == 15 && BODY_VESTA == 16 && BODY_EROS == 17 && BODY_COUNT == 18);
     CHECK(strcmp(g_bodies[BODY_SATURN].name, "Saturn") == 0 && strcmp(g_bodies[BODY_TITAN].name, "Titan") == 0);
     CHECK(g_bodies[BODY_SATURN].parent == BODY_SUN && !g_bodies[BODY_SATURN].hasSurface);
     CHECK(g_bodies[BODY_TITAN].parent == BODY_SATURN && g_bodies[BODY_TITAN].hasSurface);
@@ -223,7 +224,7 @@ TEST(titan_chute_landing) {
     }
 }
 
-// Without the parachute the pod falls shield first and hits several times harder; the shield takes it.
+// Without the parachute the pod falls shield first and hits several times harder: it breaks (ASK-A5).
 TEST(titan_no_chute_is_hard) {
     int k;
     for (k = 0; k < SITES; k++) {
@@ -231,7 +232,7 @@ TEST(titan_no_chute_is_hard) {
         float hot;
         int ok = pod_down(k_site[k], 0.0, &hit, &secs, &hot);
         printf("  [titan no chute] site %.1f: %.1f m/s, %s\n", k_site[k], hit, ok ? "safe" : "lost");
-        CHECK(ok && hit > 4.0 && hit < 8.0);
+        CHECK(!ok && hit > 4.0 && hit < 8.0);
     }
 }
 

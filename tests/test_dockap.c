@@ -17,6 +17,8 @@ typedef struct {
     int docked, collided, ticks;
     double time, fuel, worst;   // game seconds, mass spent (kg), closest speed seen near contact
     char why[48];
+    double closeIn, vHit;   // s from closing in to docked; speed between the two just before
+    int broke, kept;        // something blew up or shattered; still docked and whole 25 s later
 } Out;
 
 static unsigned s_rng;
@@ -57,7 +59,8 @@ static void run(unsigned seed, int kindA, int kindB, double spin, Out *o) {
     ApControl k;
     Craft cb;
     const Craft *a, *b;
-    int ia, ib, pairs0, uidB, i, near = 0;
+    int ia, ib, pairs0, uidB, i, j, parts0, near = 0;
+    double tIn = -1.0;
     double altA, altB, ang, dir;
     memset(o, 0, sizeof *o);
     s_rng = seed * 2654435761u + 12345u;
@@ -82,6 +85,7 @@ static void run(unsigned seed, int kindA, int kindB, double spin, Out *o) {
     b = &w.crafts[ib];
     uidB = b->uid;
     pairs0 = dock_pairs(a);
+    parts0 = a->nparts + b->nparts;
     if (!ap_start_dock(&ap, &w, ib)) { snprintf(o->why, sizeof o->why, "%s", ap.why); return; }
     for (i = 0; i < 400000 && ap_running(&ap); i++) {
         Vec2d d;
@@ -89,9 +93,12 @@ static void run(unsigned seed, int kindA, int kindB, double spin, Out *o) {
         ap_update(&ap, &w, TF_DT, &k);
         ap_apply(&w, &k);
         world_step(&w, TF_DT);
+        for (j = 0; j < w.nevents; j++) o->broke |= w.events[j].type == EV_EXPLODE || w.events[j].type == EV_SHATTER;
         w.nevents = 0;
+        if (ap.dk.nr && tIn < 0.0) tIn = w.time;
         d = v2d_sub(a->pos, b->pos);
         rs = v2d_len(v2d_sub(a->vel, b->vel));
+        if (dock_pairs(a) == pairs0) o->vHit = rs;
         if (v2d_len(d) < 6.0 && rs > 1.2 && dock_pairs(a) == pairs0) { o->collided = 1; o->worst = rs; }
         if (v2d_len(d) < 40.0) near++;
         b = &w.crafts[ib];
@@ -103,6 +110,14 @@ static void run(unsigned seed, int kindA, int kindB, double spin, Out *o) {
     o->fuel = ap.dk.mass0 - ap.dk.massLast;
     snprintf(o->why, sizeof o->why, "%s", ap.why);
     (void)near;
+    if (!o->docked) return;
+    o->closeIn = tIn < 0.0 ? 0.0 : o->time - tIn;
+    for (i = 0; i < 1500; i++) {
+        world_step(&w, TF_DT);
+        for (j = 0; j < w.nevents; j++) o->broke |= w.events[j].type == EV_EXPLODE || w.events[j].type == EV_SHATTER;
+        w.nevents = 0;
+    }
+    o->kept = dock_pairs(a) > pairs0 && a->nparts == parts0;
 }
 
 // Seeded sweep: every seed picks its own altitudes, phase angle, designs (nose / bottom
@@ -292,6 +307,29 @@ TEST(dockap_no_rcs) {
         printf("  no RCS, spin %.3f: %d / %d docked, %d hard contacts, longest %.0f s\n", spin[i], pass, n, coll, tmax);
         CHECK(pass == n);
         CHECK(coll == 0);
+    }
+    s_rcsA = 1;
+}
+
+// No thrusters, closing in faster (it took about 215 s still and 200 s turning slowly): never a
+// part broken or a bounce, and the two meet well under the speed the ports take.
+TEST(dockap_no_rcs_closes_faster) {
+    static const double spin[] = { 0.0, 0.002 };
+    int i, s, n = getenv("DK_LONG") ? 40 : 10;
+    s_rcsA = 0;
+    for (i = 0; i < 2; i++) {
+        double mean = 0.0, vmax = 0.0;
+        for (s = 1; s <= n; s++) {
+            Out o;
+            int big = s % 4 == 3, ka = big ? 1 : (s % 2) * 2, kb = big ? 1 : ((s / 2) % 2) * 2;
+            run((unsigned)s, ka, kb, s % 2 ? spin[i] : -spin[i], &o);
+            CHECK_MSG(o.docked && !o.collided && !o.broke && o.kept, "seed %d: docked %d collided %d broke %d kept %d %s", s, o.docked, o.collided, o.broke, o.kept, o.why);
+            mean += o.closeIn / n;
+            vmax = fmax(vmax, o.vHit);
+        }
+        printf("  no RCS, spin %.3f: close-in %.0f s on average, fastest meeting %.2f m/s\n", spin[i], mean, vmax);
+        CHECK(mean > 0.0 && mean < 180.0);
+        CHECK(vmax < 0.9);
     }
     s_rcsA = 1;
 }

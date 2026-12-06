@@ -54,6 +54,7 @@ static void run_job(int job) {
         s_rc = 0;   // pixels a module: 3 up to version 13 (fills the screen), then 2
         if (bpqr_make_code(&s_in, NULL, 13, &s_code) == 0) s_rc = 3;
         else if (bpqr_make_code(&s_in, NULL, 23, &s_code) == 0) s_rc = 2;
+        if (s_rc > 0 && 236 / (s_code.size + 8) > s_rc) s_rc = 236 / (s_code.size + 8);   // small codes fill the screen too
     } else if (job == JOB_SCAN) {
         int len = 0;
         s_readCode = qr_scan_work_size(QRCAM_W, QRCAM_H) <= WORK_BYTES &&

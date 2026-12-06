@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "flight_ap.h"
+#include "builder_logic.h"
 #include "hud_layout.h"
 #include "flight.h"
 #include "../gfx/font.h"
@@ -168,22 +169,22 @@ void flight_ap_step(World *w, float dt) {
     }
 }
 
+int flight_ap_status_shown(void) {
+    return ap_running(&s_ap) || timing_seconds() - s_endT <= AP_SHOW_AFTER;
+}
+
 void flight_ap_draw_status(float y) {
     char nm[16], head[32], line[2][32];
     const char *s = s_status;
     int n = 0, running = ap_running(&s_ap);
     float h;
-    if (!running && timing_seconds() - s_endT > AP_SHOW_AFTER) return;
+    if (!flight_ap_status_shown()) return;
     // the status in at most two lines of 21 characters (the panel is 136 px)
     while (*s && n < 2) {
-        int len = (int)strlen(s), cut = len;
-        if (len > 21) {
-            for (cut = 21; cut > 0 && s[cut] != ' '; cut--) {}
-            if (cut == 0) cut = 21;
-        }
+        const char *rest;
+        int cut = bl_wrap(s, 21, &rest);   // the last line is never one word alone
         snprintf(line[n++], sizeof line[0], "%.*s", cut, s);
-        s += cut;
-        while (*s == ' ') s++;
+        s = rest;
     }
     upper(nm, (int)sizeof nm, g_bodies[s_target >= 0 ? s_target : 0].name);
     snprintf(head, sizeof head, "AUTOPILOT > %s", s_land ? "LAND" : s_dock ? "DOCK" : s_node ? "NODE" : nm);

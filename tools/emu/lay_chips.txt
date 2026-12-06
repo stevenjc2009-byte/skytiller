@@ -1,0 +1,19 @@
+# hud_w4: planned burn by hand, TOO FAST, why it was lost, safe landing, on foot
+# 2 planned burn flown by hand (two nodes), map closed
+cmd navcraft
+wait 40
+cmd opt 0 1 0
+cmd orbit Earth 120000
+press A
+wait 10
+cmd point pro
+press SELECT
+wait 20
+cmd node new
+cmd node pro 120
+cmd node t 15
+wait 40
+cmd node add 1 700
+wait 40
+shot chips
+quit

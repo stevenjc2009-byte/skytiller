@@ -72,6 +72,7 @@ enum {
 // wanted (throttle up) but cannot run. RES_WHY_NO_GAS is above the codes in res_why's table.
 #define RES_WHY_ION_SHIFT 12
 #define RES_WHY_NO_GAS 11
+#define RES_WHY_BIT_UP 12   // "BIT ABOVE GROUND": landed, but no open drill's bit reaches the ground
 
 // Short reason the drills / refinery / fuel cells (kind) of c are not working right now,
 // or NULL when they run, are off, or the craft has none.
@@ -116,6 +117,8 @@ void res_step(World *w, int ci, double t, double dt, double q, int landed);
 void res_wheel_drain(Craft *c, double wheelWork, double dt);
 // Parked or on-rails craft (time warp): power, drills (parked), refinery, fuel cells.
 void res_idle_step(World *w, int ci, double dt);
+// The same over the stretch t0..t1 of an idle craft's path (it need not end at the world time).
+void res_idle_span(World *w, int ci, double t0, double t1);
 
 // SAS target heading (world rotation, rad, 0 = nose up, CCW +) for c->sasMode, or NAN when
 // SAS should only stop the spin (SAS_HOLD, or prograde / retrograde below RES_SAS_MIN_V).

@@ -16,7 +16,8 @@
 #define BLD_SLOT_DAMAGED (-2)
 enum { BM_NONE = 0, BM_CLEAR, BM_SAVE, BM_LOAD, BM_OVERWRITE, BM_REPLACE, BM_MENU, BM_TEAM };   // modal dialogs
 // menu rows (BM_MENU, bld_menu_rect)
-enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_TEAM, BMI_COUNT };   // TEAM: multiplayer only
+enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_TEAM, BMI_COUNT };   // TEAM: multiplayer; alone that row is BMI_PAD
+#define BMI_PAD BMI_TEAM   // single player: tap to pick the launch pad
 #define BLD_STAGE_ROWS_MAX 30   // "+" stops here
 #define BLD_HOLD_S 0.4f         // stage row press-and-hold before it drags
 
@@ -180,6 +181,14 @@ void bld_size_draw(void);
 void bld_size_step(int row, int dir);         // row 0 length/height, 1 width, 2 fill
 void bld_size_set(float w, float h);          // autotest: w = full width
 void bld_size_fill(float fill);               // autotest: 0..1
+
+// builder_paint.c: PAINT mode, the paints replace the part list
+int bld_paint_mode(void);
+void bld_paint_set(int on);
+void bld_paint_btn_rect(float *x, float *y, float *w, float *h);   // view top-left corner
+void bld_paint_update(void);                  // its button, and the paints while on
+void bld_paint_draw_button(void);
+void bld_paint_draw_panel(void);
 
 // builder_top.c / builder_bot.c
 void bld_draw_top(void);

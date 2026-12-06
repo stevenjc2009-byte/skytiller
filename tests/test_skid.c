@@ -97,8 +97,9 @@ TEST(skid_breaks_more_the_faster_it_is) {
                V[k], s.broke, n, s.deep, s.up, s.v);
         if (k == 0) CHECK_MSG(s.broke == 0, "20 m/s broke %d", s.broke);
         else CHECK_MSG(s.broke >= last, "%.0f m/s broke %d, slower %d", V[k], s.broke, last);
-        if (k == 1) CHECK_MSG(s.broke >= 3 && s.broke <= 5, "60 m/s broke %d", s.broke);
-        if (k == 3) CHECK_MSG(s.broke >= 6, "150 m/s broke %d", s.broke);
+        // fewer parts break since ASK-A18 (was 3-5 at 60 m/s, 6 or more at 150)
+        if (k == 1) CHECK_MSG(s.broke >= 1 && s.broke <= 2, "60 m/s broke %d", s.broke);
+        if (k == 3) CHECK_MSG(s.broke >= 3 && s.broke <= 5, "150 m/s broke %d", s.broke);
         if (k == 4) CHECK_MSG(s.broke == n, "250 m/s broke %d", s.broke);
         last = s.broke;
     }

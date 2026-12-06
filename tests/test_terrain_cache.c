@@ -13,8 +13,9 @@ void terrain_debug_use_cache(int on);
 static double pad_dist(int b, double a) {   // metres of arc from the Earth pad centre (else huge)
     double d;
     if (b != BODY_EARTH) return 1e30;
-    d = remainder(a - TERRAIN_PAD_ANGLE, SKY_TAU);
-    return fabs(d) * g_bodies[b].radius;
+    d = remainder(a - TERRAIN_PAD_ANGLE, SKY_TAU) * g_bodies[b].radius;
+    if (d < 0.0 && d > -(TERRAIN_STRIP_LEN + 260.0)) return 0.0;   // the runway beside it is flattened too
+    return fabs(d);
 }
 
 // Every body, 200k scattered angles + a dense 1 cm walk: cached height within 2 cm of the

@@ -238,6 +238,7 @@ static void draw_flags(void) {
 }
 
 static void rt_draw_top(void) {
+    font_set_tall(false);   // debug screen: always normal text
     const World *w = &g_rt.w;
     int i;
     place_camera();
@@ -250,6 +251,7 @@ static void rt_draw_top(void) {
 }
 
 static void rt_draw_bottom(void) {
+    font_set_tall(false);
     int n = draw_count();
     draw_gradient_v(0.0f, 0.0f, (float)BOT_W, (float)TOP_H, RGB(20, 24, 32), RGB(8, 10, 14));
     font_drawf(12.0f, 12.0f, 1.0f, RGB(230, 232, 236), FONT_LEFT, "RENDERTEST %d: %s", g_rt.view,

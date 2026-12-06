@@ -3,12 +3,15 @@
 // the same menu style shows CRAFT DESTROYED with SWITCH TO NEAREST CRAFT (only while another
 // craft survives) / REVERT / BUILDER / MENU. Any button skips the wait before it appears.
 // Multiplayer: the menu stops nothing, has no saving, REVERT or DEBUG, and LEAVE SESSION asks first.
+// The pause menu also has PHOTO beside its rows (photo.h); the D-pad reaches it with RIGHT.
 #include <3ds.h>
 #include <stdio.h>
+#include "death_why.h"
 #include "flight.h"
 #include "debugmenu.h"
 #include "netgame.h"
 #include "netplay.h"
+#include "photo.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/gfx.h"
@@ -18,10 +21,15 @@
 #include "../platform/save.h"
 #include "worldsave_fmt.h"
 #include "../ui/ui.h"
+#include "../core/uiopt.h"
 
 #define BTN_X 60.0f
 #define BTN_W 200.0f
 #define BTN_H 36.0f
+#define PHOTO_X uiopt_mx(264.0f, PHOTO_W)   // beside the rows (left-handed: the left side); pauseSel -1 = PHOTO
+#define PHOTO_Y 6.0f
+#define PHOTO_W 52.0f
+#define PHOTO_H 44.0f
 #define DESTROYED_DELAY 1.5f   // s of watching the wreck before the panel appears (any button skips it)
 #define DESTROYED_GUARD 0.25f  // s after it appears that A is ignored: a mashed staging key must not pick REVERT
 
@@ -131,6 +139,9 @@ static const PauseItem *items(int *n, float *y0) {
 static float pitch(int n) { return n > 8 ? 26.0f : n > 5 ? 29.0f : 44.0f; }
 static float btn_h(int n) { return n > 8 ? 24.0f : n > 5 ? 27.0f : BTN_H; }
 
+// PHOTO is offered by the pause menu, not by the crash panel or the LEAVE question.
+static int has_photo(void) { return g_fl.paused && !s_asking; }
+
 static void switch_nearest(void) {
     World *w = &g_game.world;
     int idx = world_nearest_craft(w);
@@ -210,10 +221,21 @@ void flight_pause_update(void) {
     if (g_fl.pauseSel >= n) g_fl.pauseSel = n - 1;
     // Crash panel: A was likely being mashed (staging) as it appeared; wait for a fresh press.
     if (!g_fl.paused && g_fl.destroyedT < DESTROYED_DELAY + DESTROYED_GUARD) return;
-    if (input_repeat(KEY_DDOWN, 20, 6)) g_fl.pauseSel = (g_fl.pauseSel + 1) % n;
-    if (input_repeat(KEY_DUP, 20, 6)) g_fl.pauseSel = (g_fl.pauseSel + n - 1) % n;
+    if (g_fl.pauseSel < 0) {   // on PHOTO: any other direction goes back to the rows
+        u32 back = uiopt_left() ? KEY_DRIGHT : KEY_DLEFT;   // away from where PHOTO is
+        if (!has_photo() || input_pressed(back | KEY_DUP | KEY_DDOWN)) g_fl.pauseSel = 0;
+    } else {
+        if (input_repeat(KEY_DDOWN, 20, 6)) g_fl.pauseSel = (g_fl.pauseSel + 1) % n;
+        if (input_repeat(KEY_DUP, 20, 6)) g_fl.pauseSel = (g_fl.pauseSel + n - 1) % n;
+        if (has_photo() && input_pressed(uiopt_left() ? KEY_DLEFT : KEY_DRIGHT)) g_fl.pauseSel = -1;
+    }
     if (input_pressed(KEY_A)) {
-        run(it[g_fl.pauseSel].act);
+        if (g_fl.pauseSel < 0) photo_request();
+        else run(it[g_fl.pauseSel].act);
+        return;
+    }
+    if (has_photo() && ui_tap(PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H)) {
+        photo_request();
         return;
     }
     for (i = 0; i < n; i++) {
@@ -246,10 +268,16 @@ void flight_pause_draw_top(void) {
                   : g_game.online ? "GAME IS NOT PAUSED" : "PAUSED");
         if (g_fl.pauseNote[0])
             font_draw(200.0f, 140.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_SHADOW, g_fl.pauseNote);
+        int good;
+        const char *photo = photo_note(&good);
+        if (photo) font_draw(200.0f, 156.0f, 1.0f, good ? UI_GOOD : UI_BAD, FONT_CENTER | FONT_SHADOW, photo);
     } else {
-        ui_panel(98.0f, 92.0f, 204.0f, 56.0f);
+        char why[32];
+        const int known = death_why_line(why, (int)sizeof why);   // what ended it, if we know
+        ui_panel(98.0f, 92.0f, 204.0f, known ? 68.0f : 56.0f);
         font_draw(200.0f, 102.0f, 1.0f, UI_BAD, FONT_CENTER | FONT_BIG, "CRAFT DESTROYED");
-        font_draw(200.0f, 126.0f, 1.0f, UI_DIM, FONT_CENTER, "CHOOSE ON THE TOUCH SCREEN");
+        if (known) font_draw(200.0f, 124.0f, 1.0f, UI_TEXT, FONT_CENTER, why);
+        font_draw(200.0f, known ? 140.0f : 126.0f, 1.0f, UI_DIM, FONT_CENTER, "CHOOSE ON THE TOUCH SCREEN");
     }
 }
 
@@ -273,4 +301,7 @@ void flight_pause_draw_bottom(void) {
     for (i = 0; i < n; i++)
         ui_button(BTN_X, y0 + (float)i * pitch(n), BTN_W, btn_h(n), it[i].icon, it[i].label,
                   UI_ROW | (i == g_fl.pauseSel ? UI_ON : 0));
+    if (has_photo())
+        ui_button(PHOTO_X, PHOTO_Y, PHOTO_W, PHOTO_H, -1, "PHOTO",
+                  photo_busy() ? UI_DISABLED : g_fl.pauseSel < 0 ? UI_ON : 0);
 }

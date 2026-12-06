@@ -32,7 +32,7 @@ static double ion_feed(Craft *c, const PartDef *d, double dt, double *why) {
         *why = gas <= gasNeed * 0.02 ? (double)RES_WHY_NO_GAS : (double)RES_WHY_NO_POWER;
         return 0.0;
     }
-    res_pool_add(c, PC_GAS, -gasNeed * frac);
+    if (!(c->cheat & CHEAT_FUEL)) res_pool_add(c, PC_GAS, -gasNeed * frac);   // debug INFINITE FUEL: kept
     res_pool_add(c, PC_EC, -ecNeed * frac);
     c->ecOut += (float)(ecNeed * frac / dt);   // shows in the HUD power flow
     return frac * thr;
@@ -143,7 +143,7 @@ double physics_engines(Craft *c, double pfrac, double vAir, double dt, double u,
         cap += fmag[i] * (double)d->gimbal * fabs((double)(p->y - c->com.y));
     }
     c->resWhy |= (int)ionWhy << RES_WHY_ION_SHIFT;
-    if (haveLiquid) { // drain tanks proportionally
+    if (haveLiquid && !(c->cheat & CHEAT_FUEL)) { // drain tanks proportionally (not with debug INFINITE FUEL)
         for (i = 0; i < c->nparts; i++) {
             Part *p = &c->parts[i];
             int L = lab[i];

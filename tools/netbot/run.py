@@ -172,7 +172,7 @@ def dock(sab):
     ma, mb = first_merge(la), first_merge(lb)
     tu = None
     for x in lb["L"]:
-        if "undock:" in x:
+        if "undock:" in x or "undock request" in x:   # the rider asks the owner (nb_script.c do_undock)
             tu = float(x.split()[0][2:])
     def at(log, t):
         return min(log["S"], key=lambda r: abs(r[0] - t))[2] if log["S"] else {}

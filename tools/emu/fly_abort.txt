@@ -30,5 +30,8 @@ shot ab_chute
 cmd fstate
 wait 700
 cmd fstate
+# still ~360 m up at about 5.6 m/s: wait for touchdown
+wait 4100
+cmd fstate
 shot ab_down
 quit

@@ -284,3 +284,26 @@ TEST(worldsave_auto_quick_dont_touch_manual_slot) {
     CHECK(g_game.worldSlot == -1);
     CHECK_NEAR(g_game.world.time, 123456.789, 0.0);
 }
+
+// A flight started on a far pad finds the pads standing when it is loaded; one from a pad-less
+// save gets the plain ground it was saved on.
+TEST(worldsave_load_puts_the_pads_back) {
+    static Craft flown;
+    memset(&g_game, 0, sizeof g_game);
+    wsfix_fill(&g_game.world, &flown);
+    g_game.launched = flown;
+    g_game.flightActive = 1;
+    g_game.world.pad = 3;
+    CHECK(worldsave_save(1) == 0);
+    terrain_set_pads(1);
+    g_game.world.pad = 0;
+    CHECK(worldsave_load(1) == 0);
+    CHECK(g_game.world.pad == 3 && terrain_pads() == TERRAIN_MAX_PADS);
+    g_game.world.pad = 0;
+    CHECK(worldsave_save(1) == 0);
+    CHECK(worldsave_load(1) == 0);
+    CHECK(terrain_pads() == 1);
+    terrain_set_pads(1);
+    free(s_file);
+    s_file = NULL;
+}

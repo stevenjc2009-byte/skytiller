@@ -16,6 +16,7 @@
 #include "simint.h"
 #include "resources.h"
 #include "goals.h"
+#include "drive.h"
 
 #define SAS_KILL_TIME 0.3     // s: SAS gimbal tries to stop the spin in this time
 #define SAS_KP 1.5            // 1/s: SAS turn rate per rad of heading error (last bit)
@@ -113,6 +114,7 @@ void physics_step(World *w, int ci, double t, double dt) {
     rin = steer ? (double)c->rotInput : 0.0;
     sasOn = c->sas && steer && powered;
     wheel = powered ? physics_wheel_torque(c) : 0.0;
+    c->tipping = c->handTurn && rin != 0.0 && wheel > 0.0 && b->gm / (R * R) < GRIP_G;
     rcsCap = steer ? res_rcs_torque_cap(c, pfrac) : 0.0;
     alpha = SAS_BRAKE * wheel / (double)c->inertia;
     tgt = sasOn ? res_sas_target(c, t) : (double)NAN;
@@ -164,6 +166,8 @@ void physics_step(World *w, int ci, double t, double dt) {
     v0 = v;
 
     walking = c->kind == CRAFT_ASTRONAUT && c->evaWalkDir != 0;
+    c->driveNow = ci == w->active ? drive_amount(c) : 0.0f;   // rover motor wheels (drive.c): collide pushes with it
+    c->driveTouch = 0;
     nsub = (b->hasSurface && altT < (double)c->halfExtent + NEAR_GROUND + speed * dt) ? 4 : 1;
     hstep = dt / nsub;
     rot = c->rot;
@@ -213,6 +217,7 @@ void physics_step(World *w, int ci, double t, double dt) {
     c->grounded = contacts > 0 || wet > 0;   // afloat counts as down (no rails, no warp, EVA swims)
     c->floating = contacts == 0 && wet > 0;
     res_wheel_drain(c, wheelWork, dt);
+    drive_after_step(w, ci, c->driveTouch, v, dt);
     if (c->kind == CRAFT_ASTRONAUT) eva_ground(c, r, &v, rot, &angv, dt);
     if (contacts > 0) {
         Vec2d e = v2d_norm(r), nb = v2d_norm(nsum);
@@ -227,7 +232,10 @@ void physics_step(World *w, int ci, double t, double dt) {
         // it must stand on something: a craft balancing on one foot is not at rest
         double span = REST_SPAN * (double)c->halfExtent;
         int stands = c->kind == CRAFT_ASTRONAUT || (lo < span && hi > -span);
-        if (flat && stands && !walking && thrust <= 0.0 && slow && fabs(angv) < REST_W) {
+        // feet can rock to and fro from one sub-step to the next (long legs, weight high): that goes
+        // nowhere, so a craft whose attitude did not move over the whole step is not turning either
+        int still = fabs(angv) < REST_W || (contacts > 0 && fabs(rot - c->rot) < REST_W * dt);
+        if (flat && stands && !walking && !c->tipping && c->driveNow == 0.0f && thrust <= 0.0 && slow && still) {
             Vec2d tg = v2d_perp(nb);   // static friction: resting contacts do not slide
             r = v2d_sub(r, v2d_scale(tg, v2d_dot(v2d_sub(r, r0), tg)));
             v = v2d(0.0, 0.0);

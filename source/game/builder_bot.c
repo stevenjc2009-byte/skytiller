@@ -7,6 +7,7 @@
 #include <string.h>
 #include "builder.h"
 #include "game.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
@@ -14,6 +15,7 @@
 #include "../sim/blueprint.h"
 #include "../sim/design_info.h"
 #include "../sim/part_class.h"
+#include "../core/tapmute.h"
 #include "netteam.h"
 #include "worldsave_fmt.h"
 #include "../ui/ui.h"
@@ -24,6 +26,7 @@
 // Button like ui_button but with a scaled icon left of the label (fits short bars).
 void bld_icon_button(float x, float y, float w, float h, int icon, const char *label, int flags) {
     int dis = flags & UI_DISABLED, on = flags & UI_ON;
+    tapmute_add(x, y, w, h, dis);
     int pressed = !dis && ui_touching(x, y, w, h);
     uint32_t fill = pressed ? RGBA(70, 78, 88, 230) : on ? RGBA(84, 62, 34, 225) : UI_PANEL_FILL;
     uint32_t edge = on ? UI_ACCENT : (flags & BTN_GOOD) ? RGBA(120, 210, 130, 150) : UI_PANEL_EDGE;
@@ -36,11 +39,12 @@ void bld_icon_button(float x, float y, float w, float h, int icon, const char *l
         return;
     }
     if (icon >= 0 && label) {   // icon above a tiny label
-        float ih = h - 12.0f;
+        const float th = (float)font_small_h();
+        float ih = h - 4.0f - th;
         if (ih > 18.0f) ih = 18.0f;
         draw_sprite(SHEET_UI, icon, x + w * 0.5f, y + 2.0f + ih * 0.5f, 0.5f, 0.5f, 0.0f,
                     ih / 32.0f, ih / 32.0f, col, false);
-        font_draw(x + w * 0.5f, y + h - 9.0f, 1.0f, col, FONT_CENTER, label);
+        font_draw(x + w * 0.5f, y + h - 1.0f - th, 1.0f, col, FONT_CENTER, label);
         return;
     }
     if (label) font_draw(x + w * 0.5f, y + h * 0.5f, 1.0f, col, FONT_CENTER | FONT_VCENTER, label);
@@ -85,14 +89,15 @@ static void draw_grid_lines(const Camera *cam, float x0, float y0, float x1, flo
 static void draw_view(void) {
     const Craft *bp = &g_game.blueprint;
     const Camera *cam = &g_bld.botCam;
-    const float x0 = BL_VIEW_X, y0 = BL_VIEW_Y, x1 = BL_VIEW_X + BL_VIEW_W, y1 = BL_VIEW_Y + BL_VIEW_H;
+    const float x0 = bl_view_x(), y0 = BL_VIEW_Y, x1 = x0 + BL_VIEW_W, y1 = BL_VIEW_Y + BL_VIEW_H;
     draw_gradient_v(x0, y0, x1 - x0, y1 - y0, RGB(22, 32, 44), RGB(12, 16, 22));
     draw_grid_lines(cam, x0, y0, x1, y1);
     if (bp->nparts) {
         int stMode = g_bld.stageMode && g_bld.selStage >= 0;
         int hiStage = stMode ? g_bld.selStage : g_bld.sel >= 0 ? bp->parts[g_bld.sel].stage : -1;
         craftdraw_set_highlight(g_bld.sel, hiStage);
-        craftdraw_craft(cam, bp, 0.0, CD_LOCAL | (g_bld.sel >= 0 || stMode ? CD_STAGEHUE : 0));
+        int hue = (g_bld.sel >= 0 && !bld_paint_mode()) || stMode;   // no stage tint over the paint
+        craftdraw_craft(cam, bp, 0.0, CD_LOCAL | (hue ? CD_STAGEHUE : 0));
         craftdraw_set_highlight(-1, -1);
         float x, y, w, h;
         if (g_bld.stageMode) {   // selected stage: outlined; stageable parts with no stage: red
@@ -122,6 +127,7 @@ static void draw_view(void) {
     if (bp->nparts) bld_draw_marks(cam);
     bld_draw_tags();
     bld_draw_ghost(cam);   // toasts and every readout are on the top screen
+    bld_paint_draw_button();
     rect_btn(bld_zoom_rect, 0, SPR_UI_ZOOM_IN, NULL, 0);
     rect_btn(bld_zoom_rect, 1, SPR_UI_ZOOM_OUT, NULL, 0);
     float bx, by, bw, bh;   // menu button: three bars
@@ -150,7 +156,7 @@ static void draw_picker(void) {
         draw_panel(x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f,
                    on ? RGBA(84, 62, 34, 200) : RGBA(255, 255, 255, 12),
                    on ? UI_ACCENT : RGBA(255, 255, 255, 26));
-        craftdraw_part_icon(ids[i], x + 5.0f, y + 4.0f, w - 10.0f, h - 8.0f);
+        craftdraw_part_icon(ids[i], x + 5.0f, y + 11.0f, w - 10.0f, h - 14.0f);   // below the size tag
         char tag[8];   // size class, from the part's joint widths (part_class.c)
         part_size_badge(ids[i], tag, (int)sizeof tag);
         float tw = font_width(tag, 1.0f, 0);
@@ -160,9 +166,10 @@ static void draw_picker(void) {
     float m = bl_grid_max_scroll(n);
     if (m > 0.0f) {   // scroll bar + "more" arrows: drag the grid to see the rest
         float track = BL_GRID_H, bar = track * track / (track + m);
-        draw_rect(BL_LEFT_W - 3.0f, BL_GRID_Y, 2.0f, track, RGBA(255, 255, 255, 20));
-        draw_rect(BL_LEFT_W - 3.0f, BL_GRID_Y + (track - bar) * g_bld.scroll / m, 2.0f, bar, UI_ACCENT);
-        float cx = BL_LEFT_W * 0.5f;
+        const float sx = bl_left_x() + BL_LEFT_W - 3.0f;
+        draw_rect(sx, BL_GRID_Y, 2.0f, track, RGBA(255, 255, 255, 20));
+        draw_rect(sx, BL_GRID_Y + (track - bar) * g_bld.scroll / m, 2.0f, bar, UI_ACCENT);
+        float cx = bl_left_x() + BL_LEFT_W * 0.5f;
         if (g_bld.scroll < m - 0.5f) {
             float yb = BL_GRID_Y + BL_GRID_H - 2.0f;
             draw_tri(cx - 7.0f, yb - 6.0f, cx + 7.0f, yb - 6.0f, cx, yb, UI_ACCENT);
@@ -178,21 +185,22 @@ static void draw_picker(void) {
 static void draw_stage_list(void) {
     const Craft *bp = &g_game.blueprint;
     const int n = g_bld.nStages;
+    const float lx = bl_left_x();
     if (n <= 0) {
-        font_draw(BL_LEFT_W * 0.5f, 90.0f, 1.0f, UI_DIM, FONT_CENTER, "NO STAGES");
-        font_draw(BL_LEFT_W * 0.5f, 104.0f, 1.0f, UI_DIM, FONT_CENTER, "TAP + TO ADD ONE");
+        font_draw(lx + BL_LEFT_W * 0.5f, 90.0f, 1.0f, UI_DIM, FONT_CENTER, "NO STAGES");
+        font_draw(lx + BL_LEFT_W * 0.5f, 104.0f, 1.0f, UI_DIM, FONT_CENTER, "TAP + TO ADD ONE");
         return;
     }
     for (int r = 0; r < n; r++) {
         float y = (float)(r * BL_SROW_H) - g_bld.sScroll;
         if (y + BL_SROW_H <= 0.0f || y >= (float)BL_SLIST_H) continue;
         int on = r == g_bld.selStage, drag = on && g_bld.rowDrag;
-        draw_panel(2.0f, y + 1.0f, BL_LEFT_W - 6.0f, BL_SROW_H - 2.0f,
+        draw_panel(lx + 2.0f, y + 1.0f, BL_LEFT_W - 6.0f, BL_SROW_H - 2.0f,
                    drag ? RGBA(110, 80, 40, 240) : on ? RGBA(84, 62, 34, 225) : UI_PANEL_FILL,
                    on ? UI_ACCENT : UI_PANEL_EDGE);
-        font_drawf(14.0f, y + BL_SROW_H * 0.5f, 1.0f, on ? UI_ACCENT : UI_TEXT,
+        font_drawf(lx + 14.0f, y + BL_SROW_H * 0.5f, 1.0f, on ? UI_ACCENT : UI_TEXT,
                    FONT_CENTER | FONT_VCENTER | FONT_BIG, "%d", r + 1);
-        float x = 28.0f;
+        float x = lx + 28.0f;
         int shown = 0, more = 0;
         for (int i = 0; i < bp->nparts; i++) {
             if (bp->parts[i].stage != r) continue;
@@ -203,29 +211,30 @@ static void draw_stage_list(void) {
         }
         char dv[24];   // what this stage can do, under its parts
         design_stage_text(bp, r, r < g_bld.nst ? g_bld.dv[r] : 0.0f, dv, sizeof dv);
-        font_draw(28.0f, y + 16.0f, 1.0f, strcmp(dv, "NO FUEL") ? UI_GOOD : UI_BAD, FONT_LEFT, dv);
+        font_draw(lx + 28.0f, y + 16.0f, 1.0f, strcmp(dv, "NO FUEL") ? UI_GOOD : UI_BAD, FONT_LEFT, dv);
         if (more) font_drawf(x + 1.0f, y + 8.0f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "+%d", more);
-        if (!shown) font_draw(30.0f, y + BL_SROW_H * 0.5f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "EMPTY");
+        if (!shown) font_draw(lx + 30.0f, y + BL_SROW_H * 0.5f, 1.0f, UI_DIM, FONT_LEFT | FONT_VCENTER, "EMPTY");
     }
     float m = bl_stage_max_scroll(n);
     if (m > 0.0f) {
         float track = BL_SLIST_H, bar = track * track / (track + m);
-        draw_rect(BL_LEFT_W - 3.0f, 0.0f, 2.0f, track, RGBA(255, 255, 255, 20));
-        draw_rect(BL_LEFT_W - 3.0f, (track - bar) * g_bld.sScroll / m, 2.0f, bar, UI_ACCENT);
+        draw_rect(lx + BL_LEFT_W - 3.0f, 0.0f, 2.0f, track, RGBA(255, 255, 255, 20));
+        draw_rect(lx + BL_LEFT_W - 3.0f, (track - bar) * g_bld.sScroll / m, 2.0f, bar, UI_ACCENT);
     }
 }
 
 // A placed part dragged over the picker: red tint + bin (letting go deletes it).
 static void draw_delete_zone(void) {
-    draw_rect(0.0f, 0.0f, BL_LEFT_W, BL_SLIST_H, RGBA(190, 36, 36, 120));
-    draw_rect_outline(1.0f, 1.0f, BL_LEFT_W - 2.0f, BL_SLIST_H - 2.0f, 2.0f, UI_BAD);
-    draw_sprite(SHEET_UI, SPR_UI_TRASH, BL_LEFT_W * 0.5f, BL_SLIST_H * 0.5f, 0.5f, 0.5f, 0.0f,
+    const float lx = bl_left_x();
+    draw_rect(lx, 0.0f, BL_LEFT_W, BL_SLIST_H, RGBA(190, 36, 36, 120));
+    draw_rect_outline(lx + 1.0f, 1.0f, BL_LEFT_W - 2.0f, BL_SLIST_H - 2.0f, 2.0f, UI_BAD);
+    draw_sprite(SHEET_UI, SPR_UI_TRASH, lx + BL_LEFT_W * 0.5f, BL_SLIST_H * 0.5f, 0.5f, 0.5f, 0.0f,
                 1.5f, 1.5f, RGB(255, 255, 255), false);
 }
 
 static void draw_bar(void) {
     // the strip under the picker (the view runs down to the screen bottom on the right)
-    draw_rect(0.0f, (float)BL_SLIST_H, BL_LEFT_W + 2.0f, 240.0f - (float)BL_SLIST_H, LEFT_BG);
+    draw_rect(uiopt_mx(0.0f, BL_LEFT_W + 2.0f), (float)BL_SLIST_H, BL_LEFT_W + 2.0f, 240.0f - (float)BL_SLIST_H, LEFT_BG);
     if (g_bld.stageMode) {
         rect_btn(bld_strip_rect, 3, -1, "+", 0);
         rect_btn(bld_strip_rect, 4, -1, "-", g_bld.selStage >= 0 ? 0 : UI_DISABLED);
@@ -253,18 +262,25 @@ static void draw_menu(void) {
         float x, y, w, h;
         bld_menu_rect(k, &x, &y, &w, &h);
         int en = bld_menu_enabled(k);
-        if (k == BMI_TEAM && !en) continue;   // multiplayer only
         int pressed = en && ui_touching(x, y, w, h);
         draw_panel(x, y, w, h, pressed ? RGBA(70, 78, 88, 230) : UI_PANEL_FILL, UI_PANEL_EDGE);
         uint32_t col = en ? UI_TEXT : UI_DIM;
-        if (s_menuIcon[k] >= 0)
-            draw_sprite(SHEET_UI, s_menuIcon[k], x + 13.0f, y + h * 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 0.5f,
+        const char *label = s_menuLabel[k];
+        int icon = s_menuIcon[k];
+        char pad[28];
+        if (k == BMI_PAD && !g_game.online) {   // alone: this row picks the launch pad
+            snprintf(pad, sizeof pad, "LAUNCH PAD: %d", g_game.launchPad + 1);
+            label = pad;
+            icon = SPR_UI_LAUNCH;
+        }
+        if (icon >= 0)
+            draw_sprite(SHEET_UI, icon, x + 13.0f, y + h * 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 0.5f,
                         col, false);
         else {   // FLIP: two arrows apart
             draw_tri(x + 5.0f, y + h * 0.5f, x + 11.0f, y + h * 0.5f - 5.0f, x + 11.0f, y + h * 0.5f + 5.0f, col);
             draw_tri(x + 21.0f, y + h * 0.5f, x + 15.0f, y + h * 0.5f - 5.0f, x + 15.0f, y + h * 0.5f + 5.0f, col);
         }
-        font_draw(x + 28.0f, y + h * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, s_menuLabel[k]);
+        font_draw(x + 28.0f, y + h * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, label);
     }
 }
 
@@ -320,6 +336,7 @@ static void draw_modal(void) {
         bld_modal_rect(k, &x, &y, &w, &h);
         int bad = g_bld.slotParts[k] == BLD_SLOT_DAMAGED;
         int empty = g_bld.slotParts[k] < 0 && !bad;   // BLD_SLOT_DAMAGED is negative too
+        tapmute_add(x, y, w, h, ld && (empty || bad));   // nothing there to load
         draw_panel(x, y, w, h, ui_touching(x, y, w, h) ? RGBA(70, 78, 88, 230) : UI_PANEL_FILL,
                    UI_PANEL_EDGE);
         font_drawf(x + 6.0f, y + 5.0f, 1.0f, empty ? UI_DIM : UI_ACCENT, FONT_LEFT, "%d", k + 1);
@@ -340,8 +357,9 @@ static void draw_modal(void) {
 
 void bld_draw_bottom(void) {
     draw_view();
-    draw_rect(0.0f, 0.0f, BL_LEFT_W + 2.0f, 240.0f, LEFT_BG);
+    draw_rect(uiopt_mx(0.0f, BL_LEFT_W + 2.0f), 0.0f, BL_LEFT_W + 2.0f, 240.0f, LEFT_BG);
     if (g_bld.stageMode) draw_stage_list();
+    else if (bld_paint_mode()) bld_paint_draw_panel();
     else draw_picker();
     bld_size_draw();
     if (g_bld.carrying && g_bld.overDel) draw_delete_zone();

@@ -240,10 +240,7 @@ void planetdraw_world(const Camera *cam, double t, int focus, float sw, float sh
         }
     }
     draw_sky(&v, fb, skyT, upCos, night);
-    float starA = (float)smoothstepd(0.55, 0.92, (double)skyT);
-    // Stars come out only once the sky is mostly dark, not in a low-Sun blue sky.
-    float starN = 0.95f * (float)smoothstepd(0.5, 0.9, (double)night);
-    if (starN > starA) starA = starN;
+    float starA = pd_star_alpha(focus, skyT, night);
     if (starA > 0.03f) {
         double sunPx = dist[BODY_SUN] * (double)cam->scale;
         float srad = (float)g_bodies[BODY_SUN].radius * cam->scale;

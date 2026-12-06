@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include "flight.h"
 #include "netplay.h"
+#include "undock_pick.h"
 #include "../platform/log.h"
 #include "../sim/dock.h"
 #include "../sim/dock_fuel.h"
@@ -34,6 +35,7 @@ void flight_act_undock(void) {
     int other;
     if (!flight_active_ok()) return;
     if (netplay_locked()) { netplay_set_warp(w, 0); return; }
+    if (undock_pick_start(w->active)) return;   // multiplayer, three or more ships: choose the pair
     other = world_undock(w, w->active, -1);
     if (other < 0) {
         flight_msg("NOT DOCKED", UI_DIM);

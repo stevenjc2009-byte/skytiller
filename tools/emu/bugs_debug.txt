@@ -1,12 +1,9 @@
 # DEBUG MENU CLEAN DEBRIS: settings DEBUG MENU on, 3 debris crafts, pause > DEBUG > CLEAN, then settings back OFF.
 wait 90
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press DDOWN
-press DDOWN
-wait 6
-press A
-wait 20
 press DDOWN
 press DDOWN
 press DDOWN
@@ -45,6 +42,7 @@ shot bugs_debug_cleaned_again
 cmd fstate
 cmd scene settings
 wait 20
+press DDOWN
 press DDOWN
 press DDOWN
 press DDOWN

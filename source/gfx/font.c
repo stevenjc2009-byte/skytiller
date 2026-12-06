@@ -1,5 +1,6 @@
 // font.c - see font.h
 #include "font.h"
+#include "../core/uiopt.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -10,6 +11,21 @@
 #define GLYPHS 95   // ASCII 32..126; large set starts at index 95
 
 static const uint32_t s_shadow = RGBA(0, 0, 0, 180);   // black, 70% alpha
+
+#define TALL_BASE (2 * GLYPHS)
+
+static bool s_tall;
+
+bool font_set_tall(bool on)
+{
+    const bool was = s_tall;
+    s_tall = on;
+    return was;
+}
+int font_small_h(void) { return s_tall ? FONT_TALL_H : FONT_SMALL_H; }
+
+// Only unscaled small text has a tall form.
+static bool is_tall(float scale, int flags) { return s_tall && !(flags & FONT_BIG) && scale == 1.0f; }
 
 static float cell_w(int flags) { return (flags & FONT_BIG) ? FONT_BIG_W : FONT_SMALL_W; }
 static float cell_h(int flags) { return (flags & FONT_BIG) ? FONT_BIG_H : FONT_SMALL_H; }
@@ -38,7 +54,7 @@ float font_height(const char *str, float scale, int flags)
     int lines = 1;
     for (const char *p = str; p && *p; p++)
         if (*p == '\n') lines++;
-    return (float)lines * cell_h(flags) * scale;
+    return (float)lines * (is_tall(scale, flags) ? (float)FONT_TALL_H : cell_h(flags)) * scale;
 }
 
 // Draws one pass of the text at an offset in one colour.
@@ -47,8 +63,9 @@ static void draw_pass(float x0, float y0, float scale, uint32_t color, int flags
 {
     C2D_SpriteSheet sheet = gfx_sheet(SHEET_FONT);
     int have = sheet ? (int)C2D_SpriteSheetCount(sheet) : 0;
-    int base = (flags & FONT_BIG) ? GLYPHS : 0;
-    float cw = cell_w(flags) * scale, ch = cell_h(flags) * scale;
+    bool tall = is_tall(scale, flags);
+    int base = (flags & FONT_BIG) ? GLYPHS : tall ? TALL_BASE : 0;
+    float cw = cell_w(flags) * scale, ch = (tall ? (float)FONT_TALL_H : cell_h(flags)) * scale;
     float y = y0;
     const char *p = str;
     while (*p) {
@@ -80,7 +97,9 @@ static void draw_pass(float x0, float y0, float scale, uint32_t color, int flags
 void font_draw(float x, float y, float scale, uint32_t color, int flags, const char *str)
 {
     if (!str || !*str) return;
+    color = uiopt_ink(color);
     if (flags & FONT_VCENTER) y -= font_height(str, scale, flags) * 0.5f;
+    else if (is_tall(scale, flags)) y -= 1.0f;   // grows evenly above and below
     if (scale == floorf(scale)) y = floorf(y + 0.5f);
     // Shadow alpha follows the text alpha so faded text fades whole.
     uint32_t sa = ((s_shadow >> 24) * (color >> 24)) / 255u;

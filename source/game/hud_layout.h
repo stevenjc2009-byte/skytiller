@@ -24,7 +24,8 @@
 #define HUD_RX 262
 #define HUD_RW 135
 #define HUD_CRAFT_Y 3
-#define HUD_CRAFT_H 44
+#define HUD_CRAFT_H 54                  // rockets: with the TWR / DV row
+#define HUD_EVA_H 44
 #define HUD_ORB_Y 191                   // flying: 4 rows
 #define HUD_ORB_H 46
 #define HUD_LAND_Y 217                  // landed: one line
@@ -53,11 +54,11 @@
 
 // other player (multiplayer, nethud.c): its line sits in the right column between the craft and orbit panels
 #define HUD_NET_X 262
-#define HUD_NET_Y 51
+#define HUD_NET_Y 61
 #define HUD_NET_W 135
 #define HUD_NET_MAXH 66                 // 6 rows of HUD_ROW + padding; the orbit panel starts at 191
 #define HUD_RACE_X 262                  // multiplayer race, two rows, below the other player's line
-#define HUD_RACE_Y 120
+#define HUD_RACE_Y 130
 #define HUD_RACE_W 135
 #define HUD_RACE_H 26
 #define MAP_NET_X 264                   // same, two rows, on the map's top screen

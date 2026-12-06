@@ -52,7 +52,7 @@ static int tags(Tag *t) {
         g->root = r;
         g->px = c.x;
         g->py = c.y;
-        g->x = left ? BL_VIEW_X + 2.0f : BL_VIEW_X + BL_VIEW_W - TAG_W - 2.0f;
+        g->x = bl_view_x() + (left ? 2.0f : BL_VIEW_W - TAG_W - 2.0f);
         g->y = c.y - TAG_H * 0.5f;
         if (g->y < TAG_TOP) g->y = TAG_TOP;
         if (g->y > TAG_LOW) g->y = TAG_LOW;
@@ -83,7 +83,7 @@ void bld_draw_tags(void) {
     if (g_bld.carrying) return;
     for (int k = 0, n = tags(t); k < n; k++) {
         float x = t[k].x, y = t[k].y, mid = y + TAG_H * 0.5f;
-        int left = x < BL_VIEW_X + 10.0f;
+        int left = x < bl_view_x() + 10.0f;
         float ex = left ? x + TAG_W : x, py = t[k].py;
         if (py > TAG_TOP && py < 212.0f && (left ? t[k].px > ex : t[k].px < ex))
             draw_line(ex, mid, t[k].px, py, 1.0f, UI_BAD);

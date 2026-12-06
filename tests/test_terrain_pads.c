@@ -7,7 +7,8 @@
 #include "terrain_hash.h"
 #include "sim/terrain.h"
 
-#define HASH_ONE_PAD 0x159325cfef58adfaull   // terrain_pad_hash() taken from the code before this change
+#define HASH_ONE_PAD 0x892cceffb132932bull   // terrain_pad_hash() with the runway (ASK-A11); 0x159325cfef58adfaull before it,
+                                             // which TERRAIN_STRIP_LEN 40 (no runway) still gives
 
 static double metres(double ang_diff) { return ang_diff * g_bodies[BODY_EARTH].radius; }
 

@@ -4,13 +4,10 @@
 # transfer, burns, closes in, lines the ports up and docks. Pictures of the map button, the two
 # lists (greyed reasons), a switch of flyer, mid-approach and DOCKED; dockstate / apstate logs.
 wait 90
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press DDOWN
-press DDOWN
-wait 6
-press A
-wait 20
 press DDOWN
 press DDOWN
 press DDOWN

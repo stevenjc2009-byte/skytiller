@@ -7,14 +7,16 @@
 #include "terrain.h"
 #include "simint.h"
 #include "wheel.h"
+#include "aero_pod.h"
+#include "drive.h"
 
 #define HARD_W 30.0      // rad/s natural frequency of a hard contact point
 #define HARD_ZETA 0.5
 #define FOOT_W 45.0      // stiff feet: at rest they sink < 2 cm on every body (W=10 sank 10 cm on Earth)
 #define FOOT_ZETA 2.0    // overdamped: legs soak up a touchdown without hopping
-// Feet on a tiny moon hold on to the ground: below GRIP_G a foot within GRIP_REACH resists being lifted,
-// or the craft would tip over long before gravity could pull it back. Engines and RCS let go.
-#define GRIP_G 0.05      // m/s^2 (Phobos 0.0057, Deimos 0.003, the next one is the Moon's 1.62)
+// Feet on a tiny moon hold on to the ground: below GRIP_G (collide.h) a foot within GRIP_REACH resists
+// being lifted, or the craft would tip over long before gravity could pull it back. Engines, RCS and the
+// player's own wheel input let go.
 #define GRIP_REACH 0.05  // m
 #define GRIP_A 30.0      // m/s^2: the most one foot pulls, per kg it holds
 #define GRIP_TURN 4.0    // 1/s: how fast it stops the craft turning up and over the foot
@@ -24,9 +26,12 @@
 #define CRASH_TANG 0.25  // a skid along the ground counts this much of its speed as impact
 // One crash breaks only the parts that were hit hardest: CRASH_FEW plus one for every (v / CRASH_V)^2.
 // The rest of the craft is stopped whole. A hit of CRASH_ALL or more breaks everything it reaches.
-#define CRASH_FEW 2
-#define CRASH_V 15.0     // m/s
-#define CRASH_ALL 60.0   // m/s
+#define CRASH_FEW 1
+#define CRASH_V 20.0     // m/s
+#define CRASH_ALL 80.0   // m/s
+// Every spring is sized to carry the whole craft by itself. With more than this many on the ground at
+// once (a long ship lying flat) they share the push, or the ship would be flung back into the air.
+#define CONTACT_MANY 8
 #define STOP_PASSES 16
 #define STOP_EVEN 0.001  // m/s: a pass that changes less than this is the last
 #define STOP_SLOP 0.02   // m an over-hit part may stay in the ground ...
@@ -153,6 +158,12 @@ static int contact_point(CCtx *x, int pi, Vec2f lp, int k) {
         double rt = v2d_cross(d, v2d_perp(n));
         double mt = 1.0 / (1.0 / (double)x->c->mass + rt * rt / (double)x->c->inertia);
         ft = clampd(-mt * FRIC_RATE * vt, -flim, flim);
+    }
+    if (k == 5 && pen > 0.0 && drive_motor(p)) {   // a motor wheel pushes along the ground (drive.c)
+        double push = drive_push(x->c, p, -vt);       // "right" of the ground is -perp(n)
+        if (push != 0.0) ft = clampd(ft - clampd(push, -DRIVE_GRIP * fabs(fn), DRIVE_GRIP * fabs(fn)),
+                                     -FRIC_MU * fabs(fn), FRIC_MU * fabs(fn));
+        x->c->driveTouch++;
     }
     f = v2d_add(v2d_scale(n, fn), v2d_scale(v2d_perp(n), ft));
     x->out->force = v2d_add(x->out->force, f);
@@ -284,6 +295,21 @@ static void break_hardest(CCtx *x) {
     x->out->hard += m;
 }
 
+// ASK-A5: every pod of the craft breaks (aero_pod_hard_fall), a fall at down m/s.
+static void break_pods(CCtx *x, double down) {
+    Craft *c = x->c;
+    int i;
+    for (i = 0; i < c->nparts; i++) {
+        Part *p = &c->parts[i];
+        if (!part_alive(p) || g_parts[p->def].kind != PK_POD) continue;
+        p->state |= PS_DESTROYED;
+        c->needSplit = 1;
+        collide_crash_left(x->w, c, down, 0);   // death_why: this was the ground
+        world_push_event(x->w, EV_EXPLODE, v2d_add(body_pos(x->body, x->w->time), x->r), c->vel,
+                         part_w(p) > part_h(p) ? part_w(p) : part_h(p), x->ci, p->def);
+    }
+}
+
 void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double angv,
                       int checkImpacts, double gRef, ContactOut *out) {
     CCtx x;
@@ -313,7 +339,7 @@ void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double ang
     x.gRef = gRef;
     x.checkImpacts = checkImpacts;
     x.out = out;
-    x.grip = g_bodies[c->soi].gm / v2d_dot(r, r) < GRIP_G && c->thrustNow <= 0.0f;
+    x.grip = g_bodies[c->soi].gm / v2d_dot(r, r) < GRIP_G && c->thrustNow <= 0.0f && !c->tipping;
     x.nhard = 0;
     x.vmax2 = 0.0;
     for (i = 0; i < c->nparts; i++) {
@@ -332,7 +358,17 @@ void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double ang
         if (k < 4) continue;
         if (g_parts[p->def].kind == PK_LEGS && p->anim > 0.01f) contact_point(&x, i, part_leg_foot(p), 4);
     }
-    if (x.nhard) break_hardest(&x);
+    if (out->contacts > CONTACT_MANY) {
+        double share = (double)CONTACT_MANY / (double)out->contacts;
+        out->force = v2d_scale(out->force, share);
+        out->torque *= share;
+    }
+    {   // asked before anything breaks: without its shield the craft is no capsule any more
+        double down = -v2d_dot(v, r) / v2d_len(r);
+        int fall = checkImpacts && (out->contacts || x.nhard) && aero_pod_hard_fall(c, down);
+        if (x.nhard) break_hardest(&x);
+        if (fall) break_pods(&x, down);
+    }
     {   // parts that broke together never push the craft back up
         double k = v2d_len(out->imp), lim = (double)c->mass * v2d_len(v);
         if (k > lim) {

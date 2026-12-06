@@ -114,6 +114,7 @@ void timing_draw_overlay(float x, float y)
 {
     // Narrow (15 chars x 3 lines) so it fits the flight HUD's top gap (x 140-260) and the
     // builder's middle column without covering the panels beside them.
+    const bool was = font_set_tall(false);   // its box is sized for the normal font
     draw_rect(x - 2, y - 2, TIMING_OVERLAY_W, timing_overlay_h(), RGBA(0, 0, 0, 150));
     font_drawf(x, y, 1.0f, RGB(160, 255, 160), FONT_LEFT,
                "%4.1ffps %4.1fms\nmax%4.1f %dobj\n%dfps %s%s",
@@ -123,4 +124,5 @@ void timing_draw_overlay(float x, float y)
     if (limit_total(LIM_DRAW) + limit_total(LIM_FX) > 0)   // a pool / budget limit was hit
         font_drawf(x, y + TIMING_OVERLAY_H - 2.0f, 1.0f, RGB(255, 120, 100), FONT_LEFT,
                    "LIM d%u f%u", limit_total(LIM_DRAW), limit_total(LIM_FX));
+    font_set_tall(was);
 }

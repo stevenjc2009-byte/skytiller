@@ -21,7 +21,7 @@ release CPAD_RIGHT
 wait 10
 shot goal_tu_4_turn2
 cmd alt 20000
-cmd vel -700 700
+cmd vel -700 450
 wait 20
 shot goal_tu_5_turn
 cmd alt 33000
@@ -70,6 +70,9 @@ press A
 wait 60
 press A
 wait 60
+# SAS is still RETRO from step 12: tap it off so the shield step shows
+touch 65 66 2
+wait 20
 shot goal_tu_16_shield
 touch 157 66 2
 wait 20

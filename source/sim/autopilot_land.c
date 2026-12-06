@@ -231,6 +231,8 @@ int ap_start_land(Autopilot *ap, const World *w) {
     la->bestCost = 1e30;
     la->sub = o.rp <= la->rLow + 50.0 ? LD_COAST : LD_PLAN;
     if (la->air == 0 && g_bodies[c->soi].gm / (la->rLow * la->rLow) < 0.1) la->sub = LD_BRAKE;   // a tiny moon: stop and go straight down
+    why = ap_land_power(w, c, &o, la);
+    if (why) { ap_abort(ap, why); return 0; }
     ap_set_phase(ap, w, AP_LAND);
     return 1;
 }

@@ -71,3 +71,21 @@ TEST(rocks_sample) {
     CHECK(rock_sample(0.9, 1.0, 0.1, 11) < 0.0);
     CHECK(rock_sample(2.1, 1.0, 0.1, 11) < 0.0);
 }
+
+// The runway beside the pad (ASK-A11) is kept clear of rocks too; rocks lie just past it again.
+TEST(rocks_clear_of_runway) {
+    long long N = rock_slots(g_bodies[BODY_EARTH].radius), pad = N / 4;
+    double R = g_bodies[BODY_EARTH].radius;
+    int on = 0, past = 0;
+    for (long long k = pad - 3000; k <= pad; k++) {
+        Rock r[ROCK_PER];
+        int n = rock_slot(BODY_EARTH, k, r);
+        for (int i = 0; i < n; i++) {
+            double d = (TERRAIN_PAD_ANGLE - r[i].ang) * R;
+            on += d > 0.0 && d < TERRAIN_STRIP_LEN + 20.0;
+            past += d > TERRAIN_STRIP_LEN + 200.0;
+        }
+    }
+    CHECK_MSG(on == 0, "%d rocks on the runway", on);
+    CHECK(past > 0);
+}

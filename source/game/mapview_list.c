@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include "mapview_int.h"
 #include "nethud_map.h"
+#include "worldsave_fmt.h"
+#include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../platform/input.h"
 #include "../sim/bodies.h"
@@ -27,6 +29,10 @@ static int s_which, s_top, s_lastSel = -1;
 static int s_rank, s_rankSel = -1;           // NEAREST: rank picked last and the craft it gave
 static int s_lDrag, s_lMoved, s_ly, s_lyLast; // finger on the craft list
 static float s_h;                            // height of the body list
+
+// LEFT-HANDED: the whole panel moves to the other side (rows and buttons keep their order).
+// Every x below is a right-handed one plus off().
+static float off(void) { return uiopt_mx(PX, PW) - PX; }
 
 static float body_rows(int *list, int *n) {
     *n = mv_cycle_list(g_map.cycleHome, list);
@@ -52,12 +58,13 @@ void mv_list_block(void) {
     int list[BODY_COUNT], n;
     if (s_which == MV_LIST_NONE) return;
     body_rows(list, &n);
-    mv_label_block(PX, s_which == MV_LIST_CRAFTS ? PY_C : PY_B, PX + PW, MV_BAR_Y);
+    mv_label_block(PX + off(), s_which == MV_LIST_CRAFTS ? PY_C : PY_B, PX + off() + PW, MV_BAR_Y);
 }
 
 int mv_list_hit(int x, int y) {
     int list[BODY_COUNT], n;
-    if (s_which == MV_LIST_NONE || (float)x >= PX + PW || (float)y >= MV_BAR_Y - 2.0f) return 0;
+    float edge = (float)(uiopt_left() ? (int)MV_W - 1 - x : x);   // from the side the panel is on
+    if (s_which == MV_LIST_NONE || edge >= PX + PW || (float)y >= MV_BAR_Y - 2.0f) return 0;
     if (s_which == MV_LIST_CRAFTS) return (float)y >= PY_C;
     body_rows(list, &n);
     return (float)y >= PY_B;
@@ -109,10 +116,10 @@ static void crafts_update(World *w) {
     MapState *m = &g_map;
     int idx[WORLD_MAX_CRAFTS], n = craft_rows(w, idx), cur = pos_of(idx, n, m->sel), tx = input_touch_x(),
         ty = input_touch_y();
-    const float list[4] = { LX, ROW0, LW + 6.0f, RH * (float)ROWS };
-    if (n > 0 && ui_tap(k_cb[0][0], k_cb[0][1], k_cb[0][2], k_cb[0][3])) pick(w, idx[cur < 0 ? 0 : (cur + n - 1) % n]);
-    if (n > 0 && ui_tap(k_cb[2][0], k_cb[2][1], k_cb[2][2], k_cb[2][3])) pick(w, idx[(cur + 1) % n]);
-    if (ui_tap(k_cb[1][0], k_cb[1][1], k_cb[1][2], k_cb[1][3])) {
+    const float list[4] = { LX + off(), ROW0, LW + 6.0f, RH * (float)ROWS };
+    if (n > 0 && ui_tap(k_cb[0][0] + off(), k_cb[0][1], k_cb[0][2], k_cb[0][3])) pick(w, idx[cur < 0 ? 0 : (cur + n - 1) % n]);
+    if (n > 0 && ui_tap(k_cb[2][0] + off(), k_cb[2][1], k_cb[2][2], k_cb[2][3])) pick(w, idx[(cur + 1) % n]);
+    if (ui_tap(k_cb[1][0] + off(), k_cb[1][1], k_cb[1][2], k_cb[1][3])) {
         int rank = m->sel == s_rankSel ? s_rank + 1 : 0, i = nearest(w, idx, n, rank);
         if (i >= 0) { pick(w, i); s_rank = rank; s_rankSel = m->sel; }
     }
@@ -140,7 +147,7 @@ static void bodies_update(void) {
     int list[BODY_COUNT], n, i;
     float y0 = body_rows(list, &n);
     for (i = 0; i < n; i++)
-        if (ui_tap(LX, y0 + RH * (float)i, LW, RH)) {
+        if (ui_tap(LX + off(), y0 + RH * (float)i, LW, RH)) {
             mv_set_focus(list[i]);
             mv_nav_set(list[i]);   // and show NAVIGATE TO that body
             mv_list_set(MV_LIST_NONE);
@@ -157,14 +164,15 @@ void mv_list_update(World *w, int own) {
 static void bodies_draw(void) {
     int list[BODY_COUNT], n, i;
     float y0 = body_rows(list, &n);
-    draw_rect(PX, PY_B, PW, s_h, RGB(14, 17, 24));   // solid: orbits must not show through the list
-    ui_panel(PX, PY_B, PW, s_h);
-    font_draw(LX + 4.0f, PY_B + 6.0f, 1.0f, UI_ACCENT, 0, "BODIES");
+    float lx = LX + off();
+    draw_rect(PX + off(), PY_B, PW, s_h, RGB(14, 17, 24));   // solid: orbits must not show through the list
+    ui_panel(PX + off(), PY_B, PW, s_h);
+    font_draw(lx + 4.0f, PY_B + 6.0f, 1.0f, UI_ACCENT, 0, "BODIES");
     for (i = 0; i < n; i++) {
         float y = y0 + RH * (float)i;
         int isF = list[i] == g_map.focus;
-        if (isF) draw_rect(LX, y, LW, RH - 1.0f, RGBA(120, 170, 255, 50));
-        font_draw(LX + 12.0f, y + 3.0f, 1.0f, isF ? RGB(170, 205, 255) : UI_TEXT, 0, mv_upper(g_bodies[list[i]].name));
+        if (isF) draw_rect(lx, y, LW, RH - 1.0f, RGBA(120, 170, 255, 50));
+        font_draw(lx + 12.0f, y + 3.0f, 1.0f, isF ? RGB(170, 205, 255) : UI_TEXT, 0, mv_upper(g_bodies[list[i]].name));
     }
 }
 
@@ -173,30 +181,35 @@ static void crafts_draw(const World *w) {
     int idx[WORLD_MAX_CRAFTS], n = craft_rows(w, idx), r, act = mv_craft_ok(w, w->active);
     char b[24];
     uint32_t rowCol, ownCol;
+    float lx = LX + off();
     for (r = 0; r < ROWS && s_top + r < n; r++) {
         int i = idx[s_top + r], isSel = i == m->sel;
         const Craft *c = &w->crafts[i];
         float y = ROW0 + RH * (float)r;
-        if (isSel) draw_rect(LX, y, LW, RH - 1.0f, RGBA(255, 168, 64, 55));
+        if (isSel) draw_rect(lx, y, LW, RH - 1.0f, RGBA(255, 168, 64, 55));
         if (i == w->active)   // drawn marker for the craft in control
-            draw_tri(LX + 3.0f, y + 3.0f, LX + 3.0f, y + 11.0f, LX + 9.0f, y + 7.0f, UI_ACCENT);
-        snprintf(b, sizeof b, "%.13s", c->name);   // leaves room for the distance
+            draw_tri(lx + 3.0f, y + 3.0f, lx + 3.0f, y + 11.0f, lx + 9.0f, y + 7.0f, UI_ACCENT);
+        {
+            char nm[16];
+            wsfmt_display_name(nm, (int)sizeof nm, c->name, "CRAFT");
+            snprintf(b, sizeof b, "%.13s", nm);   // leaves room for the distance
+        }
         rowCol = isSel ? UI_ACCENT : c->kind == CRAFT_DEBRIS ? UI_DIM : UI_TEXT;
         if (nethud_list_label(c, b, (int)sizeof b, &ownCol) && !isSel) rowCol = ownCol;   // N8: other player's craft
-        font_draw(LX + 12.0f, y + 3.0f, 1.0f, rowCol, 0, b);
+        font_draw(lx + 12.0f, y + 3.0f, 1.0f, rowCol, 0, b);
         if (act && i != w->active) {   // distance from the active craft
             mv_fmt_dist(b, sizeof b, v2d_len(v2d_sub(c->pos, w->crafts[w->active].pos)));
-            font_draw(LX + LW - 2.0f, y + 3.0f, 1.0f, UI_DIM, FONT_RIGHT, b);
+            font_draw(lx + LW - 2.0f, y + 3.0f, 1.0f, UI_DIM, FONT_RIGHT, b);
         }
     }
     if (n > ROWS) {   // scroll bar
         float h = RH * (float)ROWS, th = h * (float)ROWS / (float)n;
-        draw_rect(LX + LW + 2.0f, ROW0, 3.0f, h, RGBA(255, 255, 255, 30));
-        draw_rect(LX + LW + 2.0f, ROW0 + h * (float)s_top / (float)n, 3.0f, th, RGBA(255, 190, 110, 170));
+        draw_rect(lx + LW + 2.0f, ROW0, 3.0f, h, RGBA(255, 255, 255, 30));
+        draw_rect(lx + LW + 2.0f, ROW0 + h * (float)s_top / (float)n, 3.0f, th, RGBA(255, 190, 110, 170));
     }
-    if (n == 0) font_draw(LX + LW * 0.5f, ROW0 + 20.0f, 1.0f, UI_DIM, FONT_CENTER, "NO CRAFT");
+    if (n == 0) font_draw(lx + LW * 0.5f, ROW0 + 20.0f, 1.0f, UI_DIM, FONT_CENTER, "NO CRAFT");
     for (r = 0; r < 3; r++)
-        ui_button(k_cb[r][0], k_cb[r][1], k_cb[r][2], k_cb[r][3], -1, k_cbLab[r],
+        ui_button(k_cb[r][0] + off(), k_cb[r][1], k_cb[r][2], k_cb[r][3], -1, k_cbLab[r],
                   n > (r == 1 ? 1 : 0) && (r != 1 || act) ? 0 : UI_DISABLED);
 }
 
@@ -205,9 +218,9 @@ void mv_list_draw(const World *w) {
     char b[24];
     if (s_which == MV_LIST_NONE) return;
     if (s_which == MV_LIST_BODIES) { bodies_draw(); return; }
-    draw_rect(PX, PY_C, PW, MV_BAR_Y - 2.0f - PY_C, RGB(14, 17, 24));
-    ui_panel(PX, PY_C, PW, MV_BAR_Y - 2.0f - PY_C);
+    draw_rect(PX + off(), PY_C, PW, MV_BAR_Y - 2.0f - PY_C, RGB(14, 17, 24));
+    ui_panel(PX + off(), PY_C, PW, MV_BAR_Y - 2.0f - PY_C);
     snprintf(b, sizeof b, "CRAFTS %d", craft_rows(w, idx));
-    font_draw(LX + 4.0f, PY_C + 6.0f, 1.0f, UI_ACCENT, 0, b);
+    font_draw(LX + off() + 4.0f, PY_C + 6.0f, 1.0f, UI_ACCENT, 0, b);
     crafts_draw(w);
 }

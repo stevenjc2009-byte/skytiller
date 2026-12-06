@@ -1,11 +1,7 @@
 # baseline: fps overlay on + flight pad, zoomed
 wait 90
-press A
-wait 20
-press DDOWN
-press DDOWN
-wait 6
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press A
 wait 8

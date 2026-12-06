@@ -31,6 +31,8 @@ void craftdraw_set_highlight(int partIndex, int stage);  // -1 = none
 // One part sprite at a world/local point (builder drag ghost, picker). `ok`
 // 0 tints it red. rot in world radians.
 void craftdraw_part(const Camera *cam, int def, Vec2d at, double rot, int flip, int ok, uint32_t alpha);
+// The paint (paint.h) of the parts craftdraw_part draws from now on; 0 = none.
+void craftdraw_ghost_paint(uint8_t paint);
 // Part icon fitted into a box (picker grid, bottom screen). Pixels.
 void craftdraw_part_icon(int def, float x, float y, float boxW, float boxH);
 

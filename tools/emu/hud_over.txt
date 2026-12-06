@@ -1,11 +1,7 @@
 # hud_over: fps overlay ON (settings), flight with long messages, zoom in/out pictures, pause button
 wait 90
-press A
-wait 20
-press DDOWN
-press DDOWN
-wait 6
-press A
+# by name: the title menu gained rows
+cmd scene settings
 wait 20
 press A
 wait 8

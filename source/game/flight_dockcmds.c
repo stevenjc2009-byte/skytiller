@@ -2,6 +2,8 @@
 // used from scripts as `cmd TEXT`:
 //   dockcraft              launch ship A: pod1 / 1 m docking port on the nose / tank 1x2 / Wren
 //                          (then `cmd orbit Earth 300000` puts it in orbit)
+//   dockhub                the same ship with a second port under the tank in place of the engine
+//   dockwait N SECONDS     hold the script until a craft holds N docked pairs (or SECONDS passed)
 //   dockspawn GAP V [LAT TURN] [CREW]   ship B (pod3 / port / tank 1x1 / Wren) nose to nose
 //                          with the active craft: faces GAP m apart, LAT m to the side, TURN
 //                          deg off facing, closing at V m/s, CREW aboard (default 1)
@@ -22,20 +24,20 @@
 #include "../sim/dock.h"
 #include "../sim/simint.h"
 
-static void ship(Craft *bp, int pod, int tank, const char *name) {
+static void ship(Craft *bp, int pod, int tank, int tail, const char *name) {
     int p, t;
     blueprint_clear(bp);
     p = blueprint_place_root(bp, pod);
     blueprint_attach(bp, P_DOCK_1, p, ATT_TOP, 0.0f, 0);
     t = blueprint_attach(bp, tank, p, ATT_BOTTOM, 0.0f, 0);
-    blueprint_attach(bp, P_ENG_WREN, t, ATT_BOTTOM, 0.0f, 0);
+    blueprint_attach(bp, tail, t, ATT_BOTTOM, 0.0f, 0);
     blueprint_autostage(bp);
     snprintf(bp->name, sizeof bp->name, "%s", name);
 }
 
-static void dock_craft(void) {
+static void dock_craft(int tail) {
     char msg[48];
-    ship(&g_game.blueprint, P_POD1, P_TANK_1x2, "DOCK A");
+    ship(&g_game.blueprint, P_POD1, P_TANK_1x2, tail, "DOCK A");
     snprintf(g_game.bpName, sizeof g_game.bpName, "%s", g_game.blueprint.name);
     if (!blueprint_validate(&g_game.blueprint, msg, (int)sizeof msg) || game_launch(msg, (int)sizeof msg) != 0) {
         log_printf("dcmd: dockcraft failed: %s", msg);
@@ -50,7 +52,7 @@ static int find_port(const Craft *c) {
     Vec2f t, n;
     int i;
     for (i = 0; i < c->nparts; i++)
-        if (dock_face(c, i, &t, &n)) return i;
+        if (!dock_is_docked(c, i) && dock_face(c, i, &t, &n)) return i;   // the first free port
     return -1;
 }
 
@@ -62,7 +64,7 @@ static void dock_spawn(double gap, double v, double lat, double turnDeg, int cre
     Vec2d fa, axis, side, fb;
     int ib, pa, pb;
     if (!flight_active_ok()) return;
-    ship(&bp, P_POD3, P_TANK_1x1, "DOCK B");
+    ship(&bp, P_POD3, P_TANK_1x1, P_ENG_WREN, "DOCK B");
     blueprint_spawn(&bp, &cb, w->time, 0, 0);
     ib = world_add_craft(w, &cb);
     if (ib < 0) { log_printf("dcmd: dockspawn: no slot"); return; }
@@ -128,10 +130,29 @@ static void dock_state(void) {
     }
 }
 
+static int s_waitPairs, s_waitFrames;
+
+static bool dock_wait(void) {
+    int i, best = 0;
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++)
+        if (g_game.world.crafts[i].alive && dock_pairs(&g_game.world.crafts[i]) > best)
+            best = dock_pairs(&g_game.world.crafts[i]);
+    if (best != s_waitPairs && --s_waitFrames > 0) return true;
+    log_printf("dcmd: dockwait done pairs=%d frames left %d", best, s_waitFrames);
+    autotest_set_hold(NULL);
+    return false;
+}
+
 static bool dock_cmd(const char *t) {
     double gap = 0.0, v = 0.0, lat = 0.0, turn = 0.0;
     int crew = 1;
-    if (strcmp(t, "dockcraft") == 0) { dock_craft(); return true; }
+    if (strcmp(t, "dockcraft") == 0) { dock_craft(P_ENG_WREN); return true; }
+    if (strcmp(t, "dockhub") == 0) { dock_craft(P_DOCK_1); return true; }
+    if (sscanf(t, "dockwait %d %d", &s_waitPairs, &s_waitFrames) == 2) {
+        s_waitFrames *= 60;
+        autotest_set_hold(dock_wait);
+        return true;
+    }
     if (strcmp(t, "dockstate") == 0) { dock_state(); return true; }
     if (strcmp(t, "undock") == 0) { flight_act_undock(); dock_state(); return true; }
     if (strncmp(t, "transfer", 8) == 0 && (t[8] == 0 || t[8] == ' ')) {

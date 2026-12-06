@@ -1,0 +1,79 @@
+# men_all.txt - ASK-A8, ASK-A9, NEW-11, NEW-13, NEW-14. Run through tools/emu/men_run.py.
+wait 40
+cmd scene saves
+wait 60
+shot men_saves
+log row3-tap-live
+touch 160 115
+wait 10
+shot men_saves_empty
+log greyed-load
+touch 46 218
+wait 10
+log greyed-delete
+touch 122 218
+wait 10
+log greyed-rename
+touch 198 218
+wait 10
+log greyed-end
+touch 160 49
+wait 10
+cmd save_name 0 moon trip
+wait 90
+cmd save_name 1 wwwwwwwwwwwwwwwwwwwwwwww
+wait 90
+touch 160 82
+wait 10
+shot men_saves_named
+log rename-button
+touch 198 218
+wait 10
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_pick Adapter 1-2
+wait 8
+shot men_adapter_12
+cmd bp_pick Adapter 2-3
+wait 8
+shot men_adapter_23
+cmd scene saves
+wait 60
+touch 160 82
+wait 8
+press A
+wait 90
+press START
+wait 10
+shot men_pause
+log photo-1
+touch 290 28
+wait 20
+log photo-2
+touch 290 28
+wait 2
+log photo-greyed
+touch 290 28
+wait 40
+shot men_pause_note
+press DRIGHT
+wait 8
+shot men_pause_picked
+press B
+wait 20
+press SELECT
+wait 30
+shot men_map
+press START
+wait 10
+log photo-map
+press DRIGHT
+wait 4
+press A
+wait 2
+press B
+wait 20
+shot men_map_after_photo
+wait 40
+quit
