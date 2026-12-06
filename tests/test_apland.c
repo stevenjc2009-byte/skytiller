@@ -6,6 +6,7 @@
 #include "t.h"
 #include "test_flight_util.h"
 #include "sim/autopilot.h"
+#include "sim/autopilot_int.h"
 #include "sim/bodies.h"
 #include "sim/orbit.h"
 #include "sim/terrain.h"
@@ -240,4 +241,34 @@ TEST(apland_jets_need_no_battery) {
     CHECK(refused(&w, "BATTERY EMPTY"));
     w.crafts[c].rcsOn = 1;
     CHECK_MSG(ap_start_land(&ap, &w), "%s", ap.why);
+}
+
+// Coming down low and slow over ground no spot of which is flat enough (the Moon has such places),
+// it says so before it starts; the same height over level ground starts as usual.
+TEST(apland_says_no_for_steep_ground) {
+    static World w;
+    const int body = BODY_MOON;
+    const double R = g_bodies[body].radius, hb = 100.0, reach = 0.2 * hb + 10.0;
+    double a, steepA = 1e9, flatA = 1e9;
+    int c, nSteep = 0;
+    for (a = 0.0; a < 6.283 && (steepA > 1e8 || flatA > 1e8); a += 3.0 / R) {   // a place of each kind
+        double m = ap_site_rough(body, ap_land_pick(body, a, reach, reach, fmax(3.0, reach / 30.0)));
+        if (m > 0.4 && steepA > 1e8) steepA = a;
+        if (m < 0.05 && flatA > 1e8) flatA = a;
+    }
+    CHECK_MSG(steepA < 1e8 && flatA < 1e8, "no steep (%.2f) or flat (%.2f) place found", steepA, flatA);
+    c = orbit_start(&w, LANDER, body, 3, 0.1, 0.2);
+    tf_place(&w, c, body, steepA, hb, 1, 0.0, 0.0);
+    world_step(&w, TF_DT);
+    CHECK(refused(&w, "GROUND TOO STEEP"));
+    nSteep++;
+    c = orbit_start(&w, LANDER, body, 3, 0.1, 0.2);
+    tf_place(&w, c, body, flatA, hb, 1, 0.0, 0.0);
+    world_step(&w, TF_DT);
+    {
+        static Autopilot ap;
+        int ok = ap_start_land(&ap, &w);
+        CHECK_MSG(ok || strcmp(ap.why, "GROUND TOO STEEP") != 0, "level ground refused: %s", ap.why);
+    }
+    CHECK(nSteep == 1);
 }

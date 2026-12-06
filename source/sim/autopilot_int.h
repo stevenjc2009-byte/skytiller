@@ -66,6 +66,8 @@ void ap_land_down(Autopilot *ap, const World *w, const Craft *c, double dt, ApCo
 const char *ap_land_power(const World *w, const Craft *c, const Orbit *o, const LandAp *la);
 // Flattest dry place from `back` m behind ang to `ahead` m past it (angle).
 double ap_land_pick(int body, double ang, double ahead, double back, double step);
+double ap_site_rough(int body, double a);
+const char *ap_land_ground(const Craft *c, Vec2d r, Vec2d v, const LandAp *la);
 // 1 = a heat shield is fitted and something is still below it.
 int ap_land_shield_covered(const Craft *c);
 // Set phase / abort / status helpers (autopilot.c).

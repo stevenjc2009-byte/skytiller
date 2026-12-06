@@ -124,18 +124,23 @@ static int dry_flat(int body, double ang, double half) {
     return 1;
 }
 
+// How rough the ground is under a craft's feet at angle a: the steepest slope (tan) over +-6 m.
+double ap_site_rough(int body, double a) {
+    double R = g_bodies[body].radius, s, m = 0.0, hMin = 1e9, hMax = -1e9;
+    int i;
+    for (i = -1; i <= 1; i++) {
+        double h = terrain_height_slope(body, a + (double)i * 6.0 / R, &s);
+        if (h < hMin) hMin = h;
+        if (h > hMax) hMax = h;
+        m = fmax(m, fabs(s) / R);
+    }
+    return fmax(m, (hMax - hMin) / 12.0);
+}
+
 double ap_land_pick(int body, double ang, double ahead, double back, double step) {
     double best = 1e9, bestA = ang, R = g_bodies[body].radius, x;
     for (x = -back; x <= ahead; x += step) {
-        double a = ang + x / R, s, m = 0.0, hMin = 1e9, hMax = -1e9;
-        int i;
-        for (i = -1; i <= 1; i++) {
-            double h = terrain_height_slope(body, a + (double)i * 6.0 / R, &s);
-            if (h < hMin) hMin = h;
-            if (h > hMax) hMax = h;
-            m = fmax(m, fabs(s) / R);
-        }
-        m = fmax(m, (hMax - hMin) / 12.0);
+        double a = ang + x / R, m = ap_site_rough(body, a);
         m += 0.02 * fabs(x - 0.5 * (ahead - back)) / (ahead + back + 1.0);
         if (terrain_sea_at(body, a)) m += 10.0;
         if (m < best) { best = m; bestA = a; }
@@ -231,6 +236,8 @@ int ap_start_land(Autopilot *ap, const World *w) {
     la->bestCost = 1e30;
     la->sub = o.rp <= la->rLow + 50.0 ? LD_COAST : LD_PLAN;
     if (la->air == 0 && g_bodies[c->soi].gm / (la->rLow * la->rLow) < 0.1) la->sub = LD_BRAKE;   // a tiny moon: stop and go straight down
+    why = ap_land_ground(c, r, v, la);
+    if (why) { ap_abort(ap, why); return 0; }
     why = ap_land_power(w, c, &o, la);
     if (why) { ap_abort(ap, why); return 0; }
     ap_set_phase(ap, w, AP_LAND);

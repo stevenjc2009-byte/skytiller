@@ -1,4 +1,5 @@
-// autopilot_landchk.c - asked before a landing run starts: will the batteries last to the ground?
+// autopilot_landchk.c - asked before a landing run starts: will the batteries last to the ground,
+// and is the ground it is coming down on too steep to stand on?
 // A flat battery means nothing turns the craft, and the run would give up half way down.
 #include <math.h>
 #include "autopilot_int.h"
@@ -11,6 +12,7 @@
 #define TURN_S 15.0     // s of full wheel drain kept back for the turns
 #define BRAKE_S 300.0   // s from the low point to the ground
 #define TINY_DOWN 450.0 // s a tiny moon's straight-down landing takes
+#define SLOPE_MAX 0.35  // tan: the flattest ground it can reach is steeper than this (~19 deg) = no landing
 
 // Power made by the generators (always) and the panels (only in the sun).
 static void made(const Craft *c, double *gen, double *panels) {
@@ -69,4 +71,19 @@ const char *ap_land_power(const World *w, const Craft *c, const Orbit *o, const 
         if (net < 0.0 && ec < full * TURN_S) return "BATTERY TOO LOW";
     }
     return NULL;
+}
+
+// A craft already coming down slowly (the run takes over low and slow) lands within reach of where it
+// is: if even the flattest ground it can drift to is steeper than a lander can stand, say so now.
+// From orbit the place is not known yet (it depends on the burn), so nothing is asked there.
+const char *ap_land_ground(const Craft *c, Vec2d r, Vec2d v, const LandAp *la) {
+    const Body *b = &g_bodies[c->soi];
+    double R = v2d_len(r), g = b->gm / (R * R), hb = (double)c->altitude, vh, reach, ang, best;
+    if (la->air == 2 || la->capsule || !la->powered || !b->hasSurface) return NULL;
+    vh = fabs(v2d_cross(r, v)) / R;
+    if (hb > 4000.0 || vh > 40.0 || R - b->radius > 4000.0 + 1.2 * b->terrainAmp) return NULL;   // from orbit: not known yet
+    reach = 0.2 * hb + 10.0 + vh * 1.2 * sqrt(2.0 * fmax(hb, 1.0) / fmax(g, 1e-3));
+    ang = atan2(r.y, r.x);
+    best = ap_site_rough(c->soi, ap_land_pick(c->soi, ang, reach, reach, fmax(3.0, reach / 30.0)));
+    return best > SLOPE_MAX ? "GROUND TOO STEEP" : NULL;
 }
