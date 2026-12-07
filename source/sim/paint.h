@@ -3,7 +3,7 @@
 // PAINT_STRIPE bit: every byte written before patterns reads the same), 2.. the tank / shell patterns.
 // Bits 6..7 stay 0. The QR code carries the pattern: format 4 holds 4 bits (colour + stripe), and a design
 // with a pattern past the stripe is written as format 5 with the whole 6-bit paint byte (blueprint_qr.c).
-// Colours are pure since 2026-12-07 (steve: not faint tints); only the hull of a part takes them
+// Colours are pure since 2026-12-07 (not faint tints); only the hull of a part takes them
 // (pmask sheets, tools/art/pmask.py): windows, bells, lights and dark details keep their own colour.
 #ifndef SKY_PAINT_H
 #define SKY_PAINT_H

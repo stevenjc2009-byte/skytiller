@@ -11,7 +11,7 @@
 #define EVA_HATCH_GAP 0.05f
 #define EVA_HATCH_REACH 2.0f
 // The fall from the hatch of a landed ship does no crash damage until his first ground contact, or for
-// this many s (steve/lead 2026-12-07). Later falls (off a ladder, a ship) are crashes again.
+// this many s (2026-12-07). Later falls (off a ladder, a ship) are crashes again.
 #define EVA_GRACE_S 8.0
 // A loaded astronaut gets that grace again only when he is within EVA_GRACE_ALT m of the ground and slower than
 // EVA_GRACE_SPEED m/s relative to it (a hatch drop in progress), never one coming in from orbit.
