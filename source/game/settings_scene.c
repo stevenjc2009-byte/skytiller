@@ -1,5 +1,5 @@
 // settings_scene.c - "settings": show FPS, frame rate, invert rotation, camera shake, debug menu, sound, music,
-// left-handed layout, bigger text, dim panels. Two columns of up to five cells; the D-pad goes down the first, then the second.
+// left-handed layout, bigger text, dim panels, navball, velocity arrow. Three columns of up to four cells; the D-pad goes down the first, then the next.
 // Every change is applied at once and saved with game_settings_save().
 #include <3ds.h>
 #include <stdio.h>
@@ -16,33 +16,35 @@
 #include "menu_common.h"
 #include "scene.h"
 
-enum { S_FPS, S_RATE, S_INVERT, S_SHAKE, S_DEBUG, S_SOUND, S_MUSIC, S_LEFT, S_BIGTEXT, S_DIM, S_COUNT };
+enum { S_FPS, S_RATE, S_INVERT, S_SHAKE, S_DEBUG, S_SOUND, S_MUSIC, S_LEFT, S_BIGTEXT, S_DIM, S_NAVBALL, S_VELARROW, S_COUNT };
 
-#define ROW_X 14.0f
-#define ROW_W 142.0f
+#define ROW_X 4.0f
+#define ROW_W 102.0f
 #define ROW_H 29.0f
 #define ROW_Y0 34.0f
 #define ROW_GAP 2.0f
-#define COL_STEP 150.0f
-#define COL_ROWS 5
+#define COL_STEP 105.0f
+#define COL_ROWS 4
 #define BACK_X ROW_X
 #define BACK_W 120.0f
 #define BACK_Y 190.0f
 
 static const char *const k_name[S_COUNT] = { "SHOW FPS", "FRAME RATE", "INVERT ROTATION", "CAMERA SHAKE",
                                            "DEBUG MENU", "SOUND EFFECTS", "MUSIC",
-                                           "LEFT-HANDED", "BIGGER TEXT", "DIM PANELS" };
+                                           "LEFT-HANDED", "BIGGER TEXT", "DIM PANELS", "NAVBALL", "VELOCITY ARROW" };
 static const char *const k_help[S_COUNT] = {
     "SHOWS FPS, CPU TIME AND DRAW COUNT ON SCREEN.",
     "AUTO DROPS TO 30 FPS WHEN NEEDED. OLD 3DS: 30.",
     "FLIP LEFT/RIGHT ON THE CIRCLE PAD WHILE FLYING.",
     "SHORT SHAKE AT LIFTOFF AND IN A CRASH.",
-    "ADDS DEBUG TO THE FLIGHT PAUSE MENU: TELEPORT.",
+    "DEBUG TOOLS IN THE PAUSE MENU + LEGACY PARTS.",
     "HOW LOUD ENGINES, CRASHES AND BUTTONS ARE.",
     "HOW LOUD THE MUSIC IS.",
     "MIRRORS THE BOTTOM SCREEN BUTTONS.",
     "TALLER SMALL TEXT WHERE A SCREEN HAS ROOM.",
     "DARKER PANELS AND SOFTER TEXT FOR NIGHT.",
+    "ATTITUDE BALL ON THE FLIGHT SCREEN.",
+    "WHITE ARROW SHOWING WHERE THE ROCKET IS GOING.",
 };
 
 static int s_sel;
@@ -75,6 +77,8 @@ static const char *value_text(int i)
     case S_LEFT: return s->leftHand ? "ON" : "OFF";
     case S_BIGTEXT: return s->bigText ? "ON" : "OFF";
     case S_DIM: return s->dimPanels ? "ON" : "OFF";
+    case S_NAVBALL: return s->noNavball ? "OFF" : "ON";
+    case S_VELARROW: return s->noVelArrow ? "OFF" : "ON";
     default: return s->debugMenu ? "ON" : "OFF";
     }
 }
@@ -105,6 +109,8 @@ static void change(int i, int dir)
     case S_LEFT: s->leftHand = !s->leftHand; break;
     case S_BIGTEXT: s->bigText = !s->bigText; break;
     case S_DIM: s->dimPanels = !s->dimPanels; break;
+    case S_NAVBALL: s->noNavball = !s->noNavball; break;
+    case S_VELARROW: s->noVelArrow = !s->noVelArrow; break;
     default: s->debugMenu = !s->debugMenu; break;
     }
     menu_apply_settings();

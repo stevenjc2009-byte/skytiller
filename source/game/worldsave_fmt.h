@@ -11,7 +11,7 @@
 #include <stddef.h>
 #include "../sim/world.h"
 
-#define WSFMT_VERSION 8   // bump when a field is added (see worldsave_io.c); 4 = goals, 5 = part size / fill, 6 = docking, 7 = goals 2 / records, 8 = teleported mark, save name, drive, paint, launch pad
+#define WSFMT_VERSION 11   // bump when a field is added (see worldsave_io.c); 4 = goals, 5 = part size / fill, 6 = docking, 7 = goals 2 / records, 8 = teleported mark, save name, drive, paint, launch pad, 9 = KEEP mark, 10 = part flips (flip.h), 11 = launch site
 #define WSFMT_V_SIZES 5   // first version with Part.sizeW / sizeH / emptyFrac (fairing shells)
 #define WSFMT_V_DOCK 6    // first version with Part.inv / dockWith / seated (docking, GAME-3)
 #define WSFMT_V_GOALS2 7  // first version with Part.ship, Craft.been / rec / ships and the five newer goal kinds
@@ -19,6 +19,8 @@
 #define WSFMT_V_DRIVE 8   // first version with Craft.driveM / driveBody and the DRIVE goal (rover wheels, NEW-8)
 #define WSFMT_V_PAINT 8   // first version with Part.paint
 #define WSFMT_V_PAD 8     // first version with World.pad (single player picks its launch pad)
+#define WSFMT_V_KEEP 9    // first version with the KEEP mark (Craft.keepUid, debris_class.h)
+#define WSFMT_V_SITE 11   // first version with World.site / slot (launchsite.h: the launch site and the ground of sites)
 #define WSFMT_DESC_LEN 64
 #define WSFMT_NAME_LEN 24
 
@@ -43,6 +45,9 @@ size_t wsfmt_encode(const World *w, const Craft *bp, const char *bpName,
 
 // Validates and unpacks. On failure world/bp/bpName are left untouched.
 int wsfmt_decode(const void *data, size_t size, World *w, Craft *bp, char bpName[WSFMT_NAME_LEN]);
+// The decoder's own range / finite checks on a world and its design, for a caller that reworks them after decoding
+// (craft_relayout recomputes mass and inertia: a part stamped 1e20 m out turns inertia into inf). 1 = fine.
+int wsfmt_valid(const World *w, const Craft *bp);
 
 // Description of the save. Same checks as decode except the range checks of
 // the payload (header + FNV checksum only, no big copies). Returns WSF_*.

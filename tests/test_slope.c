@@ -30,10 +30,19 @@ static double find_slope(int body, double lo, double hi, double from) {
     return -1.0;
 }
 
+// With fixed-length legs (0.4.0) the lander itself only stands to ~14 deg (the autopilot refuses
+// ground over 11.3 deg). The friction-cone checks 30-60 deg are about the rest hold in physics.c,
+// not about the legs, so they use a legless pod + tank block that sits flat on the slope.
+static int s_block;
 static void slope_lander(Craft *bp) {
     int pod, t;
     blueprint_clear(bp);
     pod = blueprint_place_root(bp, P_POD1);
+    if (s_block) {
+        blueprint_attach(bp, P_TANK_3x2, pod, ATT_BOTTOM, 0.0f, 0);
+        blueprint_autostage(bp);
+        return;
+    }
     t = blueprint_attach(bp, P_TANK_2x2, pod, ATT_BOTTOM, 0.0f, 0);
     blueprint_attach(bp, P_ENG_WREN, t, ATT_BOTTOM, 0.0f, 0);
     blueprint_attach(bp, P_LEGS, tf_find(bp, P_TANK_2x2), ATT_SIDE_R, 0.0f, 1);
@@ -95,6 +104,7 @@ static double slope_drift(int body, double ang, double settle, int stop, double 
 // Earth slopes of ~3 and ~10 deg: the lander comes to rest (EV_LANDED) and does not creep.
 // Before static friction: ~0.06 m/s at 2.9 deg and ~0.3 m/s at 10 deg, restFrames 0.
 TEST(slope_lander_holds_on_gentle_slopes) {
+    s_block = 0;
     static const double target[2] = { 3.0, 10.0 };
     int k;
     for (k = 0; k < 2; k++) {
@@ -115,6 +125,7 @@ TEST(slope_lander_holds_on_gentle_slopes) {
 // A Moon crater wall steeper than the friction angle (atan 0.8 = 38.7 deg): a lander
 // stopped dead on it is not held there, it slides off again.
 TEST(slope_lander_slides_on_steep_slope) {
+    s_block = 0;
     double ang = find_slope(BODY_MOON, 44.0, 60.0, 0.0), d;
     int landed, rest, alive;
     CHECK_MSG(ang >= 0.0, "no steep Moon slope found");
@@ -146,6 +157,7 @@ static double slope_at(int body, double deg) {
 // Before the fix the rest hold only worked below 30 deg (sin < 0.5): at 30-36 deg it crept
 // 1.3-1.7 m per 30 s forever (restFrames 0, no EV_LANDED).
 TEST(slope_lander_rests_inside_friction_cone) {
+    s_block = 1;
     static const double deg[4] = { 30.0, 33.0, 35.0, 38.0 };
     int k;
     for (k = 0; k < 4; k++) {
@@ -169,6 +181,7 @@ TEST(slope_lander_rests_inside_friction_cone) {
 // Mercury (g 3.7) 33 deg: viscous friction settles at a steady 0.11 m/s creep, above REST_V;
 // the rest hold must still catch it (before: 3.2 m per 30 s, never at rest).
 TEST(slope_lander_rests_on_mercury_33) {
+    s_block = 1;
     double ang = slope_at(BODY_MERCURY, 33.0), d;
     int landed, rest, alive;
     CHECK(ang >= 0.0);
@@ -185,6 +198,7 @@ TEST(slope_lander_rests_on_mercury_33) {
 // off and keeps speeding up (Coulomb: (sin - 0.8 cos) g = ~0.04-0.06 m/s^2 at 39.7 deg),
 // is not reported LANDED while on the wall, and never stops.
 TEST(slope_lander_slides_past_friction_cone_40) {
+    s_block = 1;
     double ang = slope_at(BODY_MOON, 40.0), d, v3;
     int landed, rest, alive;
     CHECK(ang >= 0.0);
@@ -208,6 +222,7 @@ TEST(slope_lander_slides_past_friction_cone_40) {
 // (Mercury 42 deg slides ~60 m to a 33 deg patch, then SAS holding the old tilt against the
 // ground rocks it for ~30 s before it rests at ~62 s; with SAS off it rests at ~33 s.)
 TEST(slope_lander_no_endless_creep_0_to_60) {
+    s_block = 1;
     static const int bodies[2] = { BODY_MOON, BODY_MERCURY };
     int b, deg, tried = 0;
     for (b = 0; b < 2; b++)

@@ -1,6 +1,5 @@
 // craftdraw_shard.c - draws the free pieces of broken solar arrays and antennas (sim/shard.h)
 // with the same part art the craft used (solar_panel, ant_*, the part's own sprite).
-#include <string.h>
 #include "craftdraw_int.h"
 #include "../gfx/gfx.h"
 #include "../sim/debris.h"
@@ -10,7 +9,9 @@ static const char *const kArt[] = { "solar_panel", NULL, "ant_whip_mast", "ant_d
                                     "ant_dish_arm", "ant_tower_mast", "ant_tower_open" };
 
 void craftdraw_shards(const Camera *cam, const World *w) {
-    static Craft c;   // scratch: Craft is big, keep it off the 3DS stack
+    // Scratch: Craft is big, keep it off the 3DS stack. Zero once (static); the drawing code only reads it
+    // (const Craft *), so the five fields set per shard below are all that ever differ between shards.
+    static Craft c;
     int i;
     for (i = 0; i < SHARD_MAX; i++) {
         const Shard *s = &w->shards[i];
@@ -22,7 +23,6 @@ void craftdraw_shards(const Camera *cam, const World *w) {
         if (!camera_visible(cam, debris_world_pos(s, w->time), (double)(s->w + s->h) + 2.0,
                             (float)TOP_W, (float)TOP_H))
             continue;
-        memset(&c, 0, sizeof c);
         c.alive = 1;
         c.soi = s->body;
         c.pos = debris_world_pos(s, w->time);

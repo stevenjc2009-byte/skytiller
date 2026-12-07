@@ -49,6 +49,7 @@ static int fresh_sync(void) {
     NgCfg *c = netgame_cfg();
     g_ng.sync = netsync_new(g_ng.name, g_ng.code, c->clientId);
     if (!g_ng.sync) { set_fail("OUT OF MEMORY"); return -1; }
+    if (++g_ng.serial == 0) g_ng.serial = 1;
     return 0;
 }
 
@@ -198,10 +199,16 @@ void netgame_frame(void) {
 
 // ---- questions ----
 NetSync *netgame_sync(void) { return g_ng.sync; }
+uint32_t netgame_serial(void) { return g_ng.serial; }
 int netgame_is_remote(const Craft *c) { return g_ng.sync && netsync_is_remote(g_ng.sync, c); }
 int netgame_pad(void) {
     NetStatus st;
     netgame_status(&st);
     return st.state == NS_ON ? st.pad : 0;
+}
+int netgame_berth(void) {
+    NetStatus st;
+    netgame_status(&st);
+    return st.state == NS_ON ? st.berth : -1;
 }
 int netgame_engines_locked(void) { return g_ng.sync && netsync_engines_locked(g_ng.sync); }

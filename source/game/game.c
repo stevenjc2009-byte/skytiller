@@ -11,6 +11,7 @@
 #include "../core/uiopt.h"
 #include "../sim/bodies.h"
 #include "../sim/blueprint.h"
+#include "../sim/launchsite.h"
 #include "../sim/terrain.h"
 #include "../platform/log.h"
 #include "../platform/save.h"
@@ -61,10 +62,14 @@ int game_launch(char *msg, int msgLen) {
     if (!blueprint_validate(&g_game.blueprint, msg, msgLen)) return -1;
     if (g_game.online) return netplay_launch(msg, msgLen);   // into the running shared world
     world_init(&g_game.world);
-    g_game.world.pad = (uint8_t)(g_game.launchPad + 1);
-    terrain_set_pads(TERRAIN_MAX_PADS);   // all of them, so there is somewhere to fly to
+    int site = launchsite_clamp(g_game.launchSite ? g_game.launchSite : g_game.launchPad + 1);
+    int slot = launchsite_slot_valid(site, g_game.launchSlot) ? g_game.launchSlot : 0;
+    g_game.world.site = (uint8_t)site;
+    g_game.world.slot = (uint8_t)slot;
+    g_game.world.pad = (uint8_t)site;     // what a game from before the sites reads: the pad it left from
+    launchsite_set_ground(&g_game.world, 0);   // the strip of sites: one flat ground under every berth
     Craft c;
-    blueprint_spawn(&g_game.blueprint, &c, g_game.world.time, g_game.world.nextUid++, g_game.launchPad);
+    blueprint_spawn(&g_game.blueprint, &c, g_game.world.time, g_game.world.nextUid++, launchsite_berth(site, slot));
     int idx = world_add_craft(&g_game.world, &c);
     if (idx < 0) { snprintf(msg, (size_t)msgLen, "WORLD FULL"); return -1; }
     world_set_active(&g_game.world, idx);

@@ -155,10 +155,25 @@ const char *const g_spr_parts_names[SPR_PARTS_COUNT] = {
     "wheel_tyre",
     "rover_wheel",
     "rover_tyre",
+    "radiator",
+    "rover_chassis",
+    "rover_cab",
+    "rover_lightbar",
 };
 
-const short g_spr_parts_hi[SPR_PARTS_HI_SHEETS + 1] = { 0, 55, 143, 152 };
+const short g_spr_parts_hi[SPR_PARTS_HI_SHEETS + 1] = { 0, 55, 143, 156 };
 const signed char g_spr_fx_hi[SPR_FX_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 2, -1, 3, 4 };
+const short g_spr_mask[SPR_PARTS_COUNT] = {
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+    20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, -1, 36, 37, 38,
+    39, -1, 40, 41, 42, 43, -1, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56,
+    -1, 57, -1, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74,
+    75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94,
+    95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114,
+    115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134,
+    135, 136, 137, 138, 139, 140, 141, 142, 143, -1, 144, -1, 145, 146, 147, 148,
+};
+const short g_spr_mask_hi[SPR_MASK_HI_SHEETS + 1] = { 0, 54, 140, 149 };
 
 int spr_parts_find(const char *name) {
     for (int i = 0; i < SPR_PARTS_COUNT; i++)

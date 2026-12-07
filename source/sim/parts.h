@@ -29,12 +29,17 @@ typedef enum {
     PK_WING,        // wing / control surface (FEAT-1): lift from the angle of attack, aero_wing.c
     PK_DOCK,        // docking port (GAME-3, dock.c): joins two crafts face to face
     PK_ANTENNA,     // folding antenna (2026-12-02): opens / folds (PS_DEPLOYED), looks only
-    PK_WHEEL        // landing gear wheel (PLANE-1): rolls; PS_DEPLOYED = brakes on, wheel.c
+    PK_WHEEL,       // landing gear wheel (PLANE-1): rolls; PS_DEPLOYED = brakes on, wheel.c
+    PK_RADIATOR     // radiator (2026-12-07): carries coolW watts of equipment heat away, heat.c
 } PartKind;
 
 // Category order is the builder's tab order. CAT_NONE: never shown in the builder.
 typedef enum {
     CAT_COMMAND, CAT_FUEL, CAT_ENGINE, CAT_COUPLING, CAT_AERO, CAT_UTILITY, CAT_POWER, CAT_MINING,
+    CAT_FLAME,    // heat shields and the radiator: own builder tab (2026-12-07)
+    CAT_ROVER,    // ground vehicles: wheels, rover frame, cab and light bar (2026-12-07)
+    CAT_LEGACY,   // retired parts: listed only while the debug menu is on (builder_logic.c bl_set_legacy).
+                  // Still real parts: saves look them up by sprite name, QR codes and netplay by id
     CAT_COUNT,
     CAT_NONE = CAT_COUNT
 } PartCat;
@@ -105,6 +110,8 @@ typedef enum {
     P_WHEEL,
     // rover motor wheel (NEW-7, wave 4): drives along the ground on electric charge
     P_ROVER_WHEEL,
+    // radiator + rover bodies (2026-12-07): radiator cools drills / refineries, rover frame / cab / light bar
+    P_RADIATOR, P_ROVER_CHASSIS, P_ROVER_CAB, P_ROVER_LIGHTBAR,
     P_COUNT
 } PartId;
 
@@ -121,7 +128,7 @@ typedef enum {
 #define NODE_SHELL   0x20   // THIS part is a fairing shell half: attaches to a fairing base's side only
 
 typedef struct {
-    const char *name;       // short display name (<= 14 chars)
+    const char *name;       // short display name (<= 16 chars: tests/test_part_names.c)
     const char *desc;       // one-line description for the builder (<= 38 chars)
     const char *sprite;     // sprite name in the parts atlas
     PartKind kind;
@@ -169,6 +176,8 @@ typedef struct {
     // ---- NEW-7 rover wheels ----
     float driveF;           // PK_WHEEL with a motor: push at the tyre at full drive (N), 0 = rolls
                             // freely; uses -ecRate EC/s at full drive (drive.c)
+    // ---- radiator (2026-12-07) ----
+    float coolW;            // PK_RADIATOR: watts of equipment heat it carries away (heat.c)
 } PartDef;
 
 extern const PartDef g_parts[P_COUNT];

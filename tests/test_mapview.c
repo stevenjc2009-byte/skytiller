@@ -4,6 +4,7 @@
 #include "t.h"
 #include "../source/game/mapview_fmt.h"
 #include "../source/game/mapview_touch.h"
+#include "../source/game/mapview_keep.h"
 
 static const char *D(double m) { static char b[32]; mv_fmt_dist(b, sizeof b, m); return b; }
 static const char *T(double s) { static char b[32]; mv_fmt_time(b, sizeof b, s); return b; }
@@ -111,4 +112,47 @@ TEST(mapview_node_one_name) {
     CHECK_MSG(strcmp(b, "NODE 2") == 0, "one of two left: '%s'", b);
     mv_fmt_node(b, (int)sizeof b, mv_node_no(1, 0, 0));
     CHECK_MSG(strcmp(b, "NODE") == 0, "only one: '%s'", b);
+}
+
+// What the map keeps on close: the craft held, the zoom and the offset, for the same world only.
+static World s_kw;
+TEST(mapview_keep_same_craft_same_zoom) {
+    MvKeep k;
+    Vec2d pan = { 120.0, -40.0 }, none = { 0.0, 0.0 };
+    int a, b;
+    memset(&s_kw, 0, sizeof s_kw);
+    world_init(&s_kw);
+    a = 2; b = 5;
+    s_kw.crafts[a].alive = 1; s_kw.crafts[a].uid = 7;
+    s_kw.crafts[b].alive = 1; s_kw.crafts[b].uid = 9;
+    memset(&k, 0, sizeof k);
+    CHECK(mvk_follow(&k, &s_kw) == -1);                       // nothing kept yet
+    mvk_save(&k, &s_kw, 9, 7, 0.0125f, pan);
+    CHECK(mvk_follow(&k, &s_kw) == b);                        // the same craft, found by uid
+    CHECK(mvk_find(&s_kw, k.selUid) == a);
+    CHECK(k.scale == 0.0125f && k.pan.x == 120.0 && k.pan.y == -40.0);
+    mvk_save(&k, &s_kw, 0, 0, 1.0f, none);                    // closed while not holding a craft
+    CHECK(mvk_follow(&k, &s_kw) == -1);
+    mvk_save(&k, &s_kw, 9, 0, 0.5f, none);
+    s_kw.crafts[b].alive = 0;                                 // the craft is gone
+    CHECK(mvk_follow(&k, &s_kw) == -1);
+    s_kw.crafts[b].alive = 1;
+    s_kw.crafts[a].uid = 9;                                   // uid moved to another slot: still found by uid
+    s_kw.crafts[b].uid = 3;
+    CHECK(mvk_follow(&k, &s_kw) == a);
+    mvk_clear(&k);
+    CHECK(mvk_follow(&k, &s_kw) == -1);
+}
+
+TEST(mapview_keep_not_across_worlds) {
+    MvKeep k;
+    Vec2d none = { 0.0, 0.0 };
+    memset(&s_kw, 0, sizeof s_kw);
+    world_init(&s_kw);
+    s_kw.crafts[0].alive = 1; s_kw.crafts[0].uid = 1;
+    mvk_save(&k, &s_kw, 1, 0, 0.2f, none);
+    CHECK(mvk_follow(&k, &s_kw) == 0);
+    world_init(&s_kw);                                        // a new game: uids start at 1 again
+    s_kw.crafts[0].alive = 1; s_kw.crafts[0].uid = 1;
+    CHECK_MSG(mvk_follow(&k, &s_kw) == -1, "a craft of another world was picked up");
 }

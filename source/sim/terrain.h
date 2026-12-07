@@ -44,5 +44,9 @@ double terrain_strip_rise(double ang);
 void terrain_set_pads(int n);
 int terrain_pads(void);
 double terrain_pad_angle(int pad);
+// Sites ground (launchsite.h): one flat strip from the runway to past the last of 5 berths 100 m apart.
+// terrain_pads() is then 5 and terrain_pad_angle(b) the angle of berth b. terrain_set_pads() turns it off.
+void terrain_set_sites(int on);
+int terrain_sites(void);                  // 1 = sites ground
 
 #endif

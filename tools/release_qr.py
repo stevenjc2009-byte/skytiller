@@ -6,6 +6,7 @@ public CIA from the GitHub release v<VERSION>.
 
 Writes build-out/qr/skytiller-v<VERSION>-qr.png (QR + a caption with the version and URL) and
 checks that the URL answers (HTTP, redirects followed) and that the picture decodes back to it.
+Exit code: 0 all checks passed, 1 picture not made / not decodable, 3 only the URL does not answer.
 Run by tools/release.sh, so every release gets one. The server join code is never in this file.
 """
 import re
@@ -65,16 +66,37 @@ def decode(path: Path) -> str:
     return got
 
 
-if __name__ == "__main__":
+def main() -> int:
+    """0 = every check passed; 1 = the picture was not made or does not decode back to the URL;
+    3 = only the URL does not answer (the GitHub release is not published yet - release.sh treats that
+    as a note before publishing and as a failure after, RELEASE_PUBLISHED=1)."""
     ver = sys.argv[1] if len(sys.argv) > 1 else game_version()
     out = make(ver)
     print(out)
-    try:
-        print("url answers:", url_answers(cia_url(ver)))
-    except Exception as e:  # not published yet / offline: the picture is still made
-        print("url check FAILED:", e)
+    bad = 0
     try:
         back = decode(out)
-        print("decodes to the url:", back == cia_url(ver), back)
     except ImportError:
-        print("decode check skipped (no cv2)")
+        print("decode check FAILED: opencv (cv2) is not installed, so the picture was not read back")
+        bad = 1
+    else:
+        ok = back == cia_url(ver)
+        print("decodes to the url:", ok, back)
+        if not ok:
+            bad = 1
+    if bad:
+        return 1
+    try:
+        status = url_answers(cia_url(ver))
+        print("url answers:", status)
+        if status != 200:
+            print("url check FAILED: HTTP", status)
+            return 3
+    except Exception as e:  # not published yet / offline: the picture is still made
+        print("url check FAILED:", e)
+        return 3
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

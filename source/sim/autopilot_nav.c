@@ -39,6 +39,15 @@ static double ap_capture_start(const Craft *c, const Orbit *o, double now, doubl
     return tPeri - 0.5 * (isfinite(*tb) ? *tb : 0.0);
 }
 
+// Course corrections. Lead = seconds from the start of a solve to the middle of its burn; frac = how far
+// to the arrival the next check sits. Swept on the Mars run (tests/test_audit_aucost.c, three departure
+// phases, lead 30..180 s, frac 0.33..0.7): the lead costs frames and nothing else (the end orbit is the
+// same to a few hundred metres, a burn waits for the nose anyway), and a later check needs fewer
+// corrections for the same total delta-v (0.27 m/s). 60 s / 0.7 flies Mars in 17.4k frames and 5
+// corrections where 90 s / 0.5 took 24.6k and 8. Not shown or saved anywhere.
+#define AP_MCC_LEAD 60.0
+#define AP_MCC_FRAC 0.7
+
 void ap_coast(Autopilot *ap, const World *w, const Craft *c, double dt, ApControl *k) {
     Orbit o;
     double now = w->time, f, tArr, tNext, tCap = (double)INFINITY, tb;
@@ -54,12 +63,12 @@ void ap_coast(Autopilot *ap, const World *w, const Craft *c, double dt, ApContro
             ap->mccP = ap->mccQ = ap->mccBestP = ap->mccBestQ = 0.0;
             ap->mccBestF = (double)INFINITY;
             ap->mccIter = ap->mccSub = 0;
-            ap->tm = now + AP_POINT_LEAD;
+            ap->tm = now + AP_MCC_LEAD;
             ap_set_phase(ap, w, AP_MCC_SOLVE);
             snprintf(k->status, sizeof k->status, "COURSE CORRECTION");
             return;
         }
-        ap->tCheck = left > 4.0 * AP_POINT_LEAD ? now + 0.5 * left : (double)INFINITY;
+        ap->tCheck = left > 4.0 * AP_POINT_LEAD ? now + AP_MCC_FRAC * left : (double)INFINITY;
     }
     if (inside) {
         tCap = ap_capture_start(c, &o, now, &tb);
@@ -134,7 +143,7 @@ void ap_mcc_solve(Autopilot *ap, const World *w, const Craft *c, ApControl *k) {
         ap->dvWant = v2d_add(v2d_scale(pu, ap->mccBestP), v2d_scale(qu, ap->mccBestQ));
         ap->dvDone = v2d(0.0, 0.0);
         if (v2d_len(ap->dvWant) < 0.02) {
-            ap->tCheck = w->time + 0.5 * (ap->tArr - w->time);
+            ap->tCheck = w->time + AP_MCC_FRAC * (ap->tArr - w->time);
             ap_set_phase(ap, w, AP_COAST);
         } else {
             ap->nMcc++;

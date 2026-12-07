@@ -18,7 +18,9 @@ typedef struct {
     Settings settings;
     double savedTime;       // world.time when the flight was last saved / loaded; -1 = never
     int online;             // 1 = world is the shared one of a multiplayer session (netplay.h)
-    int launchPad;          // single player: the pad (0..3) the next new rocket starts on; not saved
+    int launchPad;          // single player: the pad (0..3) the next new rocket starts on; not saved. Used while launchSite is 0
+    int launchSite;         // single player: the launch site (1..4, sim/launchsite.h) the next new rocket starts on; 0 = by launchPad
+    int launchSlot;         // ... and its space on the joint pad (0 / 1); not saved
 } GameState;   // in memory only: never written to the SD card
 
 extern GameState g_game;

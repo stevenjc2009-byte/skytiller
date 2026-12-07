@@ -8,10 +8,15 @@
 #include <string.h>
 #include "debugmenu.h"
 #include "debugmenu_int.h"
+#include "debugmenu_msg.h"
+#include "debugmenu_sel.h"
+#include "debugmenu_net.h"
 #include "flight.h"
+#include "netgame.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/gfx.h"
+#include "../net/ngteam.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
 #include "../render/fx.h"
@@ -25,16 +30,44 @@
 
 static int s_open, s_photo;   // menu up / whole-planet picture up (both only while paused)
 static int s_body = BODY_EARTH, s_mode = DBG_ORBIT;
+_Static_assert((int)DBG_ORBIT == (int)DBGS_ORBIT && (int)DBG_LAND == (int)DBGS_LAND && (int)DBG_VIEW == (int)DBGS_VIEW && (int)DBG_MODES == (int)DBGS_MODES,
+               "debugmenu_sel.h mirrors the DBG_* modes");
 static int s_photoBody;   // body shown in the picture
 static int s_autopilot;   // AUTOPILOT toggle: the map's NAVIGATE TO offers FLY HERE AUTOMATICALLY
 static char s_msg[40];
+static int s_clearAsk;   // CLEAR ALL DEBRIS asked "CLEAR n DEBRIS?": n, 0 = not asked (any other tap cancels)
 static uint32_t s_msgCol;
+
+// What the session looks like to the debug commands (debugmenu_net.h decides what is allowed there).
+static DbgNet net_ctx(void) {
+    DbgNet n = { g_game.online, 0, 0 };
+    const NetSync *s = g_game.online ? netgame_sync() : NULL;
+    if (s) {
+        const NetRace *q = netsync_race(s);
+        NetStatus st;
+        int me;
+        netgame_status(&st);
+        me = st.state == NS_ON ? st.player : 0;
+        n.railsLocked = netgame_engines_locked();
+        n.raceMine = ng_race_mine(q, me);
+    }
+    return n;
+}
+
+static const char *refusal(int cmd, int turningOn) {
+    DbgNet n = net_ctx();
+    return dbg_refusal(&g_game.world, cmd, turningOn, &n);
+}
 
 int debug_teleport(int body, int mode, char *msg, int msgLen) {
     Craft *c = debug_active_craft();
     msg[0] = '\0';
     if (body < 0 || body >= BODY_COUNT) { snprintf(msg, (size_t)msgLen, "NO SUCH BODY"); return -1; }
     if (!c) { snprintf(msg, (size_t)msgLen, "NO ACTIVE CRAFT"); return -1; }
+    {   // multiplayer: not another player's craft, not in rails warp or my race; the reason goes on the screen
+        const char *why = refusal(DBGC_TELEPORT, 0);
+        if (why) { snprintf(msg, (size_t)msgLen, "%s", why); return -1; }
+    }
     if (mode == DBG_LAND && !g_bodies[body].hasSurface) {
         snprintf(msg, (size_t)msgLen, "NO SURFACE ON %s", g_bodies[body].name);
         return -1;
@@ -71,7 +104,7 @@ _Static_assert(BODY_COUNT <= 2 * LIST_ROWS && 22 + 23 * LIST_ROWS <= 232, "the b
 #define ACT_Y 24.0f
 #define ACT_H 24.0f
 #define ACT_GAP 3.0f
-#define TOG_Y 106.0f        // AUTOPILOT / CLEAN DEBRIS
+#define TOG_Y 106.0f        // AUTOPILOT / CLEAR ALL DEBRIS
 #define TOG2_Y 135.0f       // FUEL / HEAT (my own craft only, off at start, not saved)
 #define TOG_W 77.0f
 #define TOG_H 26.0f
@@ -87,6 +120,7 @@ static float act_y(int i) { return ACT_Y + (float)i * (ACT_H + ACT_GAP); }
 static void set_msg(const char *m, uint32_t col) {
     snprintf(s_msg, sizeof s_msg, "%s", m);
     s_msgCol = col;
+    s_clearAsk = 0;
 }
 
 static void upper(char *dst, int n, const char *src) {
@@ -95,11 +129,18 @@ static void upper(char *dst, int n, const char *src) {
     dst[i] = '\0';
 }
 
+// The picked body; the picked mode moves off LAND when this body has no surface (LAND is greyed there).
+static void set_body(int b) {
+    s_body = b;
+    s_mode = dbgs_fix_mode(s_mode, g_bodies[b].hasSurface);
+}
+
 void debugmenu_open(void) {
     s_open = 1;
     s_photo = 0;
     s_msg[0] = '\0';
-    if (debug_active_craft()) s_body = debug_active_craft()->soi;
+    s_clearAsk = 0;
+    if (debug_active_craft()) set_body(debug_active_craft()->soi);
     log_printf("debug: menu open");
 }
 
@@ -136,20 +177,28 @@ void debugmenu_update(void) {
     }
     if (input_pressed(KEY_START)) { leave_to_pause(); g_fl.paused = 0; g_fl.heldMask = input_held(); return; }
     if (input_pressed(KEY_B) || ui_tap(ACT_X, BACK_Y, ACT_W, BACK_H)) { leave_to_pause(); return; }
-    if (input_repeat(KEY_DDOWN, 20, 6)) s_body = (s_body + 1) % BODY_COUNT;
-    if (input_repeat(KEY_DUP, 20, 6)) s_body = (s_body + BODY_COUNT - 1) % BODY_COUNT;
-    if (input_pressed(KEY_DRIGHT)) s_mode = (s_mode + 1) % DBG_MODES;
-    if (input_pressed(KEY_DLEFT)) s_mode = (s_mode + DBG_MODES - 1) % DBG_MODES;
+    if (input_repeat(KEY_DDOWN, 20, 6)) set_body((s_body + 1) % BODY_COUNT);
+    if (input_repeat(KEY_DUP, 20, 6)) set_body((s_body + BODY_COUNT - 1) % BODY_COUNT);
+    if (input_pressed(KEY_DRIGHT)) s_mode = dbgs_step_mode(s_mode, 1, g_bodies[s_body].hasSurface);
+    if (input_pressed(KEY_DLEFT)) s_mode = dbgs_step_mode(s_mode, -1, g_bodies[s_body].hasSurface);
     if (input_pressed(KEY_A)) { run_mode(s_mode); return; }
     for (i = 0; i < BODY_COUNT; i++)
-        if (ui_tap(list_x(i), list_y(i), LIST_W, LIST_H)) { s_body = i; s_msg[0] = '\0'; }
+        if (ui_tap(list_x(i), list_y(i), LIST_W, LIST_H)) { set_body(i); s_msg[0] = '\0'; s_clearAsk = 0; }
     for (i = 0; i < DBG_MODES; i++)
         if (ui_tap(ACT_X, act_y(i), ACT_W, ACT_H)) { s_mode = i; run_mode(i); return; }
-    if (ui_tap(ACT_X + TOG_W + 4.0f, TOG_Y, TOG_W, TOG_H)) {   // CLEAN DEBRIS: every debris craft
+    if (ui_tap(ACT_X + TOG_W + 4.0f, TOG_Y, TOG_W, TOG_H)) {   // CLEAR ALL DEBRIS: asks with the count, the next tap takes
         char m[40];
-        int n = world_clear_debris(&g_game.world);
-        snprintf(m, sizeof m, n ? "CLEARED %d DEBRIS" : "NO DEBRIS TO CLEAR", n);
-        set_msg(m, n ? UI_GOOD : UI_DIM);
+        int tally[DC_COUNT], n = dbg_debris_tally(&g_game.world, tally), asked = s_clearAsk;
+        if (n > 0 && asked != n) {   // first tap, or the count changed since: ask again
+            snprintf(m, sizeof m, "CLEAR %d DEBRIS? TAP AGAIN", n);
+            set_msg(m, UI_ACCENT);
+            s_clearAsk = n;
+        } else {
+            n = n > 0 ? dbg_clear_debris(&g_game.world) : 0;   // my own debris only, never another player's, never KEEP
+            snprintf(m, sizeof m, n ? "CLEARED %d DEBRIS" : "NO DEBRIS TO CLEAR", n);
+            set_msg(m, n ? UI_GOOD : UI_DIM);
+            if (n) log_printf("debug: cleared %d debris", n);
+        }
     }
     if (ui_tap(ACT_X, TOG_Y, TOG_W, TOG_H)) {
         s_autopilot = !s_autopilot;
@@ -159,6 +208,8 @@ void debugmenu_update(void) {
     for (i = 0; i < 2; i++)   // FUEL: INFINITE / HEAT: NO DAMAGE
         if (ui_tap(ACT_X + (float)i * (TOG_W + 4.0f), TOG2_Y, TOG_W, TOG_H)) {
             int bit = i ? CHEAT_HEAT : CHEAT_FUEL, on;
+            const char *why = refusal(i ? DBGC_HEAT : DBGC_FUEL, !(g_game.world.dbgCheat & bit));
+            if (why) { set_msg(why, UI_BAD); continue; }
             g_game.world.dbgCheat ^= bit;
             on = (g_game.world.dbgCheat & bit) != 0;
             set_msg(i ? (on ? "HEAT DOES NO DAMAGE" : "HEAT DAMAGE ON") : (on ? "FUEL NEVER RUNS OUT" : "FUEL RUNS OUT"), UI_GOOD);
@@ -187,38 +238,49 @@ void debugmenu_draw_top(void) {
                debug_orbit_alt(s_body) / 1000.0);
     font_draw(200.0f, 150.0f, 1.0f, b->hasSurface ? UI_GOOD : UI_BAD, FONT_CENTER,
               b->hasSurface ? "HAS A SURFACE" : "NO SURFACE: ORBIT AND VIEW ONLY");
+    if (g_game.online) font_draw(200.0f, 160.0f, 1.0f, UI_DIM, FONT_CENTER, "ONLINE: YOUR CRAFTS ONLY");
 }
 
 void debugmenu_draw_bottom(void) {
     int i;
     draw_rect(0.0f, 0.0f, (float)BOT_W, 240.0f, RGB(14, 16, 20));
     font_draw(list_x(0), 8.0f, 1.0f, UI_ACCENT, FONT_LEFT | FONT_VCENTER, "DEBUG: TELEPORT");
+    const char *teleWhy = refusal(DBGC_TELEPORT, 0);   // online: why teleporting is off right now (shown below)
     for (i = 0; i < BODY_COUNT; i++) {
         float x = list_x(i), y = list_y(i), cy = y + (LIST_H - 1.0f) * 0.5f;
         char nm[16];
         const Rgb8 *m = &g_bodies[i].mapColor;
         uint32_t col = i == s_body ? UI_ACCENT : UI_TEXT;
         upper(nm, (int)sizeof nm, g_bodies[i].name);
-        draw_panel(x, y, LIST_W, LIST_H - 1.0f, i == s_body ? RGBA(84, 62, 34, 225) : UI_PANEL_FILL,
-                   i == s_body ? UI_ACCENT : UI_PANEL_EDGE);
+        int look = dbgs_row_look(i == s_body, ui_touching(x, y, LIST_W, LIST_H));   // picked > finger down > plain (as ui_button)
+        draw_panel(x, y, LIST_W, LIST_H - 1.0f, look == 2 ? RGBA(84, 62, 34, 225) : look == 1 ? RGBA(70, 78, 88, 230) : UI_PANEL_FILL,
+                   look == 2 ? UI_ACCENT : UI_PANEL_EDGE);
         draw_rect(x + 4.0f, cy - 3.5f, 7.0f, 7.0f, RGB(m->r, m->g, m->b));
         font_draw(x + 15.0f, cy, 1.0f, col, FONT_LEFT | FONT_VCENTER, nm);
     }
     for (i = 0; i < DBG_MODES; i++) {
-        int off = i == DBG_LAND && !g_bodies[s_body].hasSurface;
-        ui_button(ACT_X, act_y(i), ACT_W, ACT_H, -1, NULL, (i == s_mode ? UI_ON : 0) | (off ? UI_DISABLED : 0));
+        int off = (i == DBG_LAND && !g_bodies[s_body].hasSurface) || teleWhy;
+        int lit = i == s_mode && !off;   // a greyed button is never also drawn as the picked one
+        ui_button(ACT_X, act_y(i), ACT_W, ACT_H, -1, NULL, (lit ? UI_ON : 0) | (off ? UI_DISABLED : 0));
         font_draw(ACT_X + ACT_W * 0.5f, act_y(i) + ACT_H * 0.5f, 1.0f,
-                  off ? UI_DIM : (i == s_mode ? UI_ACCENT : UI_TEXT), FONT_CENTER | FONT_VCENTER | FONT_BIG,
+                  off ? UI_DIM : (lit ? UI_ACCENT : UI_TEXT), FONT_CENTER | FONT_VCENTER | FONT_BIG,
                   k_modeName[i]);
     }
     int ch = g_game.world.dbgCheat;
     toggle(ACT_X, TOG_Y, "AUTOPILOT", s_autopilot ? "ON" : "OFF", s_autopilot);
-    toggle(ACT_X + TOG_W + 4.0f, TOG_Y, "CLEAN", "DEBRIS", 0);
+    if (s_clearAsk) {
+        char nm[12];
+        snprintf(nm, sizeof nm, "CLEAR %d?", s_clearAsk);
+        toggle(ACT_X + TOG_W + 4.0f, TOG_Y, nm, "TAP AGAIN", 1);
+    } else toggle(ACT_X + TOG_W + 4.0f, TOG_Y, "CLEAR ALL", "DEBRIS", 0);
     toggle(ACT_X, TOG2_Y, "FUEL", ch & CHEAT_FUEL ? "INFINITE" : "NORMAL", ch & CHEAT_FUEL);
     toggle(ACT_X + TOG_W + 4.0f, TOG2_Y, "HEAT", ch & CHEAT_HEAT ? "NO DAMAGE" : "NORMAL", ch & CHEAT_HEAT);
     static const char *const k_help[3] = { "ORBIT: CIRCULAR, SUNLIT", "LAND: UPRIGHT, AT REST", "VIEW: WHOLE PLANET" };
-    for (i = 0; i < 3; i++) font_draw(ACT_X, HELP_Y + 9.0f * (float)i, 1.0f, UI_DIM, FONT_LEFT, k_help[i]);
-    if (s_msg[0]) font_draw(ACT_X + ACT_W * 0.5f, MSG_Y, 1.0f, s_msgCol, FONT_CENTER, s_msg);
+    char shown[64];   // the message, broken in two when it is wider than the button column (dbgm_wrap)
+    const char *txt = s_msg[0] ? s_msg : teleWhy;
+    int lines = txt ? dbgm_wrap(shown, (int)sizeof shown, txt, (int)(ACT_W / 6.0f)) : 0;
+    for (i = 0; i < (lines > 1 ? 2 : 3); i++) font_draw(ACT_X, HELP_Y + 9.0f * (float)i, 1.0f, UI_DIM, FONT_LEFT, k_help[i]);
+    if (lines) font_draw(ACT_X + ACT_W * 0.5f, MSG_Y - 9.0f * (float)(lines - 1), 1.0f, s_msg[0] ? s_msgCol : UI_BAD, FONT_CENTER, shown);
     ui_button(ACT_X, BACK_Y, ACT_W, BACK_H, -1, NULL, 0);
     font_draw(ACT_X + ACT_W * 0.5f, BACK_Y + BACK_H * 0.5f, 1.0f, UI_TEXT, FONT_CENTER | FONT_VCENTER | FONT_BIG, "BACK");
     font_draw(uiopt_left() ? 4.0f : BOT_W - 4.0f, 232.0f, 1.0f, UI_DIM, uiopt_left() ? FONT_LEFT : FONT_RIGHT,

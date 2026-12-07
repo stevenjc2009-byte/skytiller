@@ -7,6 +7,8 @@
 #include <string.h>
 #include "mapview_int.h"
 #include "mapview_fmt.h"
+#include "mapview_rules.h"
+#include "ui_fit.h"
 #include "../platform/input.h"
 #include "debugmenu.h"
 #include "flight_ap.h"
@@ -35,7 +37,7 @@ int mv_dock_open(void) { return s_open; }
 void mv_dock_show(int on) { s_open = on; s_drag = -1; if (!on) s_selB = -1; }
 
 static int listed(const World *w, int i) {
-    return mv_craft_ok(w, i) && w->crafts[i].kind != CRAFT_DEBRIS && !w->crafts[i].destroyedFlag;
+    return mv_craft_ok(w, i) && !mvr_is_hulk(&w->crafts[i]);   // ships only; the CRAFTS list shows (and dims) the hulks
 }
 
 static int rows_of(const World *w, int list, int *idx) {
@@ -121,7 +123,7 @@ int mapview_dock_request(void) {
 static void draw_list(const World *w, int list) {
     int idx[WORLD_MAX_CRAFTS], n = rows_of(w, list, idx), r;
     float x = list_x(list);
-    char b[24];
+    char b[24], rs[32];
     ui_panel(x - 4.0f, 34.0f, LW + 12.0f, 106.0f);
     font_draw(x + 2.0f, 37.0f, 1.0f, UI_ACCENT, 0, list ? "B: THE TARGET" : "A: THE FLYER");
     for (r = 0; r < ROWS && s_top[list] + r < n; r++) {
@@ -139,7 +141,9 @@ static void draw_list(const World *w, int list) {
         } else if (i == w->active) font_draw(x + LW - 2.0f, y + 2.0f, 1.0f, UI_ACCENT, FONT_RIGHT, "ACTIVE");
         {   // the flyer is docked with its only port: say DOCKED in green, not a red refusal
             int dk = list == 0 && i == w->active && why_ && dock_pairs(c) > 0 && strcmp(why_, "NO FREE DOCKING PORT") == 0;
-            font_draw(x + 4.0f, y + 12.0f, 1.0f, dk ? UI_GOOD : why_ ? RGB(205, 120, 105) : UI_GOOD, 0, dk ? "DOCKED" : why_ ? why_ : "READY");
+            // the reason ends before the scroll bar (x + LW + 1): "THIS IS THE FLYING CRAFT" was 144 px and ran into it
+            uif_clip(rs, (int)sizeof rs, dk ? "DOCKED" : why_ ? why_ : "READY", uif_letters(LW - 4.0f));
+            font_draw(x + 4.0f, y + 12.0f, 1.0f, dk ? UI_GOOD : why_ ? RGB(205, 120, 105) : UI_GOOD, 0, rs);
         }
         if (why_) draw_rect(x - 1.0f, y, LW + 2.0f, RH - 1.0f, RGBA(6, 8, 14, 90));
     }

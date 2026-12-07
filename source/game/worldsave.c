@@ -4,19 +4,23 @@
 #include <string.h>
 #include "worldsave.h"
 #include "worldsave_fmt.h"
+#include "continue_load.h"
 #include "../sim/blueprint.h"
+#include "../sim/launchsite.h"
 #include "../sim/terrain.h"
 #include "../platform/log.h"
 #include "../platform/save.h"
 #ifdef __3DS__
 #include "../platform/timing.h"
+#include "../ui/ui.h"
+#include "flight.h"
 #endif
 
 // Folder of the slot files (host tests point it at a scratch folder).
 static char s_slotDir[64] = GAME_WORLD_DIR;
 
 const char *worldsave_slot_label(int slot) {
-    static const char *const n[WORLDSAVE_FILES] = { "1", "2", "3", "AUTO", "QUICK" };
+    static const char *const n[WORLDSAVE_FILES] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "AUTO", "QUICK" };
     return slot >= 0 && slot < WORLDSAVE_FILES ? n[slot] : "?";
 }
 
@@ -45,6 +49,9 @@ static double s_prevTime = -1.0, s_markTime = -1.0;
 static void save_done(bool ok, int slot) {
     log_printf("worldsave: save slot %d %s", slot, ok ? "ok" : "FAILED");
     if (slot >= 0 && slot < WORLDSAVE_FILES) s_slotState[slot] = ok ? SLOT_TAKEN : SLOT_UNKNOWN;
+    if (ok) cont_note_saved(slot);   // main menu CONTINUE: this one is now the newest
+    // "SAVED TO SLOT n" was shown when the write was queued: a card that is full or pulled says so here, not just in the log.
+    if (!ok) flight_msg(slot == WORLDSAVE_AUTO ? "AUTOSAVE FAILED" : slot == WORLDSAVE_QUICK ? "QUICKSAVE FAILED" : "SAVE FAILED", UI_BAD);
     if (!ok && slot < WORLDSAVE_SLOTS && g_game.worldSlot == s_markSlot && g_game.savedTime == s_markTime) {
         g_game.worldSlot = s_prevSlot;
         g_game.savedTime = s_prevTime;
@@ -138,9 +145,14 @@ int worldsave_load_buf(int slot, const void *buf, size_t n) {
         if (w->crafts[i].alive && craft_relayout(&w->crafts[i]))
             log_printf("worldsave: craft %d re-stacked", i);
     if (bp.nparts > 0) blueprint_layout(&bp);
+    if (!wsfmt_valid(w, &bp)) {   // the re-stack rebuilds mass / inertia from the parts: absurd part positions overflow them
+        log_printf("worldsave: slot %d refused (re-stacked state not finite)", slot);
+        free(w);
+        return -1;
+    }
     w->serial = world_new_serial();
     g_game.world = *w;
-    terrain_set_pads(w->pad ? TERRAIN_MAX_PADS : 1);   // the ground this flight was saved on
+    launchsite_set_ground(w, 0);   // the ground this flight was saved on
     g_game.launched = bp;
     g_game.flightActive = 1;
     g_game.worldSlot = slot < WORLDSAVE_SLOTS ? slot : -1;   // AUTO / QUICK: SAVE picks a manual slot

@@ -9,6 +9,10 @@
 #define AP_MAX_MCC 16        // course corrections per leg at most
 #define AP_MCC_ITERS 12      // Newton iterations per correction (one per frame)
 
+// NULL = the craft can be flown by the autopilot, else why not (Autopilot.why text): an engine in the
+// turned half of a docked craft (Part.inv) pushes the other way and the autopilot steers the nose along
+// the burn; landing also puts the heat shield first, so a turned shield is refused when landing.
+const char *ap_turned_why(const Craft *c, int landing);
 // Active craft state relative to its SOI body.
 void ap_rel(const World *w, const Craft *c, Vec2d *r, Vec2d *v);
 int ap_orbit(const World *w, const Craft *c, Orbit *o);

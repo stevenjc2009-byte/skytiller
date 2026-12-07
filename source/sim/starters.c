@@ -45,7 +45,7 @@ static const StarterPart s_lander[] = {
     { P_HEATSHIELD_1, 0, ATT_BOTTOM, 0, 0.0f },
     { P_DECOUPLER_1, 2, ATT_BOTTOM, 0, 0.0f },
     { P_BATT_1, 3, ATT_BOTTOM, 0, 0.0f },
-    { P_SOLAR_DRUM, 4, ATT_BOTTOM, 0, 0.0f },
+    { P_BATT_1, 4, ATT_BOTTOM, 0, 0.0f },   // was the Sun Drum (LEGACY since 2026-12-07)
     { P_TANK_1x4, 5, ATT_BOTTOM, 0, 0.0f },
     { P_ENG_WREN, 6, ATT_BOTTOM, 0, 0.0f },
     { P_DECOUPLER_1, 7, ATT_BOTTOM, 0, 0.0f },
@@ -57,6 +57,7 @@ static const StarterPart s_lander[] = {
     { P_ENG_HERON, 13, ATT_BOTTOM, 0, 0.0f },
     { P_LEGS, 6, ATT_SIDE_R, 1, -1.8f },
     { P_FIN, 13, ATT_SIDE_R, 1, -3.0f },
+    { P_SOLAR_TILE, 6, ATT_SIDE_R, 1, 1.2f },   // the power the Sun Drum made
 };
 
 #define ROWS(t) t, (int)(sizeof t / sizeof t[0])

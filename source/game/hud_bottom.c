@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "hud_bottom_int.h"
+#include "hud_xfer.h"
 #include "flight_fmt.h"
 #include "netplay.h"
 #include "netteam.h"
@@ -114,6 +115,7 @@ void hud_bottom_update(void) {
     Craft *c = active();
     int i;
     const Rect *tab = g_game.online ? R_TAB3 : R_TAB;
+    g_fl.jetTouch = 0;   // before the early returns: a page that took the screen under a JET finger must not keep the jetpack lit
     if (netteam_page()) { netteam_update(); return; }
     if (undock_pick_open()) { undock_pick_update(); return; }
     if (netplay_riding() >= 0) { netplay_ride_update(); return; }
@@ -129,7 +131,6 @@ void hud_bottom_update(void) {
         }
         if (c->kind == CRAFT_ROCKET && tap(&R_RCS)) flight_act_rcs();
     }
-    g_fl.jetTouch = 0;
     if (g_fl.bottomTab == 0) {
         if (tap(&R_MAP)) flight_act_map();
         if (tap(&R_PAUSE)) {
@@ -168,7 +169,9 @@ void hud_bottom_update(void) {
         }
     } else {
         HudSysItem it[HUD_SYS_MAX];
-        int n = hud_sys_list(c, it);
+        int n;
+        if (hud_xfer_update(c)) return;   // TRANSFER FUEL submenu open: it owns the SYSTEMS area
+        n = hud_sys_list(c, it);
         for (i = 0; i < n; i++) {
             Rect r = sys_rect(i);
             if (tap(&r)) {
@@ -296,7 +299,9 @@ static void draw_control_tab(const Craft *c) {
 
 static void draw_systems_tab(const Craft *c) {
     HudSysItem it[HUD_SYS_MAX];
-    int n = hud_sys_list(c, it), i;
+    int n, i;
+    if (hud_xfer_draw(c)) return;   // TRANSFER FUEL submenu open
+    n = hud_sys_list(c, it);
     if (n == 0) {
         font_draw(uiopt_mx(205.0f, 0.0f), 186.0f, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER,
                   c && c->kind == CRAFT_ASTRONAUT ? "ON EVA" : "NOTHING TO SWITCH");

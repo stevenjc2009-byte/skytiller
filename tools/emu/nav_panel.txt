@@ -13,7 +13,7 @@ shot nav_map_before
 touch 78 228 3
 wait 6
 shot nav_list
-touch 60 136 3
+touch 60 82 3
 wait 90
 shot nav_moon_panel
 hold L 40

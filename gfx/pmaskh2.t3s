@@ -1,0 +1,10 @@
+--atlas -f la8 -z auto --border edge
+pmaskh/legs_truss.png
+pmaskh/legs_shell.png
+pmaskh/legs_xl.png
+pmaskh/wheel.png
+pmaskh/rover_wheel.png
+pmaskh/radiator.png
+pmaskh/rover_chassis.png
+pmaskh/rover_cab.png
+pmaskh/rover_lightbar.png

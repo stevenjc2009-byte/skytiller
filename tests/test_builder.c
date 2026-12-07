@@ -7,7 +7,8 @@
 #include "../source/sim/resources.h"
 
 TEST(builder_cat_parts) {
-    int ids[P_COUNT], total = 0;
+    int ids[P_COUNT], total = 0, nleg = 0;
+    bl_set_legacy(1);                    // LEGACY is hidden unless the debug menu is on (lane-b2 2026-12-07)
     for (int c = 0; c < CAT_COUNT; c++) {
         int n = bl_cat_parts(c, ids, P_COUNT);
         CHECK(n > 0);
@@ -19,6 +20,12 @@ TEST(builder_cat_parts) {
     CHECK(total == nbuild);              // every buildable part once, astronaut never
     CHECK(!part_buildable(P_ASTRONAUT));
     CHECK(bl_cat_parts(CAT_COMMAND, ids, 2) == 2);  // respects max
+    nleg = bl_cat_parts(CAT_LEGACY, ids, P_COUNT);
+    bl_set_legacy(0);                    // debug menu off: the legacy parts vanish from the list only
+    CHECK(bl_cat_parts(CAT_LEGACY, ids, P_COUNT) == 0);
+    total = 0;
+    for (int c = 0; c < CAT_COUNT; c++) total += bl_cat_parts(c, ids, P_COUNT);
+    CHECK(total == nbuild - nleg);
 }
 
 TEST(builder_grid_hit) {
@@ -194,16 +201,32 @@ TEST(builder_ghost_follows_taper) {
 
 TEST(builder_tabs_two_rows) {
     float x, y, w, h;
-    CHECK(BL_TAB_ROWS * BL_TAB_COLS >= CAT_COUNT);          // every category gets a tab
+    // 2026-12-07 (cat2): 11 categories. Debug menu off = 10 visible tabs in 5 columns of 26 px; on = 11 tabs in
+    // 6 columns of 22 px. Two rows both ways (the exact positions are pinned in test_cat_tabs.c).
+    bl_set_legacy(1);
+    CHECK(bl_tab_cols() * BL_TAB_ROWS >= CAT_COUNT);        // every category gets a tab
+    CHECK(bl_tab_cols() == 6 && BL_TAB_ROWS == 2 && bl_tab_w() == 22);   // 6 columns of 22 px, 2 rows
     for (int c = 0; c < CAT_COUNT; c++) {
         bl_tab_rect(c, &x, &y, &w, &h);
-        CHECK(w >= 30.0f && h >= 20.0f);                    // big enough to tap
+        CHECK(w >= 22.0f && h >= 20.0f);                    // big enough to tap
         CHECK(x + w <= BL_LEFT_W && y + h <= BL_GRID_Y);    // inside the picker, above the grid
         CHECK(bl_tab_hit(x + w * 0.5f, y + h * 0.5f) == c);
     }
-    CHECK(bl_tab_hit(16.0f, 11.0f) == CAT_COMMAND);
-    CHECK(bl_tab_hit(16.0f, 33.0f) == CAT_AERO);
-    CHECK(bl_tab_hit(115.0f, 33.0f) == CAT_MINING);
+    CHECK(bl_tab_hit(11.0f, 11.0f) == CAT_COMMAND);
+    CHECK(bl_tab_hit(99.0f, 11.0f) == CAT_AERO);            // 5th column of row 1
+    CHECK(bl_tab_hit(121.0f, 11.0f) == CAT_UTILITY);        // 6th column
+    CHECK(bl_tab_hit(11.0f, 33.0f) == CAT_POWER);           // row 2 starts with POWER
+    CHECK(bl_tab_hit(33.0f, 33.0f) == CAT_MINING);
+    CHECK(bl_tab_hit(55.0f, 33.0f) == CAT_FLAME);
+    CHECK(bl_tab_hit(99.0f, 33.0f) == CAT_LEGACY);
+    bl_set_legacy(0);
+    CHECK(bl_tab_cols() == 5 && bl_tab_w() == 26);          // the hidden LEGACY tab frees the sixth column
+    CHECK(bl_tab_hit(13.0f, 11.0f) == CAT_COMMAND);
+    CHECK(bl_tab_hit(117.0f, 11.0f) == CAT_AERO);           // 5th column of row 1 (AERO was at x=16, y=33 with 4 columns)
+    CHECK(bl_tab_hit(13.0f, 33.0f) == CAT_UTILITY);
+    CHECK(bl_tab_hit(65.0f, 33.0f) == CAT_MINING);          // 3rd column of row 2 (was x=115 with 4 columns)
+    CHECK(bl_tab_hit(91.0f, 33.0f) == CAT_FLAME);
+    CHECK(bl_tab_hit(117.0f, 33.0f) == CAT_ROVER);          // last visible tab; the hidden LEGACY one is not tappable
     CHECK(bl_tab_hit(16.0f, BL_GRID_Y + 2.0f) == -1);       // grid, not a tab
     CHECK(bl_tab_hit(BL_VIEW_X + 4.0f, 11.0f) == -1);       // placement view
     CHECK(bl_grid_hit(16.0f, 33.0f, 0.0f, 5) == -1);        // a tab is not a cell
@@ -213,6 +236,7 @@ TEST(builder_tabs_two_rows) {
 
 TEST(builder_every_part_reachable) {
     int ids[P_COUNT];
+    bl_set_legacy(1);                   // include the debug-only LEGACY tab
     for (int c = 0; c < CAT_COUNT; c++) {
         int n = bl_cat_parts(c, ids, P_COUNT);
         float m = bl_grid_max_scroll(n);
@@ -231,6 +255,7 @@ TEST(builder_every_part_reachable) {
     CHECK_NEAR(bl_grid_snap_scroll(15.0f, 14), 0.0, 1e-4);
     CHECK_NEAR(bl_grid_snap_scroll(500.0f, 14), bl_grid_max_scroll(14), 1e-4);
     CHECK_NEAR(bl_grid_snap_scroll(30.0f, 6), 0.0, 1e-4);           // fits: never scrolls
+    bl_set_legacy(0);
 }
 
 TEST(builder_res_stats) {

@@ -90,18 +90,20 @@ static void emit(World *w, const Craft *c, int type, int def, int flip, int rows
 static int solar_pieces(World *w, const Craft *c, const Part *p, Vec2d from) {
     const PartDef *d = &g_parts[p->def];
     float dir = p->flip ? -1.0f : 1.0f, L = d->deployLen * smoothf(0.0f, 1.0f, p->anim), pw, ph, x0;
+    float sg = p->inv ? -1.0f : 1.0f;   // turned half of a docked craft: the array as built at (-x, -y), turned 180 degrees
     int n = (int)(d->deployLen + 0.5f), i;
     if (n < 1) n = 1;
     pw = L / (float)n;
     ph = d->h * 0.85f;
-    x0 = p->x + dir * d->w * 0.5f;
+    x0 = sg * p->x + dir * d->w * 0.5f;
     for (i = 0; i < n; i++)
-        emit(w, c, SH_PANEL, p->def, p->flip, 0, x0 + dir * pw * ((float)i + 0.5f), p->y, pw, ph, 0.0f, from);
+        emit(w, c, SH_PANEL, p->def, p->flip, 0, sg * (x0 + dir * pw * ((float)i + 0.5f)), p->y, pw, ph,
+             p->inv ? 3.14159265f : 0.0f, from);
     return n;
 }
 
 // The pieces an antenna is drawn from, in the craft frame (also its collision boxes). Returns 1..3.
-int debris_antenna_geom(const Part *p, PieceGeom out[3]) {
+static int antenna_geom_up(const Part *p, PieceGeom out[3]) {
     const PartDef *d = &g_parts[p->def];
     float dir = p->flip ? -1.0f : 1.0f, top = p->y + d->h * 0.5f, bot = p->y - d->h * 0.5f;
     float e = smoothf(0.0f, 1.0f, p->anim), e1 = smoothf(0.0f, 0.6f, p->anim);
@@ -141,6 +143,23 @@ int debris_antenna_geom(const Part *p, PieceGeom out[3]) {
         out[2] = base;
         return 3;
     }
+}
+
+int debris_antenna_geom(const Part *p, PieceGeom out[3]) {
+    Part q;
+    int n, i;
+    if (!p->inv) return antenna_geom_up(p, out);
+    q = *p;   // turned half of a docked craft: the antenna as built at (-x, -y), every piece turned 180 degrees about the origin
+    q.x = -p->x;
+    q.y = -p->y;
+    q.inv = 0;
+    n = antenna_geom_up(&q, out);
+    for (i = 0; i < n; i++) {
+        out[i].x = -out[i].x;
+        out[i].y = -out[i].y;
+        out[i].rot += 3.14159265f;
+    }
+    return n;
 }
 
 static int antenna_pieces(World *w, const Craft *c, const Part *p, Vec2d from) {

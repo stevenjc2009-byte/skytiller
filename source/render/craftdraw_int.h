@@ -24,6 +24,7 @@ typedef struct {
     float speed;      // |airVel|
     double t;
     int flags;
+    float day;        // 0 night .. 1 day where the craft is: one value per drawn craft (cd_ctx_day); 1 until set
 } CdCtx;
 
 // Stacked parts overlap by half of this many screen pixels at each end: without it a joint can fall
@@ -41,6 +42,8 @@ static inline Vec2f cd_dir(const CdCtx *x, float lx, float ly) {
 }
 
 void cd_ctx_init(CdCtx *x, const Camera *cam, const Craft *c, double t, int flags);
+// Fills x->day for the craft (craftdraw_day.c). Once per drawn craft per frame: every part and the lamp read it.
+void cd_ctx_day(CdCtx *x);
 
 // Sprite index in SHEET_PARTS by name (cached), -1 if the atlas lacks it.
 int cd_sprite(const char *name);
@@ -97,7 +100,7 @@ float cd_pressure_frac(const CdCtx *x);
 void cd_draw_solar(const CdCtx *x, const Part *p, uint32_t tint);   // before the body
 void cd_draw_drill(const CdCtx *x, const Part *p, uint32_t tint);   // before the body
 int cd_draw_antenna(const CdCtx *x, const Part *p, uint32_t tint);   // 1 = drew the whole part (open)
-// 0 = night .. 1 = day where the craft is (shadowed in orbit counts as night); 1 in the builder.
+// 0 = night .. 1 = day where the craft is (shadowed in orbit counts as night); 1 in the builder. Reads x->day.
 float cd_day(const CdCtx *x);
 void cd_draw_lamp(const CdCtx *x, const Part *p);                   // after the body (additive)
 void cd_draw_flag(const CdCtx *x, const Part *p, uint32_t tint);    // after the body
@@ -113,5 +116,13 @@ void cd_paint_native(const CdCtx *x, const Part *p, int spr, float lx, float ly,
                      float py, int flip, uint32_t tint);
 void cd_paint_leg(const CdCtx *x, const Part *p, int spr, Vec2f hinge, float rot, float k, float ky,
                   uint32_t tint);
+// The painted part whose sprites are being drawn (NULL = none / unpainted): cd_box, cd_box_rows and cd_native
+// draw its solid colour over every sprite that has a paint mask (the hull only).
+void cd_paint_begin(const Part *p);
+void cd_paint_end(void);
+void cd_paint_over_box(const CdCtx *x, int spr, float lx, float ly, float w, float h, float px, float py, int flip,
+                       uint32_t tint, float extraRot);
+void cd_paint_over_rows(const CdCtx *x, int spr, float v0, float v1, float lx, float ly, float w, float h, float px,
+                        float py, int flip, uint32_t tint, float extraRot);
 
 #endif

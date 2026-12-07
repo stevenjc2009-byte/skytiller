@@ -23,6 +23,14 @@ int npl_pad_state(const World *w, const Craft *c);
 int npl_pad_taker(const World *w, const Craft *c);   // that other player, 0 = nobody
 void npl_pad_clear(World *w, const Craft *c);   // takes my own crafts (and debris) off it
 
+// ---- decisions netplay.c takes (the game side links no host test) ----
+// A craft can stand on my berth only once joined and with a berth: berth 0 is a berth, -1 = no launch site yet.
+int npl_on_site(int joined, int berth);
+// What the link to the relay is doing, from NetSync's state (NS_*): connected, lost (the game keeps trying), or
+// refused for good (a relay of another version, a full game, another code: it will not be retried).
+enum { NPL_LINK_UP = 0, NPL_LINK_LOST, NPL_LINK_REFUSED };
+int npl_link(int nsState);
+
 // ---- crafts ----
 int npl_own_craft(const World *w);     // a live craft of mine to fly (rocket first, then astronaut), -1 = none
 int npl_nearest_any(const World *w);   // nearest craft to the active one, other players' too; -1 = none

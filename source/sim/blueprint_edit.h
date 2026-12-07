@@ -37,6 +37,23 @@ int bpe_move_piece(Craft *bp, int i, float dx, float dy, int symmetry);
 // index of held->parts[0] or -1 (refused, bp unchanged).
 int bpe_graft(Craft *bp, const Craft *held, int parent, int attach, float off, int symmetry);
 
+// ---- parked loose parts (2026-12-07): a part may be put down anywhere clear, as a piece of its own ----
+#define BPE_PARK_REACH 15.0f   // m: farthest from the main piece a part may be parked (the view stays usable)
+// A held craft of one fresh catalogue part `def` (what the builder holds when a part is dragged from
+// the list). Returns 1, or 0 if def cannot be built.
+int bpe_fresh(Craft *held, int def);
+// Can held (held->parts[0] and what came with it) be put down loose with part 0 centred at (x,y)?
+// No: it would sink into a part, is farther than BPE_PARK_REACH from the main piece, is a fairing
+// half, or there is no room for its parts. A design with no part yet takes no parked part.
+int bpe_can_park(const Craft *bp, const Craft *held, float x, float y);
+// Put it there as a new loose piece (ATT_ROOT, own x,y; stage, size, fill and paint kept). Returns the
+// new index of held->parts[0], or -1 (refused, bp unchanged). It never joins by itself: the builder's
+// settle step joins it if it touches a node. blueprint_validate refuses GO while it is loose.
+int bpe_park(Craft *bp, const Craft *held, float x, float y);
+// out = the main piece of bp only (bpj_main's piece: parked and gap pieces left out, order kept), for
+// the builder's mass / delta-v / height numbers. Returns the number of parts left out.
+int bpe_main_copy(const Craft *bp, Craft *out);
+
 // ---- stage list (stage numbers 0..n-1, 0 fires first; empty stages are allowed) ----
 // Rows to show: max(n, highest used stage + 1).
 int bpe_stage_rows(const Craft *bp, int n);

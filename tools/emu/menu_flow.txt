@@ -7,6 +7,7 @@ wait 20
 shot menu_main
 press DDOWN
 press DDOWN
+press DDOWN
 wait 6
 shot menu_main_sel
 press A
@@ -45,7 +46,7 @@ press B
 wait 6
 press B
 wait 20
-touch 160 195 4
+touch 86 168 4
 wait 20
 shot menu_touch_settings
 quit

@@ -102,7 +102,7 @@ int ns_apply_craft(NetSync *s, uint32_t uid, uint32_t ver, const uint8_t *d, siz
     World *w = s->w;
     nr_init(&r, d, n);
     if (net_craft_read(&r, &c, &t) != 0 || nr_left(&r) || (uint32_t)c.uid != uid || uid < NET_UID_STRIDE ||
-        fabs(t - w->time) > 1e12) { s->bad++; return -1; }
+        fabs(t - w->time) > NS_CRAFT_T_MAX) { s->bad++; return -1; }
     slot = world_find_uid(w, (int)uid);
     if (slot >= 0 && !w->crafts[slot].remote) {
         if (!force) return -1;
@@ -185,7 +185,7 @@ static void on_pose(NetSync *s, const uint8_t *d, size_t n) {
     if (slot < 0 && uid) early_keep(s, uid, d, n);
     if (slot < 0 || !s->w->crafts[slot].remote) return;
     c = &s->w->crafts[slot];
-    if (c->soi != q.soi && fabs(q.t - s->w->time) > 1e9) return;
+    if (fabs(q.t - s->w->time) > 1e9) return;   // not a pose: its guess runs off the map
     p.soi = q.soi;
     p.landed = (q.flags & NP_LANDED) != 0;
     p.rails = (q.flags & NP_ONRAILS) != 0;
@@ -222,11 +222,13 @@ static void on_gone(NetSync *s, const uint8_t *d, size_t n) {
     nr_u8(&r);
     if (r.err) { s->bad++; return; }
     slot = world_find_uid(s->w, (int)uid);
+    t = ns_track(s, uid, 0);
     if (slot >= 0) {
-        if (!s->w->crafts[slot].remote) return;
+        // Mine, handed over: the new owner has merged it already and this GONE got here before the OWN did.
+        if (!s->w->crafts[slot].remote && !(t && t->giveTo)) return;
         s->w->crafts[slot].alive = 0;
     }
-    if ((t = ns_track(s, uid, 0)) != NULL) t->used = 0;
+    if (t) t->used = 0;
 }
 
 // A remote craft became mine. Not pushed apart from what it overlaps just now, and mine to fly if it

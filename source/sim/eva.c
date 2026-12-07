@@ -10,8 +10,10 @@
 #include "goals.h"
 #include "dock.h"
 #include "collide_craft.h"
+#include "world_int.h"
 
 #define UPRIGHT_RATE 3.0 // rad/s per rad of tilt
+#define EVA_WALK_PRESS 0.1 // m/s: feet pressed into the ground while walking, so he keeps touching it
 
 double eva_jetpack(Craft *c, double dt, Vec2d *force) {
     double f;
@@ -34,6 +36,18 @@ void eva_ground(Craft *c, Vec2d r, Vec2d *v, double rot, double *angv, double dt
     if (c->evaWalkDir != 0) {
         *v = v2d_add(v2d_sub(*v, v2d_scale(t, v2d_dot(*v, t))),
                      v2d_scale(t, c->evaWalkDir * EVA_WALK_V));
+        if (c->throttle <= 0.0f && dt > 0.0 && g_bodies[c->soi].hasSurface && !c->evaStand) {   // (a roof is no terrain)
+            // Feet follow the ground: on a small moon a step up a slope would leave him at 0.4 m/s upward,
+            // and with no gravity to bring him back he floated away (and cannot walk in the air).
+            double len = v2d_len(r), vr;
+            if (len > 0.0) {
+                Vec2d rn = v2d_rot(r, -(double)c->evaWalkDir * EVA_WALK_V * dt / len);   // t points clockwise
+                vr = ((v2d_len(rn) - collide_altitude(c->soi, rn)) - (len - collide_altitude(c->soi, r))) / dt;
+                vr = vr > 2.0 * EVA_WALK_V ? 2.0 * EVA_WALK_V : vr < -2.0 * EVA_WALK_V ? -2.0 * EVA_WALK_V : vr;
+                vr -= EVA_WALK_PRESS;
+                *v = v2d_add(v2d_sub(*v, v2d_scale(up, v2d_dot(*v, up))), v2d_scale(up, vr));
+            }
+        }
     } else if (c->throttle <= 0.0f) {
         // feet planted: stop within a step (low-g friction alone skated 1.7 m on the Moon)
         double vt = v2d_dot(*v, t), dv = EVA_BRAKE_A * dt;
@@ -56,17 +70,39 @@ int world_pod_nth(const Craft *c, int n) {
     return -1;
 }
 
+// The pod's hatch is on its right side, at the pod's height. The astronaut stands clear of the widest
+// thing at or below that height (a wider tank / shield / fin under a small pod), at most
+// EVA_HATCH_REACH out from the pod, so that he falls to the ground instead of landing on the hull.
+// A pod in the turned half of a docked craft (Part.inv) has its hatch on the mirrored side and its
+// head height below it: everything is measured as in the unturned craft (sg = -1 mirrors x and y).
+Vec2f eva_hatch_local(const Craft *c, int part) {
+    const Part *pod = &c->parts[part];
+    float sg = pod->inv ? -1.0f : 1.0f;
+    float edge = sg * pod->x + part_w(pod) * 0.5f, out = edge, top = sg * pod->y + g_parts[P_ASTRONAUT].h * 0.5f;
+    int j;
+    for (j = 0; j < c->nparts; j++) {
+        const Part *q = &c->parts[j];
+        float right;
+        if (j == part || !part_alive(q) || g_parts[q->def].kind == PK_LEGS || g_parts[q->def].climbable) continue;
+        if (sg * q->y - part_h(q) * 0.5f >= top) continue;   // wholly above his head: not in his way
+        right = sg * q->x + part_w(q) * 0.5f;
+        if (right > out) out = right;
+    }
+    if (out > edge + EVA_HATCH_REACH) out = edge + EVA_HATCH_REACH;
+    return v2f(sg * (out + EVA_HATCH_GAP + g_parts[P_ASTRONAUT].w * 0.5f), pod->y);
+}
+
 int world_eva(World *w) { return world_eva_pod(w, -1); }
 
 int world_eva_pod(World *w, int part) {
     Craft *c, a;
     const Part *pod = NULL;
-    const PartDef *pd;
     Vec2d p, bp;
     int idx;
     if (w->active < 0 || w->active >= WORLD_MAX_CRAFTS) return -1;
     c = &w->crafts[w->active];
     if (!c->alive || c->kind != CRAFT_ROCKET || c->crew <= 0) return -1;
+    if (world_room(w, -1) < 1) return -1;   // a full world: never drop an unmanned ship to make room for him (free debris is taken)
     if (part >= 0 && (part >= c->nparts || !part_alive(&c->parts[part]) ||
                       g_parts[c->parts[part].def].crew == 0))
         part = -1;   // stale selection (pod gone): fall back to the first crewed pod
@@ -74,7 +110,6 @@ int world_eva_pod(World *w, int part) {
     if (crew_exit_pod(c, part) >= 0) part = crew_exit_pod(c, part);   // a pod with someone in it
     if (part < 0) return -1;
     pod = &c->parts[part];
-    pd = &g_parts[pod->def];
     memset(&a, 0, sizeof a);
     a.alive = 1;
     a.teleported = c->teleported;   // out of a debug-moved craft: counts for nothing either
@@ -88,17 +123,19 @@ int world_eva_pod(World *w, int part) {
     a.parts[0].temp = pod->temp;
     a.parts[0].exposed = 1.0f;
     craft_recompute(&a);
-    p = craft_local_to_world(c, v2f(pod->x + pd->w * 0.5f + 0.5f + g_parts[P_ASTRONAUT].w * 0.5f,
-                                    pod->y));
+    p = craft_local_to_world(c, eva_hatch_local(c, part));
     a.pos = p;
     a.vel = craft_point_vel(c, v2f(pod->x, pod->y));
-    a.rot = c->rot;
+    a.rot = pod->inv ? wrap_angle(c->rot + SKY_PI) : c->rot;   // turned as the pod is
     a.angv = c->angv;
     a.soi = c->soi;
     a.sas = 1;
     a.evaFuel = EVA_FUEL_S;
     a.restFrames = 100000;
-    if (c->grounded && g_bodies[c->soi].hasSurface) { // step down onto the ground
+    if (c->grounded && g_bodies[c->soi].hasSurface) {
+        // On the pad / landed the astronaut stays at the hatch and falls from there. Only a hatch at or
+        // below standing height (pod sunk in the ground, afloat) is lifted onto the ground: that is the
+        // sea's swim too.
         Vec2d rr, e;
         double ang, gr;
         bp = body_pos(c->soi, w->time);
@@ -107,11 +144,15 @@ int world_eva_pod(World *w, int part) {
         e = v2d(cos(ang), sin(ang));
         gr = g_bodies[c->soi].radius + terrain_surface(c->soi, ang) +   // the sea: swims
              (double)g_parts[P_ASTRONAUT].h * 0.5 + 0.02;
-        a.pos = v2d_add(bp, v2d_scale(e, gr));
-        a.vel = body_vel(c->soi, w->time);
-        a.rot = ang - SKY_PI * 0.5;
-        a.angv = 0.0;
-        a.grounded = 1;
+        if (v2d_len(rr) < gr) {
+            a.pos = v2d_add(bp, v2d_scale(e, gr));
+            a.vel = body_vel(c->soi, w->time);
+            a.rot = ang - SKY_PI * 0.5;
+            a.angv = 0.0;
+            a.grounded = 1;
+        } else {
+            a.evaGraceT = w->time + EVA_GRACE_S;   // the hatch drop itself is not a crash (collide.c)
+        }
     }
     idx = world_add_craft(w, &a);
     if (idx < 0) return -1;
@@ -171,7 +212,7 @@ int world_plant_flag(World *w) {
     Vec2d r;
     if (w->active < 0 || w->active >= WORLD_MAX_CRAFTS) return 0;
     a = &w->crafts[w->active];
-    if (!a->alive || a->kind != CRAFT_ASTRONAUT || !a->grounded || a->floating) return 0;   // not while swimming
+    if (!a->alive || a->kind != CRAFT_ASTRONAUT || !a->grounded || a->floating || a->evaStand) return 0;   // not while swimming, nor from a roof
     if (w->nflags >= WORLD_MAX_FLAGS) return -1;   // limit reached (0 = not on the ground)
     r = v2d_sub(a->pos, body_pos(a->soi, w->time));
     f = &w->flags[w->nflags++];
@@ -330,8 +371,63 @@ static void climb_one(World *w, int ai, double dt) {
     }
 }
 
+// ---- standing on a roof ----------------------------------------------------------------
+// The sim's ground contact is terrain only, so an astronaut standing on a landed ship (collide_craft pushes him
+// up off the hull) was never "grounded": no walking, braking or standing upright, and planting a flag was refused.
+// He counts as grounded while his feet are on the top face of a part of a landed rocket and he is not moving
+// relative to it. The flag (Craft.evaStand) is read by the next physics step.
+#define EVA_ROOF_BELOW 0.15   // m: feet may sink this far under the top face
+#define EVA_ROOF_ABOVE 0.3    // m: or hover this far over it
+#define EVA_ROOF_SIDE 0.1     // m: past the part's edge
+#define EVA_ROOF_REL_V 1.5    // m/s: relative speed to the roof
+#define EVA_ROOF_UPRIGHT 0.7  // cos: the ship stands up, within 45 deg of the planet's up
+
+static int on_roof(const World *w, const Craft *a) {
+    Vec2d up, hup;
+    double feetOff = (double)g_parts[P_ASTRONAUT].h * 0.5;
+    int i, j;
+    if (a->evaHost != 0 || a->throttle > 0.0f || !g_bodies[a->soi].hasSurface) return 0;
+    up = v2d_norm(v2d_sub(a->pos, body_pos(a->soi, w->time)));
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        const Craft *h = &w->crafts[i];
+        Vec2d q;
+        if (!h->alive || h->remote || h->kind != CRAFT_ROCKET || !h->grounded || h->soi != a->soi || h->nparts <= 0) continue;
+        hup = v2d_rot(v2d(0.0, 1.0), h->rot);
+        if (v2d_dot(hup, up) < EVA_ROOF_UPRIGHT) continue;
+        q = local_of(h, a->pos);
+        for (j = 0; j < h->nparts; j++) {
+            float cx, cy, pw, ph;
+            double top, feet;
+            if (!part_alive(&h->parts[j])) continue;
+            part_rect(&h->parts[j], &cx, &cy, &pw, &ph);
+            top = (double)cy + (double)ph * 0.5;
+            feet = q.y - feetOff;
+            if (fabs(q.x - (double)cx) > (double)pw * 0.5 + EVA_ROOF_SIDE) continue;
+            if (feet < top - EVA_ROOF_BELOW || feet > top + EVA_ROOF_ABOVE) continue;
+            if (v2d_len(v2d_sub(a->vel, craft_point_vel(h, v2f((float)q.x, (float)q.y)))) > EVA_ROOF_REL_V) continue;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void eva_climb_update(World *w, double dt) {
     int i;
-    for (i = 0; i < WORLD_MAX_CRAFTS; i++)
-        if (w->crafts[i].alive && !w->crafts[i].remote && w->crafts[i].kind == CRAFT_ASTRONAUT) climb_one(w, i, dt);
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        Craft *c = &w->crafts[i];
+        if (!c->alive || c->remote || c->kind != CRAFT_ASTRONAUT) continue;
+        climb_one(w, i, dt);
+        c->evaStand = on_roof(w, c);
+    }
+}
+
+void eva_fix_loaded(Craft *c, double time) {
+    if (c->kind != CRAFT_ASTRONAUT) return;
+    c->evaWalkDir = c->evaWalkDir < -1 ? -1 : c->evaWalkDir > 1 ? 1 : c->evaWalkDir;   // saved as a raw int: a bad one walked at any speed
+    c->evaStand = 0;
+    if (!c->grounded && g_bodies[c->soi].hasSurface) {   // low and slow: the fall from a hatch was still going on
+        Vec2d r = v2d_sub(c->pos, body_pos(c->soi, time));
+        if (collide_altitude(c->soi, r) <= EVA_GRACE_ALT && v2d_len(v2d_sub(c->vel, body_vel(c->soi, time))) < EVA_GRACE_SPEED)
+            c->evaGraceT = time + EVA_GRACE_S;
+    }
 }

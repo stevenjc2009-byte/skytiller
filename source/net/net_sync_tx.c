@@ -2,6 +2,7 @@
 #include <math.h>
 #include <string.h>
 #include "net/net_sync_int.h"
+#include "sim/debris_class.h"
 #include "sim/parts.h"
 #include "sim/remote.h"
 
@@ -23,6 +24,7 @@ static uint32_t signature(const Craft *c) {
     h = mix(h, (uint32_t)c->crew | (uint32_t)(c->nextStage & 255) << 8 | (uint32_t)(c->sas != 0) << 16);
     for (i = 0; i < (int)sizeof c->name && c->name[i]; i++) h = mix(h, (uint32_t)(uint8_t)c->name[i]);
     h = mix(h, c->been);                                          // what it has done, for who runs it next
+    h = mix(h, (uint32_t)craft_kept(c));                          // KEEP, set here or asked by another player
     h = mix(h, (uint32_t)(c->rec.flown != 0) | (uint32_t)(c->rec.flying != 0) << 1 | (uint32_t)c->rec.by << 2);
     for (i = 0; i < c->nparts; i++) {
         const Part *p = &c->parts[i];

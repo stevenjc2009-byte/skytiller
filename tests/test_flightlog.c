@@ -189,7 +189,7 @@ TEST(flightlog_text) {
     flog_text(b, sizeof b, FLOG_TIME, 65.4); CHECK(strcmp(b, "1M 05S") == 0);
     flog_text(b, sizeof b, FLOG_TIME, 3725.0); CHECK(strcmp(b, "1H 02M") == 0);
     flog_text(b, sizeof b, FLOG_TIME, 2.0 * 86400.0 + 7200.0); CHECK(strcmp(b, "2D 02H") == 0);
-    flog_text(b, sizeof b, FLOG_LAND, 1.25e10); CHECK(strcmp(b, "12.50 M KM") == 0);
+    flog_text(b, sizeof b, FLOG_LAND, 1.25e10); CHECK(strcmp(b, "12.50 GM") == 0);
 }
 
 // Found already flying (a world from before the records): nobody knows where it was launched, so no landing is far.

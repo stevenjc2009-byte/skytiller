@@ -9,7 +9,8 @@ int sim_feed_edges(const Craft *c, const int *lab, FeedEdge *e, int max) {
     for (i = 0; i < c->nparts && ne < max; i++) {
         const Part *p = &c->parts[i];
         const PartDef *d = &g_parts[p->def];
-        float dir = p->flip ? -1.0f : 1.0f, tip = p->x + dir * d->w * 0.5f, best = FEED_REACH;
+        float dir = (p->flip ? -1.0f : 1.0f) * (p->inv ? -1.0f : 1.0f);   // turned half of a docked craft: x is mirrored
+        float tip = p->x + dir * d->w * 0.5f, best = FEED_REACH;
         int hit = -1;
         if (d->kind != PK_FUELLINE || !part_alive(p) || lab[i] < 0) continue;
         for (j = 0; j < c->nparts; j++) {
@@ -48,6 +49,7 @@ int sim_feed_sources(const FeedEdge *e, int ne, int group, int *out, int max) {
 // feeding one core) are drained together so neither side empties first and the rocket stays balanced.
 static void feed_depths(const FeedEdge *e, int ne, int group, const int *src, int m, int *dep) {
     int k, q, pass;
+    for (q = 0; q < ne; q++) dep[e[q].from] = dep[e[q].to] = -1;   // a line's far end need not be a source: never read an unset depth
     for (k = 0; k < m; k++) dep[src[k]] = -1;
     dep[group] = 0;
     for (pass = 0; pass < m; pass++) {   // m passes settle any chain; bounded even with a loop
@@ -62,6 +64,8 @@ static void feed_depths(const FeedEdge *e, int ne, int group, const int *src, in
         }
         if (!ch) break;
     }
+    for (k = 0; k < m; k++)   // a loop of lines can leave a source out of every tier: it would count as reachable but never be drawn
+        if (dep[src[k]] < 0) dep[src[k]] = m > 1 ? 1 : 0;
 }
 
 void sim_feed_allocate(const FeedEdge *e, int ne, int ng, const double *demand, const double *avail,

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from PIL import Image  # noqa: E402
-from art import pack, brand, ui, previews, common  # noqa: E402
+from art import pack, brand, ui, previews, common, pmask  # noqa: E402
 
 
 def main():
@@ -22,9 +22,21 @@ def main():
     plist = [(n, half(im)) for n, im in phi]
     fh = {n: half(im) for n, im in fhi}
     flist = [(n, fh[n] if n in fh else f()) for n, f in pack.fx_list()]
+    # Paint masks: which pixels are hull is decided on the sharp art; the normal mask is that halved.
+    mhi, mlo = [], []
+    for (n, im), (_, lo) in zip(phi, plist):
+        w = pmask.weights(n, im)
+        if w is None:
+            continue
+        wl = pmask.half_weights(w)
+        if wl.shape != (lo.height, lo.width):
+            raise ValueError(f'{n}: sharp art is not twice the normal size')
+        mhi.append((n, pmask.mask(im, n, w)))
+        mlo.append((n, pmask.mask(lo, n, wl)))
     uis = ui.build()
     ulist = [(n, uis[n]) for n in pack.UI_ORDER]
-    for group, lst in (('parts', plist), ('fx', flist), ('ui', ulist), ('partsh', phi), ('fxh', fhi)):
+    for group, lst in (('parts', plist), ('fx', flist), ('ui', ulist), ('partsh', phi), ('fxh', fhi),
+                       ('pmask', mlo), ('pmaskh', mhi)):
         (gfx / group).mkdir(parents=True, exist_ok=True)
         for n, im in lst:
             im.save(gfx / group / f'{n}.png')
@@ -32,7 +44,9 @@ def main():
     pack.write_t3s(ROOT, 'fx', 'fx', [n for n, _ in flist])
     pack.write_t3s(ROOT, 'ui', 'ui', [n for n, _ in ulist])
     split = pack.write_sharp(ROOT, phi, fhi)
-    pack.write_headers(ROOT, [n for n, _ in plist], [n for n, _ in flist], [n for n, _ in ulist], split)
+    msplit = pack.write_masks(ROOT, mlo, mhi)
+    pack.write_headers(ROOT, [n for n, _ in plist], [n for n, _ in flist], [n for n, _ in ulist], split,
+                       [n for n, _ in mlo], msplit)
     pack.write_profiles(ROOT, plist)
     (ROOT / 'assets').mkdir(exist_ok=True)
     brand.icon().save(ROOT / 'assets' / 'icon.png')

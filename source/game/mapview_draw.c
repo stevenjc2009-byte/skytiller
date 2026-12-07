@@ -67,6 +67,21 @@ int mv_label_ship(Vec2f p, float up, uint32_t col, const char *s) {
     return mv_label(q.x, q.y, col, 0, s);
 }
 
+// Several ship names at once: placed by priority (MVL_PRIO_*, mapview_label.h), so a crowd of debris
+// never takes the place of a player's name. r[i].p / up / prio in; names col[i] / s[i].
+void mv_label_ships(MvLabelReq *r, int n, const uint32_t *col, const char *const *s) {
+    int i;
+    for (i = 0; i < n; i++) r[i].w = font_width(s[i], 1.0f, 0);
+    mvl_layout(r, n, s_lab, s_nlab, s_ico, s_nico, MV_W, MV_LAB_Y);
+    for (i = 0; i < n; i++) {
+        Vec2f e;
+        if (!r[i].placed) continue;
+        if (mvl_leader(r[i].at, r[i].w, r[i].p, r[i].up, &e))
+            draw_line(r[i].p.x, r[i].p.y, e.x, e.y, 1.0f, (col[i] & 0x00FFFFFFu) | (150u << 24));
+        mv_label(r[i].at.x, r[i].at.y, col[i], 0, s[i]);
+    }
+}
+
 // Ship names keep off every ship's icon.
 static void note_icons(const MvFrame *f) {
     int i;
@@ -299,6 +314,7 @@ void mapview_draw_bottom(const World *w) {
     mv_panel_block(w);
     mv_plan_block(&f);
     mv_list_block();
+    draw_keep_ui(true);           // the sky, orbits and icons stop short of the panels and the list
     mv_draw_view_sky(&f);
     mv_draw_bodies(&f);
     draw_rings(&f);
@@ -316,6 +332,7 @@ void mapview_draw_bottom(const World *w) {
     reserve_icon(&f, g_map.sel, 8.0f);
     if (w->active != g_map.sel) reserve_icon(&f, w->active, 5.0f);
     mv_nav_draw_map(&f);          // NAVIGATE TO: target ring, burn point, path after the burn
+    draw_keep_ui(false);
     draw_scale_bar(&f);
     mv_plan_draw(&f);
     mv_gizmo_draw(&f);

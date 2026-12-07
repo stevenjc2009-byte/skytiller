@@ -59,7 +59,7 @@ TEST(save_name_v8_roundtrip) {
     n = wsfmt_encoded_size(&w, &bp);
     buf = (unsigned char *)malloc(n);
     CHECK(n == n7 + 20);   // the name costs its characters only (its length byte is always there)
-    CHECK(wsfmt_encode(&w, &bp, "X", buf, n) == n && buf[4] == 8);
+    CHECK(wsfmt_encode(&w, &bp, "X", buf, n) == n && buf[4] == WSFMT_VERSION && WSFMT_VERSION >= 8);
     memset(&got, 0xA5, sizeof got);
     CHECK(wsfmt_decode(buf, n, &got, &gbp, NULL) == WSF_OK);
     CHECK(strcmp(got.saveName, "ABCDEFGHIJKLMNOPQRST") == 0);

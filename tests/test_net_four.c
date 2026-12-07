@@ -234,8 +234,8 @@ TEST(net_four_for_one_player_only) {
 // Two versions of the game refuse each other in a way both understand.
 TEST(net_four_versions_refuse_each_other) {
     int v;
-    for (v = 0; v < 5; v++) {
-        static const uint16_t ver[5] = { 0, 1, NET_PROTO_VER, NET_PROTO_VER + 1, 65535 };
+    for (v = 0; v < 6; v++) {      // 3: a 0.3.x game, refused by this relay with an answer it understands
+        static const uint16_t ver[6] = { 0, 1, 3, NET_PROTO_VER, NET_PROTO_VER + 1, 65535 };
         Kit *k = kit_new("", 3);
         KitClient *c = kit_client(k, 100, "Ann", 11);
         const KitMsg *m;
@@ -247,7 +247,7 @@ TEST(net_four_versions_refuse_each_other) {
         CHECK(relay_players(k->relay) == (ver[v] == NET_PROTO_VER));
         kit_free(k);
     }
-    CHECK(NET_PROTO_VER == 3 && NET_WIRE_VER == 1);            // the first byte an old game looks at has not changed
+    CHECK(NET_PROTO_VER == 4 && NET_WIRE_VER == 1);            // the first byte an old game looks at has not changed
 }
 
 // Random bytes in the messages of this protocol: the relay stands, and its race and crafts stay sane.

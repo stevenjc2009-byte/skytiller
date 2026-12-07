@@ -12,7 +12,8 @@
 
 #define REACH_EXTRA 10.0f    // m: what an open wing / mast can reach beyond halfExtent (deployLen <= 6)
 
-typedef struct { CcBox *b; int n; float rad; } Boxes;
+// ex0..ey1: the box that holds every box's circle (cx +- r, cy +- r) - pair_hit's quick reject.
+typedef struct { CcBox *b; int n; float rad; float ex0, ex1, ey0, ey1; } Boxes;
 typedef CcHit Hit;
 
 // Boxes built this step (CRAFT-local, so they stay right while crafts move). Two blocks are shared by
@@ -20,6 +21,10 @@ typedef CcHit Hit;
 static CcBox s_pool[CC_MAX_BOX * 4];
 static Boxes s_bx[WORLD_MAX_CRAFTS];   // b NULL = not built yet
 static int s_used;
+// pair_hit scratch: the boxes of B that are in reach (centre in A's frame, index)
+static float s_jx[CC_MAX_BOX], s_jy[CC_MAX_BOX];
+static int s_jn[CC_MAX_BOX];
+#define CC_REJECT_MARGIN 1e-3f   // m
 
 static void add_box(Boxes *bx, const Craft *c, float cx, float cy, float w, float h, int part) {
     CcBox *b;
@@ -35,6 +40,10 @@ static void add_box(Boxes *bx, const Craft *c, float cx, float cy, float w, floa
         float e = sqrtf(b->cx * b->cx + b->cy * b->cy) + b->r;
         if (e > bx->rad) bx->rad = e;
     }
+    if (b->cx - b->r < bx->ex0) bx->ex0 = b->cx - b->r;
+    if (b->cx + b->r > bx->ex1) bx->ex1 = b->cx + b->r;
+    if (b->cy - b->r < bx->ey0) bx->ey0 = b->cy - b->r;
+    if (b->cy + b->r > bx->ey1) bx->ey1 = b->cy + b->r;
 }
 
 static void build(const Craft *c, Boxes *bx, CcBox *mem) {
@@ -42,6 +51,8 @@ static void build(const Craft *c, Boxes *bx, CcBox *mem) {
     bx->b = mem;
     bx->n = 0;
     bx->rad = 0.0f;
+    bx->ex0 = bx->ey0 = 1e30f;
+    bx->ex1 = bx->ey1 = -1e30f;
     for (i = 0; i < c->nparts; i++) {
         const Part *p = &c->parts[i];
         const PartDef *d = &g_parts[p->def];
@@ -50,7 +61,7 @@ static void build(const Craft *c, Boxes *bx, CcBox *mem) {
         part_rect(p, &cx, &cy, &w, &h);
         add_box(bx, c, cx, cy, w, h, i);
         if (d->kind == PK_SOLAR && d->deployLen > 0.0f && p->anim > 0.0f) {
-            float L = d->deployLen * leg_ext(p->anim), dir = p->flip ? -1.0f : 1.0f;
+            float L = d->deployLen * leg_ext(p->anim), dir = (p->flip ? -1.0f : 1.0f) * (p->inv ? -1.0f : 1.0f);
             if (L >= 0.04f) add_box(bx, c, p->x + dir * (d->w * 0.5f + L * 0.5f), p->y, L, d->h * 0.85f, i);
         } else if (d->kind == PK_ANTENNA && p->anim > 0.001f) {
             PieceGeom g[3];
@@ -65,8 +76,9 @@ static void build(const Craft *c, Boxes *bx, CcBox *mem) {
             add_box(bx, c, (hg.x + ft.x) * 0.5f, (hg.y + ft.y) * 0.5f, fabsf(ft.x - hg.x) + 0.3f,
                     fabsf(ft.y - hg.y) + 0.3f, i);
         } else if (d->kind == PK_DRILL && d->deployLen > 0.0f && p->anim > 0.0f) {   // as cd_draw_drill
-            float L = d->deployLen * leg_ext(p->anim), dir = p->flip ? -1.0f : 1.0f;
-            if (L >= 0.03f) add_box(bx, c, p->x + dir * 0.027f, p->y - (d->h + L) * 0.5f, (d->w - 0.072f) * 0.714f, L, i);
+            float L = d->deployLen * leg_ext(p->anim), dir = (p->flip ? -1.0f : 1.0f) * (p->inv ? -1.0f : 1.0f);
+            float sy = p->inv ? -1.0f : 1.0f;   // a turned part's bit points up
+            if (L >= 0.03f) add_box(bx, c, p->x + dir * 0.027f, p->y - sy * (d->h + L) * 0.5f, (d->w - 0.072f) * 0.714f, L, i);
         }
     }
 }
@@ -104,9 +116,8 @@ double collide_craft_share(int def, int other) {
     return o < t ? (o / t) * (o / t) : 1.0;
 }
 
-// SAT of box b (offset t and turned by (cs, sn) in A's frame) against box a. Normal points A -> B.
-static int sat(const CcBox *a, const CcBox *b, float tx, float ty, float cs, float sn, Hit *h) {
-    float bx = tx + cs * b->cx - sn * b->cy, by = ty + sn * b->cx + cs * b->cy;
+// SAT of box b (centre bx, by in A's frame, turned by (cs, sn)) against box a. Normal points A -> B.
+static int sat(const CcBox *a, const CcBox *b, float bx, float by, float cs, float sn, Hit *h) {
     float dx = bx - a->cx, dy = by - a->cy, rr = a->r + b->r, ac = fabsf(cs), as = fabsf(sn);
     float d[4], s[4], nx, ny, best = 0.0f, px = 0.0f, py = 0.0f;
     int k, m = 0, cnt = 0, sx, sy;
@@ -162,15 +173,30 @@ static int pair_hit(const Craft *A, const Craft *B, const Boxes *ba, const Boxes
     Vec2d t = v2d_rot(v2d_sub(pb, pa), -ra);
     float cs = (float)cos(rb - ra), sn = (float)sin(rb - ra);
     int i, j, found = 0;
+    float tx = (float)t.x, ty = (float)t.y;
+    int m, nj = 0;
     Hit h;
+    // B's box centres in A's frame, once per sub-step; a box of B that no circle of A can reach is dropped
+    // (the circle test in sat() would turn it away anyway: the 1 mm margin is far above float rounding).
+    for (j = 0; j < bb->n; j++) {
+        const CcBox *b = &bb->b[j];
+        float bx = tx + cs * b->cx - sn * b->cy, by = ty + sn * b->cx + cs * b->cy;
+        if (bx > ba->ex1 + b->r + CC_REJECT_MARGIN || bx < ba->ex0 - b->r - CC_REJECT_MARGIN ||
+            by > ba->ey1 + b->r + CC_REJECT_MARGIN || by < ba->ey0 - b->r - CC_REJECT_MARGIN) continue;
+        s_jx[nj] = bx;
+        s_jy[nj] = by;
+        s_jn[nj++] = j;
+    }
     for (i = 0; i < ba->n; i++)
-        for (j = 0; j < bb->n; j++)
-            if (!walks_past(A, B, ba->b[i].part, bb->b[j].part) && sat(&ba->b[i], &bb->b[j], (float)t.x, (float)t.y, cs, sn, &h) && (!found || h.depth > best->depth)) {
+        for (m = 0; m < nj; m++) {
+            j = s_jn[m];
+            if (!walks_past(A, B, ba->b[i].part, bb->b[j].part) && sat(&ba->b[i], &bb->b[j], s_jx[m], s_jy[m], cs, sn, &h) && (!found || h.depth > best->depth)) {
                 *best = h;
                 best->ia = ba->b[i].part;
                 best->ib = bb->b[j].part;
                 found = 1;
             }
+        }
     return found;
 }
 

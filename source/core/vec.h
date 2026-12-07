@@ -32,6 +32,13 @@ static inline Vec2d v2d_perp(Vec2d a) { return v2d(-a.y, a.x); } // CCW 90 deg
 static inline Vec2f v2f(float x, float y) { Vec2f r = { x, y }; return r; }
 
 static inline double wrap_angle(double a) { // to (-pi, pi]
+    // Huge or non-finite input used to spin forever (a -= TAU stops changing a
+    // above ~3.6e16, inf never shrinks): reduce it first. Below 1e5 the loops
+    // below run exactly as before, so ordinary results are bit-identical.
+    if (!(fabs(a) < 1e5)) {
+        if (!isfinite(a)) return 0.0;
+        a = fmod(a, SKY_TAU);
+    }
     while (a > SKY_PI) a -= SKY_TAU;
     while (a <= -SKY_PI) a += SKY_TAU;
     return a;

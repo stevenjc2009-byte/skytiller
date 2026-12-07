@@ -29,7 +29,7 @@ static inline float leg_ext(float a) {
 #define DROGUE_RIP_V 800.0
 #define EVA_THRUST 360.0f           // N (4 m/s^2)
 #define EVA_FUEL_S 13.5f            // s of jetpack
-#define EVA_WALK_V 2.0              // m/s
+#define EVA_WALK_V 1.4              // m/s, a person's walking pace (was 2.0 2026-12-06: far too fast)
 #define EVA_BRAKE_A 6.0             // m/s^2 tangential stop when walk is let go (eva_ground)
 #define EVA_BOARD_DIST 4.0          // m
 

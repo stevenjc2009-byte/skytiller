@@ -54,6 +54,34 @@ int dock_fuel_blocked(const Craft *c, int dir, int player) {
     return 0;
 }
 
+const char *dock_fuel_why_not(const Craft *c, int dir, int player) {
+    double fuel[3], room[3];
+    int from = dir == FMOVE_IN ? 2 : 1;
+    if (!dock_fuel_sides(c, NULL)) return "NOT DOCKED";
+    dock_fuel_side(c, 1, &fuel[1], &room[1]);
+    dock_fuel_side(c, 2, &fuel[2], &room[2]);
+    if (fuel[from] < FMOVE_MIN_KG) return "NO FUEL TO MOVE";
+    if (room[3 - from] < FMOVE_MIN_KG) return "TANKS FULL";
+    if (dock_fuel_blocked(c, dir, player)) return "NOT YOUR FUEL";
+    return NULL;
+}
+
+int dock_fuel_tap(Craft *c, int dir, int player, const char **why) {
+    *why = NULL;
+    if (dir != FMOVE_IN && dir != FMOVE_OUT) return c->fuelMove;
+    if (c->fuelMove == dir) { c->fuelMove = FMOVE_OFF; return c->fuelMove; }   // the running way again: stop
+    *why = dock_fuel_why_not(c, dir, player);
+    if (!*why) c->fuelMove = dir;
+    return c->fuelMove;
+}
+
+int dock_fuel_pct(const Craft *c, int which) {
+    double fuel, room;
+    if (!dock_fuel_sides(c, NULL)) return -1;
+    dock_fuel_side(c, which, &fuel, &room);
+    return fuel + room > 0.0 ? (int)(100.0 * fuel / (fuel + room) + 0.5) : 0;
+}
+
 double dock_fuel_step(Craft *c, double dt, int player) {
     int side[CRAFT_MAX_PARTS], i, from = c->fuelMove == FMOVE_IN ? 2 : 1, to = 3 - from, last = -1;
     double have, room, skip, kg, before = 0.0, after = 0.0;

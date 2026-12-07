@@ -40,6 +40,7 @@ uint32_t netlink_token(const NetLink *l) { return l->token; }
 uint32_t netlink_rtt(const NetLink *l) { return l->srtt; }
 int netlink_pending(const NetLink *l) { return l->scount; }
 int netlink_dead(const NetLink *l, uint32_t nowMs) { return nowMs - l->lastRecv >= NET_TIMEOUT_MS; }
+void netlink_touch(NetLink *l, uint32_t nowMs) { l->lastRecv = nowMs; }
 
 int netlink_peek(const void *data, size_t n, uint32_t *token) {
     NetR r;

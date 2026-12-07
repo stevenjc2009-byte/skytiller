@@ -45,7 +45,9 @@ long qr_penalty(int size, const uint8_t *m);
 
 // qr_scan.c / qr_grid.c
 typedef struct { float x, y, ms; int n; } QrFinder;   // centre (px), module size, rows merged
-typedef struct { const uint8_t *bin; int w, h; } QrBin;   // binarised picture, 1 = dark
+// Binarised picture, 1 = dark. grey / thr (one threshold per blk x blk block, bw blocks a row) let the
+// sampler read soft values between pixels; NULL = binary only.
+typedef struct { const uint8_t *bin; int w, h; const uint8_t *grey, *thr; int bw, blk; } QrBin;
 // Sample and decode the code whose top-left / top-right / bottom-left finders these are.
 int qr_grid_try(const QrBin *b, const QrFinder *tl, const QrFinder *tr, const QrFinder *bl,
                 uint8_t *out, int cap, int *outLen);

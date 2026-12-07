@@ -75,7 +75,7 @@ static void pick(const Craft *c, int port) {
     if (!c->remote) {   // I fly it
         if (netplay_locked()) { netplay_set_warp(w, 0); return; }
         rc = world_undock(w, slot, port);
-        flight_msg(rc < 0 ? "NOT DOCKED" : "UNDOCKED", rc < 0 ? UI_DIM : UI_GOOD);
+        flight_msg(rc == DOCK_NO_ROOM ? "WORLD FULL: CANNOT UNDOCK" : rc < 0 ? "NOT DOCKED" : "UNDOCKED", rc < 0 ? UI_DIM : UI_GOOD);
         log_printf("flight: undock picked port=%d other %d", port, rc);
         return;
     }

@@ -1,0 +1,41 @@
+# bld_card.txt - part cards (type line, meters, mass/fuel/max temp), pod S1 tag, list clip while scrolling,
+# side drogues flush on a tapered pod.
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod3
+cmd bp_drop 0 0
+cmd bp_pick tank 2x4
+cmd bp_drop 0 -3.0
+cmd bp_pick heron
+cmd bp_drop 0 -6.0
+cmd bp_pick drogue_radial
+cmd bp_drop 1.0 0.3
+cmd bp_pick drogue_radial
+cmd bp_drop 1.0 -0.3
+wait 6
+cmd bp_stats
+shot card_start
+cmd bp_select 0 -3.0
+wait 4
+shot card_tank
+cmd bp_select 0 -6.5
+wait 4
+shot card_engine
+cmd bp_select 0 0
+wait 4
+shot card_pod
+cmd bp_cat 0
+wait 4
+shot card_command_list
+cmd bp_cat 2
+wait 4
+drag 60 150 60 120 8
+wait 3
+shot card_list_scroll_a
+drag 60 150 60 134 4
+wait 3
+shot card_list_scroll_b
+quit

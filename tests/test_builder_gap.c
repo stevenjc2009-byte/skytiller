@@ -96,6 +96,43 @@ TEST(bgap_delete_and_refill_any_part) {
         }
 }
 
+// Three tanks in a stack, the MIDDLE one lifted out the way the builder does it (bpe_detach, then the
+// settle step, run twice): every other part stays exactly where it was, nothing joins or moves, and
+// the two pieces are left apart. Default tanks, resized lengths, and with symmetry on and off.
+TEST(bgap_middle_tank_removal_moves_nothing) {
+    static const float len[3][3] = { { 0, 0, 0 }, { 6.5f, 2.5f, 9.0f }, { 1.0f, 12.0f, 0.5f } };   // 0 = catalogue
+    for (int k = 0; k < 3; k++)
+        for (int sym = 0; sym < 2; sym++) {
+            static Craft bp, was, held;
+            int map[CRAFT_MAX_PARTS], t[3];
+            blueprint_clear(&bp);
+            int pod = blueprint_place_root(&bp, P_POD1);
+            t[0] = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
+            t[1] = blueprint_attach(&bp, P_TANK_2x4, t[0], ATT_BOTTOM, 0.0f, 0);
+            t[2] = blueprint_attach(&bp, P_TANK_2x4, t[1], ATT_BOTTOM, 0.0f, 0);
+            CHECK(t[0] > 0 && t[1] > t[0] && t[2] > t[1]);
+            for (int i = 0; i < 3; i++)
+                if (len[k][i] > 0.0f) part_set_size(&bp.parts[t[i]], g_parts[P_TANK_2x4].w, len[k][i]);
+            CHECK_MSG(settle(&bp) == 0 && bpj_pieces(&bp, NULL) == 1, "k %d: stack not whole", k);
+            was = bp;
+            CHECK(bpe_detach(&bp, t[1], sym, &held, map) == 1);
+            CHECK(settle(&bp) == 0);   // nothing re-attached
+            CHECK(settle(&bp) == 0);
+            CHECK_MSG(bp.nparts == was.nparts - 1, "k %d sym %d: %d parts", k, sym, bp.nparts);
+            CHECK_MSG(bpj_pieces(&bp, NULL) == 2, "k %d sym %d: %d pieces", k, sym, bpj_pieces(&bp, NULL));
+            CHECK(map[t[1]] == -1);
+            for (int i = 0; i < was.nparts; i++) {
+                if (i == t[1]) continue;
+                int j = map[i];
+                CHECK_MSG(j >= 0 && bp.parts[j].x == was.parts[i].x && bp.parts[j].y == was.parts[i].y,
+                          "k %d sym %d: part %d (%s) moved", k, sym, i, g_parts[was.parts[i].def].name);
+                CHECK(j >= 0 && bp.parts[j].def == was.parts[i].def && part_h(&bp.parts[j]) == part_h(&was.parts[i]));
+            }
+            CHECK(parents_first(&bp));
+            CHECK(held.nparts == 1 && held.parts[0].def == P_TANK_2x4);
+        }
+}
+
 // Deleting the top pod: the rest stays, nothing to launch with; a new pod on top works.
 TEST(bgap_top_pod) {
     static Craft bp, was;

@@ -3,22 +3,37 @@
 # Proxmox host as root, with the bundle (server/make-bundle.sh) next to this script.
 #
 #   bash proxmox-install.sh [--yes] [--dry-run] [--ctid N] [--ip CIDR|dhcp] [--gw IP] [--storage NAME]
-#                           [--bridge vmbr0] [--memory 128] [--code TEXT] [--playit] [--bundle FILE]
+#                           [--bridge vmbr0] [--memory 128] [--code-file FILE | --code TEXT] [--playit]
+#                           [--purge-build-tools] [--bundle FILE]
 #
-# Container: unprivileged, nesting=1, 1 core, 128 MB RAM + 128 MB swap, 2 GB disk, starts on boot.
+# Container: unprivileged, 1 core (capped at half a core), 128 MB RAM + 128 MB swap, 2 GB disk, starts on
+# boot, net0 firewall=1 (the rules come from harden-firewall.sh, which this script does NOT run), and
+# protection=1 at the end (Proxmox then refuses `pct destroy`/disk removal until `pct set CTID --protection 0`).
+# nesting is OFF. If the service sandbox cannot start without it (systemd's PrivateTmp/ProtectSystem need
+# mounts that the container's AppArmor profile only allows with nesting), install.sh fails, this script
+# turns nesting on for this container, restarts it and runs install.sh once more, and says so. To test by
+# hand whether nesting is needed:  pct set CTID --features nesting=0 ; pct reboot CTID ; then
+# pct exec CTID -- systemctl status skytiller   (status=226/NAMESPACE = it is needed).
+# Join code: 8-11 characters. Give it as --code-file FILE, or in the environment variable SKYTILLER_CODE,
+# or --code TEXT (visible to `ps` while this runs). It travels into the container as a mode-600 file that
+# is deleted afterwards, never on a command line. With none given install.sh makes a random one.
 # Without --yes (and with whiptail on a terminal) it asks for the id, storage and address; otherwise it
 # takes the defaults. --dry-run prints every command and changes nothing.
 # If something fails it says what exists. It never destroys anything, and never touches a container
 # it did not create in this run.
 set -u
 
-CTID="" IP=dhcp GW="" STORAGE="" BRIDGE=vmbr0 MEMORY=128 CODE="" PLAYIT=0 YES=0 DRY=0
+CTID="" IP=dhcp GW="" STORAGE="" BRIDGE=vmbr0 MEMORY=128 CODE=${SKYTILLER_CODE:-} PLAYIT=0 PURGE=0 YES=0 DRY=0
+unset SKYTILLER_CODE
+CODE_MIN=8
+CODEFILE="" NESTING=0
 HOSTNAME_CT=skytiller
 BUNDLE="$(cd "$(dirname "$0")" && pwd)/skytiller-server-bundle.tar.gz"
 TEMPLATE_STORAGE=""
 TEMPLATE=""
 # what this run has made so far, for the failure message
-MADE_TEMPLATE=0 CREATED=0 STARTED=0 PUSHED=0
+MADE_TEMPLATE=0 CREATED=0 STARTED=0 PUSHED=0 CODEPUSHED=0
+trap '[ -n "$CODEFILE" ] && rm -f "$CODEFILE"' EXIT
 
 say() { printf '%s\n' "$*"; }
 
@@ -31,11 +46,13 @@ while [ $# -gt 0 ]; do
         --bridge) BRIDGE=${2:-}; shift 2 ;;
         --memory) MEMORY=${2:-}; shift 2 ;;
         --code) CODE=${2:-}; shift 2 ;;
+        --code-file) [ -f "${2:-}" ] || { say "no such file: ${2:-}"; exit 2; }; IFS= read -r CODE <"$2" || [ -n "$CODE" ]; shift 2 ;;
         --bundle) BUNDLE=${2:-}; shift 2 ;;
         --playit) PLAYIT=1; shift ;;
+        --purge-build-tools) PURGE=1; shift ;;
         --yes|-y) YES=1; shift ;;
         --dry-run) DRY=1; shift ;;
-        -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
         *) say "unknown option $1"; exit 2 ;;
     esac
 done
@@ -47,11 +64,14 @@ failure() {
     [ "$MADE_TEMPLATE" = 1 ] && say "  - template $TEMPLATE downloaded to storage $TEMPLATE_STORAGE"
     [ "$CREATED" = 1 ] && say "  - container $CTID (hostname $HOSTNAME_CT) created$([ "$STARTED" = 1 ] && echo ' and started')"
     [ "$PUSHED" = 1 ] && say "  - the source bundle copied into the container"
+    if [ "$CODEPUSHED" = 1 ]; then    # the join-code file must not stay behind on a failed run
+        pct exec "$CTID" -- /bin/rm -f /root/skytiller-code >/dev/null 2>&1 && say "  - (the temporary join-code file in the container was removed again)"
+    fi
     [ "$MADE_TEMPLATE$CREATED" = "00" ] && say "  - nothing"
     if [ "$CREATED" = 1 ]; then
         say "Nothing was removed. To try again: fix the cause above, then either rerun this script with a new --ctid,"
         say "or finish by hand:  pct exec $CTID -- /bin/bash /opt/skytiller-server/src/server/install.sh"
-        say "To throw the container away yourself:  pct stop $CTID ; pct destroy $CTID"
+        say "To throw the container away yourself:  pct stop $CTID ; pct set $CTID --protection 0 ; pct destroy $CTID"
     fi
     exit 1
 }
@@ -81,8 +101,10 @@ if [ "$DRY" = 0 ]; then
 else
     say "(dry run: nothing is changed; Proxmox commands are only printed)"
 fi
-case "$CODE" in *[!A-Za-z0-9-]*) say "--code may only hold letters, digits and -"; exit 2 ;; esac
-[ "${#CODE}" -le 11 ] || { say "--code is at most 11 characters"; exit 2; }
+CODE=${CODE%$'\r'}
+case "$CODE" in *[!A-Za-z0-9]*) say "the join code may only hold letters and digits"; exit 2 ;; esac
+[ "${#CODE}" -le 11 ] || { say "the join code is at most 11 characters"; exit 2; }
+[ -z "$CODE" ] || [ "${#CODE}" -ge "$CODE_MIN" ] || { say "the join code must be at least $CODE_MIN characters"; exit 2; }
 case "$IP" in dhcp) ;; */*) [ -n "$GW" ] || { say "--ip with a fixed address needs --gw"; exit 2; } ;; *) say "--ip must be dhcp or an address like 192.168.1.50/24"; exit 2 ;; esac
 
 # ---- choices
@@ -122,10 +144,10 @@ if [ "$DRY" = 1 ] || ! pveam list "$TEMPLATE_STORAGE" | grep -q "$TEMPLATE"; the
 fi
 
 # ---- container
-NET="name=eth0,bridge=$BRIDGE,ip=$IP"
+NET="name=eth0,bridge=$BRIDGE,ip=$IP,firewall=1"
 [ "$IP" != dhcp ] && NET="$NET,gw=$GW"
 run pct create "$CTID" "$TEMPLATE_STORAGE:vztmpl/$TEMPLATE" --hostname "$HOSTNAME_CT" --ostype debian \
-    --unprivileged 1 --features nesting=1 --cores 1 --memory "$MEMORY" --swap 128 \
+    --unprivileged 1 --features nesting=0 --cores 1 --cpulimit 0.5 --memory "$MEMORY" --swap 128 \
     --rootfs "$STORAGE:2" --net0 "$NET" --onboot 1 || failure "pct create failed"
 CREATED=1
 run pct start "$CTID" || failure "pct start failed"
@@ -147,9 +169,34 @@ PUSHED=1
 run pct exec "$CTID" -- /bin/mkdir -p /opt/skytiller-server/src || failure "mkdir in the container failed"
 run pct exec "$CTID" -- /bin/tar -xzf /root/skytiller-bundle.tar.gz -C /opt/skytiller-server/src --strip-components=1 --no-same-owner || failure "unpacking the bundle failed"
 ARGS=()
-[ -n "$CODE" ] && ARGS+=(--code "$CODE")
+if [ -n "$CODE" ]; then
+    # into the container as a mode-600 file, never on a command line; install.sh reads it, then it is deleted
+    if [ "$DRY" = 1 ]; then CODEFILE=""; say "+ (the join code is pushed as a mode-600 file /root/skytiller-code and deleted afterwards)"
+    else
+        CODEFILE=$(umask 077; mktemp)
+        printf '%s\n' "$CODE" >"$CODEFILE"
+        pct push "$CTID" "$CODEFILE" /root/skytiller-code --perms 600 || failure "pushing the join code file failed"
+        CODEPUSHED=1
+    fi
+    ARGS+=(--code-file /root/skytiller-code)
+fi
 [ "$PLAYIT" = 1 ] && ARGS+=(--playit)
-run pct exec "$CTID" -- /bin/bash /opt/skytiller-server/src/server/install.sh "${ARGS[@]}" || failure "install.sh failed inside the container (its output is above)"
+[ "$PURGE" = 1 ] && ARGS+=(--purge-build-tools)
+INST=(pct exec "$CTID" -- /bin/bash /opt/skytiller-server/src/server/install.sh "${ARGS[@]}")
+if ! run "${INST[@]}"; then
+    if [ "$DRY" = 0 ]; then
+        say "install.sh failed without nesting; turning nesting on for container $CTID and trying once more"
+        run pct stop "$CTID" || failure "pct stop failed"
+        run pct set "$CTID" --features nesting=1 || failure "pct set nesting failed"
+        NESTING=1
+        run pct start "$CTID" || failure "pct start failed"
+        sleep 8
+        run "${INST[@]}" || failure "install.sh failed inside the container, with and without nesting (its output is above)"
+    else
+        failure "install.sh failed inside the container (its output is above)"
+    fi
+fi
+[ "$DRY" = 0 ] && [ -n "$CODEFILE" ] && pct exec "$CTID" -- /bin/rm -f /root/skytiller-code
 
 if [ "$DRY" = 1 ]; then
     say "+ (print the container address: pct exec $CTID -- /usr/bin/hostname -I)"
@@ -159,5 +206,11 @@ fi
 ADDR=$(pct exec "$CTID" -- /usr/bin/hostname -I | awk '{print $1}')
 say ""
 say "Done. Skytiller server in container $CTID: ${ADDR:-unknown}:25580 (UDP)."
-say "Join code: see the 'join code:' line above, or: pct exec $CTID -- /bin/cat /etc/skytiller/server.conf"
-say "Check it: pct exec $CTID -- status     Update it: copy a new bundle in and run: update <bundle>"
+say "Join code: see the 'join code:' line above (shown only when it was generated), or: pct exec $CTID -- /bin/cat /etc/skytiller/server.conf"
+[ "$NESTING" = 1 ] && say "Note: the sandbox needed nesting=1 here, so it is on for this container."
+run pct set "$CTID" --protection 1 || say "(could not set protection; do it by hand: pct set $CTID --protection 1)"
+say "Next, lock the network down (read it first, it changes the container's firewall):"
+say "    pct snapshot $CTID pre-firewall"
+say "    bash harden-firewall.sh print --ctid $CTID --port 25580      # prints the rules it would write; changes nothing"
+say "    bash harden-firewall.sh apply --ctid $CTID --port 25580"
+say "Check it: pct exec $CTID -- /usr/local/bin/status     Update it: copy a new bundle in and run: update <bundle>"

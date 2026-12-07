@@ -4,11 +4,16 @@
 #include <math.h>
 #include <string.h>
 #include "craftdraw_int.h"
+#include "craftdraw_day.h"
+#include "craftdraw_heatbar.h"
+#include "astro_draw.h"
 #include "fx_int.h"
 #include "lod.h"
 #include "../gfx/sprites.h"
 #include "../sim/bodies.h"
+#include "../sim/blueprint.h"
 #include "../sim/dock.h"
+#include "../sim/part_flip.h"
 #include "../sim/wheel.h"
 
 static int s_hiPart = -1, s_hiStage = -1;
@@ -26,6 +31,7 @@ void cd_ctx_init(CdCtx *x, const Camera *cam, const Craft *c, double t, int flag
     x->flags = flags;
     x->scale = cam->scale;
     x->alpha = 1.0f;
+    x->day = 1.0f;
     if (flags & CD_LOCAL) {
         base = v2d_scale(cam->pos, -1.0);
         x->ox = 0.0f; x->oy = 0.0f;
@@ -51,6 +57,10 @@ void cd_ctx_init(CdCtx *x, const Camera *cam, const Craft *c, double t, int flag
     x->srot = -(float)ang;
 }
 
+void cd_ctx_day(CdCtx *x) {
+    x->day = (x->flags & CD_LOCAL) ? 1.0f : cd_day_calc(x->c->soi, x->c->pos, x->t);
+}
+
 void cd_box(const CdCtx *x, int spr, float lx, float ly, float w, float h, float px, float py,
             int flip, uint32_t tint, float extraRot) {
     Vec2f s = cd_pt(x, lx, ly);
@@ -61,6 +71,7 @@ void cd_box(const CdCtx *x, int spr, float lx, float ly, float w, float h, float
             // flip mirrors about the anchor (draw_sprite only swaps UVs), like the box below.
             draw_sprite(SHEET_PARTS, spr, s.x, s.y, flip ? 1.0f - px : px, py, x->srot + extraRot,
                         w * x->scale / sw, h * x->scale / sh, tint, flip != 0);
+            cd_paint_over_box(x, spr, lx, ly, w, h, px, py, flip, tint, extraRot);
             return;
         }
     }
@@ -96,6 +107,7 @@ void cd_box_rows(const CdCtx *x, int spr, float v0, float v1, float lx, float ly
     if (sw <= 0.0f || sh <= 0.0f || v1 - v0 < 0.001f) return;
     draw_sprite_rows(SHEET_PARTS, spr, v0, v1, s.x, s.y, flip ? 1.0f - px : px, py, x->srot + extraRot,
                      w * x->scale / sw, h * x->scale / (sh * (v1 - v0)), tint, flip != 0);
+    cd_paint_over_rows(x, spr, v0, v1, lx, ly, w, h, px, py, flip, tint, extraRot);
 }
 
 void cd_native(const CdCtx *x, int spr, float lx, float ly, float w, float h, float px, float py,
@@ -106,6 +118,9 @@ void cd_native(const CdCtx *x, int spr, float lx, float ly, float w, float h, fl
         draw_sprite_size(SHEET_PARTS, spr, &sw, &sh);
         draw_sprite(SHEET_PARTS, spr, s.x, s.y, flip ? 1.0f - px : px, py, x->srot, k,
                     sh > 0.0f ? k + CD_SEAM_PX / sh : k, tint, flip != 0);
+        if (sw > 0.0f && sh > 0.0f)   // the paint mask, laid out as the box of the same size
+            cd_paint_over_box(x, spr, lx, ly, sw / PARTS_PX_PER_M, sh / PARTS_PX_PER_M + CD_SEAM_PX / x->scale, px, py,
+                              flip, tint, 0.0f);
         return;
     }
     cd_box(x, -1, lx, ly, w, h, px, py, flip, tint, 0.0f);
@@ -151,7 +166,28 @@ static void draw_tyre(const CdCtx *x, const Part *p, uint32_t tint) {
 
 // One part's body (not the canopy / shell / flames). Placement comes from the
 // part's g_parts w x h in metres; the sprite draws at its native resolution.
-static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
+// A side drogue on a tapered body (a pod): lies along the slanted surface, its inner edge on the
+// surface at the middle of its span, instead of hanging upright at the body's widest point.
+static int drogue_on_slope(const CdCtx *x, const Part *p, int spr, uint32_t tint) {
+    const Craft *c = x->c;
+    const PartDef *d = &g_parts[p->def];
+    float dir, hwT, hwB, hwM, slope;
+    if (p->def != P_DROGUE_RADIAL || p->parent < 0 || p->parent >= c->nparts) return 0;
+    if (p->attach != ATT_SIDE_L && p->attach != ATT_SIDE_R) return 0;
+    const Part *P = &c->parts[p->parent];
+    if (P->sizeW > 0.0f || P->sizeH > 0.0f) return 0;   // a plain cylinder: upright is flush
+    dir = p->attach == ATT_SIDE_R ? 1.0f : -1.0f;
+    hwT = blueprint_side_hw(P->def, p->attOff + d->h * 0.5f, 0.02f);
+    hwB = blueprint_side_hw(P->def, p->attOff - d->h * 0.5f, 0.02f);
+    if (hwT <= 0.0f || hwB <= 0.0f || fabsf(hwT - hwB) < 0.01f) return 0;
+    hwM = (hwT + hwB) * 0.5f;
+    slope = (hwT - hwB) / d->h;   // body half-width gained per metre going up
+    // art is drawn for the right side, root edge at x = 0: turn it about that edge so it lies on the slant
+    cd_paint_box(x, p, spr, P->x + dir * hwM, p->y, d->w, d->h, 0.0f, 0.5f, p->flip, tint, dir * atanf(slope));
+    return 1;
+}
+
+static void draw_part_body_(const CdCtx *x, const Part *p, uint32_t tint) {
     const PartDef *d = &g_parts[p->def];
     int spr = cd_part_sprite(p->def);
     float pw = part_w(p), ph = part_h(p);
@@ -194,7 +230,8 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
         return;
     case PK_TANK:
         if (p->sizeW > 0.0f || p->sizeH > 0.0f) {
-            cd_paint_box(x, p, tank_sprite(p), p->x, p->y, pw, ph + CD_SEAM_PX / x->scale, 0.5f, 0.5f, 0, tint, 0.0f);
+            cd_paint_box(x, p, tank_sprite(p), p->x, p->y, pw, ph + CD_SEAM_PX / x->scale, 0.5f, 0.5f, part_vflip(p), tint,
+                         part_vflip(p) ? (float)SKY_PI : 0.0f);   // FLIP = up-down: turned over + mirrored
             return;
         }
         break;
@@ -216,10 +253,22 @@ static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
     default:
         break;
     }
-    cd_paint_native(x, p, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint);
+    if (d->kind == PK_CHUTE && drogue_on_slope(x, p, spr, tint)) return;
+    if (d->kind == PK_ASTRONAUT && cd_draw_astronaut(x, p, tint)) return;   // walking / floating (astro_draw.c)
+    if (part_vflip(p))   // FLIP = up-down: the art turned over (180 deg) and mirrored = a vertical mirror
+        cd_paint_box(x, p, spr, p->x, p->y, d->w, d->h + CD_SEAM_PX / x->scale, 0.5f, 0.5f, 1, tint, (float)SKY_PI);
+    else
+        cd_paint_native(x, p, spr, p->x, p->y, d->w, d->h, 0.5f, 0.5f, p->flip, tint);
     if (d->kind == PK_WHEEL) draw_tyre(x, p, tint);
     else if (d->kind == PK_LIGHT) cd_draw_lamp(x, p);
     else if (d->kind == PK_FLAG) cd_draw_flag(x, p, tint);
+}
+
+// The body of one part; its paint (if any) goes over every sprite of it that has a paint mask.
+static void draw_part_body(const CdCtx *x, const Part *p, uint32_t tint) {
+    cd_paint_begin(p);
+    draw_part_body_(x, p, tint);
+    cd_paint_end();
 }
 
 static uint32_t part_tint(const CdCtx *x, const Part *p, int i) {
@@ -269,8 +318,10 @@ static void draw_rest(const CdCtx *x, int flags) {
         if ((p->state & PS_DESTROYED) || d->kind != PK_DECOUPLER) continue;
         H = part_shroud_h(c, i);
         if (H <= 0.0f) continue;
+        cd_paint_begin(p);   // the skirt wears the decoupler's paint
         cd_box(x, cd_sprite(d->w < 0.9f ? "shroud_0" : d->w < 1.6f ? "shroud_1" : d->w < 2.5f ? "shroud_2" : "shroud_3"), p->x,
                p->y + d->h * 0.5f, d->w, H + CD_SEAM_PX / x->scale, 0.5f, 1.0f, 0, part_tint(x, p, i), 0.0f);
+        cd_paint_end();
     }
     for (i = 0; i < c->nparts; i++) {
         const Part *p = &c->parts[i];
@@ -278,11 +329,16 @@ static void draw_rest(const CdCtx *x, int flags) {
         if (p->state & PS_DESTROYED) continue;
         // Shell halves go last, over the payload (and its engine shrouds) they cover (the old built-in shell: Part.aux).
         if (k == PK_SHELL || (k == PK_FAIRING && !(p->state & (PS_ACTIVE | PS_HALF)) && p->aux > 0.0f))
+        {
+            cd_paint_begin(p);
             cd_draw_shell(x, p, part_tint(x, p, i));
+            cd_paint_end();
+        }
     }
     cd_draw_rcs(x);
     if (c->kind == CRAFT_ASTRONAUT && !(flags & CD_LOCAL)) cd_draw_jetpack(x);
     if ((flags & CD_PLASMA) && !(flags & CD_LOCAL)) cd_draw_plasma(x);
+    if ((flags & CD_PLASMA) && !(flags & CD_LOCAL)) cd_draw_heatbars(x);   // last: over the parts
 }
 
 // Docked crafts (GAME-3) carry parts turned 180 deg (Part.inv). They are drawn as two copies of
@@ -322,9 +378,12 @@ void craftdraw_craft(const Camera *cam, const Craft *c, double t, int flags) {
             draw_rect(sx - 1.0f, sy - 1.0f, 2.0f, 2.0f, RGB(196, 198, 204));   // far debris: one dot
             return;
         }
+        cd_ctx_day(&x);
         if (split_turned(c)) {
+            float day = x.day;   // the two copies sit at the same place: one value
             cd_ctx_init(&x, cam, &s_up, t, flags);
             cd_ctx_init(&y, cam, &s_turned, t, flags);
+            x.day = y.day = day;
             draw_canopies(&x);
             draw_canopies(&y);
             cd_chute_frame(&x);   // once, after both copies marked their chutes as seen

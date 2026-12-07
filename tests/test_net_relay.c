@@ -231,7 +231,7 @@ TEST(relay_timeout_hands_over) {
     kit_run(k, 100);
     own = b->cnt[NM_OWN];
     a->active = 0;                                        // Ann's console dies, no BYE
-    kit_run(k, NET_TIMEOUT_MS - 2000);
+    kit_run(k, RL_LIVE_MS - 2000);
     CHECK(relay_players(k->relay) == 2);
     kit_run(k, 3000);
     CHECK(relay_players(k->relay) == 1);

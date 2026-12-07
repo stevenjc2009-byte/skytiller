@@ -83,11 +83,14 @@ void rl_pump_burst(NetRelay *r, RlSlot *s) {
             if (f->used) {
                 rc = netlink_put(s->link, NM_FLAG, b, (size_t)rl_flag_bytes(f, b, sizeof b), 1);
             }
+        } else if (pos == 2 + 2 * RL_CRAFTS + RL_FLAGS) {
+            rc = rl_put_sites(r, (int)(s - r->slot));   // who holds which launch site
         } else if (pos == 1 + 2 * RL_CRAFTS + RL_FLAGS) {
             rc = r->race.state ? rl_put_race(r, (int)(s - r->slot)) : 0;
         } else {
             if (netlink_put(s->link, NM_SYNCED, b, 0, 1)) return;
             s->burstOn = 0;
+            rl_marks_to(r, (int)(s - r->slot));    // the marks up now, sent as room allows
             break;
         }
         if (rc) return;                              // queue full: carry on next step
@@ -121,6 +124,7 @@ static void fresh_session(NetRelay *r, RlSlot *s, uint64_t addr, uint32_t now) {
     s->lastRx = now;
     s->rxMilli = 300000;
     s->rxLast = now;
+    rl_class_reset(s, now);
     rl_late_reset(s);
     s->clockAt = now - RL_CLOCK_MS;
 }
@@ -137,6 +141,57 @@ static void adopt(NetRelay *r, int p) {
             rl_own_msg(r, c->uid, p);
         }
     }
+}
+
+// A stranger takes the seat of a player who is away: the ships that were his (handed over while he was away, or
+// still held for him) must not go to the stranger, and must not be lost either. They are marked with his identity
+// (clientId + name, the same two keys a seat is found by) and he gets them back when he sits down again, in any seat.
+static int ghost_of(NetRelay *r, uint32_t cid, const char *name) {
+    int i;
+    for (i = 0; i < RL_GHOSTS; i++)
+        if (r->ghost[i].used && r->ghost[i].clientId == cid && strcmp(r->ghost[i].name, name) == 0) return i;
+    return -1;
+}
+
+static void displace(NetRelay *r, int id) {
+    RlSlot *s = &r->slot[id];
+    int i, g = -1;
+    for (i = 0; i < RL_CRAFTS; i++) {
+        RlCraft *c = &r->craft[i];
+        if (!c->data || (c->first != id && c->owner != id)) continue;
+        if (g < 0 && (g = ghost_of(r, s->clientId, s->name)) < 0) {
+            int k;
+            for (k = 0; k < RL_GHOSTS && r->ghost[k].used; k++) {}
+            if (k == RL_GHOSTS) {                    // all taken: the one displaced longest ago is forgotten
+                int j;
+                k = r->ghostNext++ % RL_GHOSTS;
+                for (j = 0; j < RL_CRAFTS; j++) if (r->craft[j].ghost == k + 1) r->craft[j].ghost = 0;
+            }
+            memcpy(r->ghost[k].name, s->name, sizeof r->ghost[k].name);
+            r->ghost[k].clientId = s->clientId;
+            r->ghost[k].used = 1;
+            g = k;
+        }
+        if (c->first == id) c->first = 0;
+        c->ghost = (uint8_t)(g + 1);
+    }
+}
+
+// He sits down again (any seat): what was kept for him comes back.
+static void regain(NetRelay *r, int p, uint32_t cid, const char *name) {
+    int i, g = ghost_of(r, cid, name);
+    if (g < 0) return;
+    for (i = 0; i < RL_CRAFTS; i++) {
+        RlCraft *c = &r->craft[i];
+        if (!c->data || c->ghost != g + 1) continue;
+        c->ghost = 0;
+        if (c->owner != p) {
+            rl_give(r, c, p);
+            rl_own_msg(r, c->uid, p);
+        }
+        c->first = 0;                                // his again, not "taken while away" from the one who held it
+    }
+    r->ghost[g].used = 0;
 }
 
 static int same_text(const char *a, const char *b, size_t n) {
@@ -166,7 +221,8 @@ void rl_hello(NetRelay *r, uint64_t addr, const uint8_t *d, size_t n, uint32_t n
         char pad[NET_CODE_LEN], want[NET_CODE_LEN];
         memset(pad, 0, sizeof pad); memset(want, 0, sizeof want);
         memcpy(pad, code, strnlen(code, sizeof pad - 1)); memcpy(want, r->code, strnlen(r->code, sizeof want - 1));
-        if (!same_text(pad, want, sizeof pad)) { rl_refuse(r, addr, NET_REFUSE_CODE, now); return; }
+        if (!same_text(pad, want, sizeof pad)) { rl_lock_bad(r, addr, now); rl_refuse(r, addr, NET_REFUSE_CODE, now); return; }
+        rl_lock_good(r, addr);
     }
     if (!name[0]) strcpy(name, "Player");
     for (i = 1; i <= NET_PLAYERS; i++)          // somebody else says hello from a playing client's address: forged
@@ -205,6 +261,7 @@ void rl_hello(NetRelay *r, uint64_t addr, const uint8_t *d, size_t n, uint32_t n
         s->pad = (uint8_t)(wantPad % NET_PLAYERS);
         while (taken >> s->pad & 1u) s->pad = (uint8_t)((s->pad + 1) % NET_PLAYERS);
         if (s->used) rl_race_gone(r, id, 1, now);    // the race was the one's who sat here before
+        if (s->used) displace(r, id);                // ships handed over while he was away are not this stranger's to adopt
         strcpy(s->name, name);
         s->clientId = cid;
         s->flags = 0;
@@ -216,7 +273,9 @@ void rl_hello(NetRelay *r, uint64_t addr, const uint8_t *d, size_t n, uint32_t n
     s->can = 255;
     s->stopAt = 1e300;
     fresh_session(r, s, addr, now);
+    regain(r, id, cid, name);
     adopt(r, id);
+    rl_site_enter(r, id);                            // his launch site, before WELCOME says his pad
     rl_log(r, "join: %s player=%d players=%d", s->name, id, relay_players(r));
     send_welcome(r, s, now);
     rl_players_msg(r);
@@ -248,6 +307,8 @@ void rl_disconnect(NetRelay *r, int id, const char *why, uint32_t now) {
         }
     }
     rl_race_gone(r, id, strcmp(why, "bye") == 0, now);
+    rl_mark_gone(r, id);
+    rl_site_leave(r, id);
     rl_players_msg(r);
     r->dirty = 1;
 }

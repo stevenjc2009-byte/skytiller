@@ -4,7 +4,7 @@ cmd scene saves
 wait 60
 shot men_saves
 log row3-tap-live
-touch 160 115
+touch 160 98
 wait 10
 shot men_saves_empty
 log greyed-load

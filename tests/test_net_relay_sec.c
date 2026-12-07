@@ -248,7 +248,7 @@ TEST(relay_sec_keyboard_does_not_disconnect) {
     kc_warp(b, 0, 0, 1e300, NET_SCENE_FLY);
     kit_run(k, 200);
     a->active = b->active = 0;
-    kit_run(k, NET_TIMEOUT_MS + 1000);
+    kit_run(k, RL_LIVE_MS + 1000);
     CHECK(k->relay->slot[1].connected == 1 && k->relay->slot[2].connected == 0);   // typing, gone
     kit_run(k, RL_IDLE_MS);
     CHECK(k->relay->slot[1].connected == 0);

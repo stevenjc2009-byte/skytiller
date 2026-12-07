@@ -30,3 +30,7 @@ int limit_report_due(double now, unsigned *draw, unsigned *fx) {
     s_pending[LIM_DRAW] = s_pending[LIM_FX] = 0;
     return 1;
 }
+
+int limit_cmd_room(unsigned used, unsigned size, unsigned margin) {
+    return used <= size && size - used > margin;
+}

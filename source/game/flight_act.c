@@ -10,6 +10,7 @@
 #include "../platform/input.h"
 #include "../platform/log.h"
 #include "../render/fx.h"
+#include "../sim/launchsite.h"
 #include "../sim/resources.h"
 #include "../sim/staging.h"
 #include "../ui/ui.h"
@@ -154,7 +155,7 @@ void flight_act_eva(void) {
     if (pods > 0 && g_fl.evaPodSel >= pods) g_fl.evaPodSel = 0;
     idx = world_eva_pod(&g_game.world, c && pods > 0 ? world_pod_nth(c, g_fl.evaPodSel) : -1);
     if (idx < 0) {
-        flight_msg("NO ONE CAN GET OUT", UI_DIM);
+        flight_msg(c && c->crew > 0 ? "WORLD FULL: CANNOT EXIT" : "NO ONE CAN GET OUT", UI_DIM);   // crew aboard: the world has no room for him
         return;
     }
     flight_msg("EVA", UI_TEXT);
@@ -243,14 +244,18 @@ int flight_parts_of(const Craft *c, PartKind kind, int stateMask, int *on) {
 void flight_act_revert(void) {
     static Craft edited;   // the builder's design stays as the player left it
     char msg[48];
-    int rc, pad = g_game.launchPad;
+    int rc, pad = g_game.launchPad, site = g_game.launchSite, slot = g_game.launchSlot;
     if (netplay_refuse()) return;
     edited = g_game.blueprint;
     g_game.launchPad = g_game.world.pad ? g_game.world.pad - 1 : 0;   // back to the pad it left from
+    g_game.launchSite = g_game.world.site ? g_game.world.site : launchsite_clamp(g_game.world.pad);   // ... the same site and place
+    g_game.launchSlot = g_game.world.slot;
     if (g_game.launched.nparts > 0) g_game.blueprint = g_game.launched;
     rc = game_launch(msg, (int)sizeof msg);
     g_game.blueprint = edited;
     g_game.launchPad = pad;
+    g_game.launchSite = site;
+    g_game.launchSlot = slot;
     if (rc != 0) {
         flight_msg(msg, UI_BAD);
         return;

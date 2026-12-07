@@ -73,6 +73,7 @@ enum {
 #define RES_WHY_ION_SHIFT 12
 #define RES_WHY_NO_GAS 11
 #define RES_WHY_BIT_UP 12   // "BIT ABOVE GROUND": landed, but no open drill's bit reaches the ground
+#define RES_WHY_TOO_HOT 13  // "TOO HOT": the equipment shut itself off before it could blow up (heat.h)
 
 // Short reason the drills / refinery / fuel cells (kind) of c are not working right now,
 // or NULL when they run, are off, or the craft has none.

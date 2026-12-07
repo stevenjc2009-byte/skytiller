@@ -14,9 +14,18 @@ Vec2f wheel_hub(const Part *p) {
     return v2f(p->x + (p->inv ? -dx : dx), p->y);
 }
 
+// 1 when the tyre of p hangs on the left of the craft (flip), the other way round when the part is turned
+// 180 deg (inv: a docked craft's far half, whose positions are already turned but whose flip is not).
+static int wheel_left(const Part *p) { return (p->flip != 0) != (p->inv != 0); }
+
 double wheel_mu(const Craft *c, const Part *p, double grip, double vt) {
+    double a = fabs(vt), k;
     if (p->state & PS_DEPLOYED) return grip;
-    return c->thrustNow <= 0.0f && c->driveNow == 0.0f && fabs(vt) < WHEEL_PARK_V ? grip : WHEEL_MU;
+    if (c->thrustNow > 0.0f || c->driveNow != 0.0f || a >= WHEEL_PARK_V) return WHEEL_MU;
+    if (a <= WHEEL_HOLD_V) return grip;
+    k = (a - WHEEL_HOLD_V) / (WHEEL_PARK_V - WHEEL_HOLD_V);   // the parking brake lets go smoothly: no jump at WHEEL_PARK_V
+    k = k * k * (3.0 - 2.0 * k);
+    return grip + (WHEEL_MU - grip) * k;
 }
 
 // Depth of the tyre of wheel p below the com (toward the belly side) when the plane lies on that
@@ -52,7 +61,7 @@ static int plane_stance(const Craft *c, int *left, double *tilt, double *depth) 
         const Part *p = &c->parts[i];
         if (g_parts[p->def].kind != PK_WHEEL) continue;
         n++;
-        nl += p->flip != 0;
+        nl += wheel_left(p);
         if (p->y < lo) lo = p->y;
         if (p->y > hi) hi = p->y;
     }

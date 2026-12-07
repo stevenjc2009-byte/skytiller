@@ -98,7 +98,7 @@ TEST(worldsave_peek_checks_checksum_and_version) {
     buf[n - 5] ^= 0xFF;                       // corrupt the payload only
     CHECK(wsfmt_peek(buf, n, d, sizeof d) == WSF_CRC);   // listed as damaged, not as a fine save
     buf[n - 5] ^= 0xFF;
-    buf[4] = 9;                               // other version: distinct from damage
+    buf[4] = (unsigned char)(WSFMT_VERSION + 1);   // other version: distinct from damage
     CHECK(wsfmt_peek(buf, n, d, sizeof d) == WSF_VERSION);
     buf[5] = 1; buf[6] = 2; buf[7] = 3;       // junk version word: damage, not "old version"
     CHECK(wsfmt_peek(buf, n, d, sizeof d) == WSF_MAGIC);

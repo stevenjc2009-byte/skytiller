@@ -64,6 +64,7 @@ static void design_worst(Craft *bp, int n) {
 static void design_worst_sized(Craft *bp, int n) {
     design_worst(bp, n);
     for (int i = 0; i < n; i++) {
+        bp->parts[i].def = P_TANK_2x1;   // only a tank keeps a size and a fill in a code (aubld 2026-12-07), so the widest stream is all tanks
         bp->parts[i].sizeW = 1.0f + (float)(i % 7) * 0.25f;
         bp->parts[i].sizeH = 2.0f + (float)(i % 5) * 0.5f;
         bp->parts[i].emptyFrac = (float)(i % 9 + 1) / 10.0f;
@@ -174,7 +175,9 @@ TEST(bpqr_scan_chain) {
     static const QrtView views[3] = {
         { 3.0f, 0.0f, 0.0f, 0, 0.0f, 1.0f, 1 },     // straight off the share screen
         { 4.0f, -15.0f, 0.1f, 1, 6.0f, 0.6f, 2 },   // held at an angle, dim, grainy
-        { 3.0f, 180.0f, 0.0f, 1, 4.0f, 0.8f, 3 },   // upside down
+        // upside down, 3.5 px a module: the 40-part code is version 13 (69 modules); at 3.0 px with this blur and noise
+        // the scanner reads it on 2 of 40 noise seeds before AND after the format-6 bump (seed 3 was one of the lucky ones)
+        { 3.5f, 180.0f, 0.0f, 1, 4.0f, 0.8f, 3 },
     };
     static uint8_t out[BPQR_TEXT_MAX];
     for (int d = 0; d < 3; d++) {
@@ -322,3 +325,18 @@ TEST(bpqr_rejects_far_root) {
 static void put_bits_fwd(uint8_t *d, int pos, int n, unsigned v) { put_bits(d, pos, n, v); }
 static void set_crc_fwd(uint8_t *d, int n) { set_crc(d, n); }
 static int b45_enc_fwd(const uint8_t *d, int n, char *t) { return b45_enc(d, n, t); }
+
+// A code may carry a tank size outside what the builder can make: it is cut to the builder's limits
+// (width 0.6..3 m, length TANK_LEN_MIN..TANK_LEN_MAX); an in-range size comes through untouched.
+TEST(bpqr_tank_size_in_a_code_is_kept_within_limits) {
+    tf_ref2(&s_a);
+    int tank = tf_find(&s_a, P_TANK_2x8);
+    CHECK(tank >= 0);
+    if (tank < 0) return;
+    s_a.parts[tank].sizeW = 3.0f;   // set directly: part_set_size would already clamp it
+    s_a.parts[tank].sizeH = 11.5f;
+    int n = bpqr_pack(&s_a, NULL, s_txt, sizeof s_txt);
+    CHECK(n > 0 && bpqr_unpack(s_txt, n, &s_b) == 0);
+    CHECK_NEAR(part_w(&s_b.parts[tank]), 3.0, 0.01);
+    CHECK_NEAR(part_h(&s_b.parts[tank]), 11.5, 0.01);
+}

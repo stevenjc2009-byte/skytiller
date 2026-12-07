@@ -1,0 +1,26 @@
+d head 0 0 0 [TWO_PIECES] parts 6 soi 0 rails 0 ground 0 parked 0 stage 0 crew 0
+d ctl 0 sas 1 0 rcs 0 0 0 in 0 eva 0 0 g 0 0 0 0
+d power 0 0 0 thrust 0 alt 0
+d pos 0 0
+d vel 0 0
+d rot 0 0
+d parkRel 0 0
+d mass 0 0
+d com 0 0
+d ext 0
+d orbit 0 0 0 0 0 0 0 0 0 0 0 0
+d been 0
+d rec 0 0 0 0 0 0 0 0 0 0
+d p0 0 pod1 par -1 att 0 flip 0 xy 0 0 st -1 state 0 dock 0 0 0 0 fuel 50 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p1 7 tank_2x2 par 0 att 2 flip 0 xy 0 -1.70000005 st -1 state 0 dock 0 0 0 0 fuel 2000 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p2 14 eng_wren par 1 att 2 flip 0 xy 0 -3.45000005 st 0 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p3 35 legs par 1 att 4 flip 0 xy 1.25 -1.30000007 st 1 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off -0.5 size 0 0 0
+d p4 35 legs par 1 att 3 flip 1 xy -1.25 -1.30000007 st 1 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off -0.5 size 0 0 0
+d p5 7 tank_2x2 par -1 att 0 flip 0 xy 6 -1.25 st -1 state 0 dock 0 0 0 0 fuel 67.9183502 temp 290 anim 0 aux 0 air 1 0 off 0 size 0.6015625 3 0.749755621
+d extra tele 0 drive 0 0
+d p0 paint 3
+d p1 paint 0
+d p2 paint 0
+d p3 paint 0
+d p4 paint 0
+d p5 paint 14

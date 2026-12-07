@@ -29,9 +29,14 @@ void draw_keep_ui(bool on) { s_keep = on ? DRAW_UI_KEEP : 0; }
 int draw_count(void) { return s_count; }
 int draw_dropped(void) { return s_dropped; }
 
+// Every texture-sheet or solid/textured switch is a citro2d flush (~40-70 words of GPU commands);
+// the buffer (C3D_DEFAULT_CMDBUF_SIZE) is shared by both screens and a full one crashes the app,
+// so draws also stop while the words left are under LIM_CMD_MARGIN (plus LIM_CMD_UI_KEEP under a UI keep).
+
 bool draw_reserve(int n)
 {
-    if (s_count + n > DRAW_BUDGET - s_keep) {
+    if (s_count + n > DRAW_BUDGET - s_keep ||
+        !limit_cmd_room(gpuCmdBufOffset, gpuCmdBufSize, LIM_CMD_MARGIN + (s_keep ? LIM_CMD_UI_KEEP : 0))) {
         s_dropped += n;
         limit_hit(LIM_DRAW, n);
         return false;
@@ -169,6 +174,20 @@ void draw_tri(float x1, float y1, float x2, float y2, float x3, float y3, uint32
 {
     if (!draw_reserve(1)) return;
     C2D_DrawTriangle(x1, y1, c, x2, y2, c, x3, y3, c, DEPTH);
+}
+
+void draw_clip(float x, float y, float w, float h, int screenW)
+{
+    C2D_Flush();   // what is queued so far is drawn unclipped
+    // the screens are rotated 90 degrees on the GPU: scissor x runs along the screen's short side
+    C3D_SetScissor(GPU_SCISSOR_NORMAL, (u32)(240.0f - (y + h)), (u32)((float)screenW - (x + w)),
+                   (u32)(240.0f - y), (u32)((float)screenW - x));
+}
+
+void draw_clip_end(void)
+{
+    C2D_Flush();
+    C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
 }
 
 static void flat_panel(float x, float y, float w, float h, uint32_t fill, uint32_t edge)

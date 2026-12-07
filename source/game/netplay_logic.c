@@ -1,9 +1,11 @@
 // netplay_logic.c - see netplay_logic.h.
 #include "netplay_logic.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define PAD_CLEAR 40.0   // m around a fresh craft (net_sync.c uses the same), plus the half size of the other
+#include "../sim/bodies.h"
+#include "../net/net_sync.h"
+#include "../sim/launchsite.h"
 
 struct NplStash {
     World world;
@@ -44,9 +46,14 @@ void npl_end(GameState *g, NplStash *s) {
     free(s);
 }
 
-static int near_pad(const Craft *o, const Craft *c) {
-    double room = PAD_CLEAR + (double)o->halfExtent;
-    return o->alive && v2d_len(v2d_sub(o->pos, c->pos)) <= room;
+// The pad rule is one function with netsync_launch's own check (net_sync.c netsync_pad_near).
+static int near_pad(const World *w, const Craft *o, const Craft *c) { return netsync_pad_near(w, o, c); }
+
+int npl_on_site(int joined, int berth) { return joined && berth >= 0; }
+
+int npl_link(int nsState) {
+    if (nsState == NS_ON) return NPL_LINK_UP;
+    return nsState == NS_REFUSED ? NPL_LINK_REFUSED : NPL_LINK_LOST;
 }
 
 // The other player whose craft, or whose parts docked to mine, stand on my pad.
@@ -54,7 +61,7 @@ int npl_pad_taker(const World *w, const Craft *c) {
     int i, k;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *o = &w->crafts[i];
-        if (!near_pad(o, c) || o->kind == CRAFT_DEBRIS) continue;
+        if (!near_pad(w, o, c) || o->kind == CRAFT_DEBRIS) continue;
         if (o->remote) return o->remote;
         for (k = 0; k < o->nparts; k++)   // docked to mine, but his
             if (o->parts[k].owner && o->parts[k].owner != w->net.player) return o->parts[k].owner;
@@ -67,7 +74,7 @@ int npl_pad_state(const World *w, const Craft *c) {
     if (npl_pad_taker(w, c)) return NPL_PAD_TAKEN;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *o = &w->crafts[i];
-        if (!near_pad(o, c) || o->kind == CRAFT_DEBRIS) continue;
+        if (!near_pad(w, o, c) || o->kind == CRAFT_DEBRIS) continue;
         r = NPL_PAD_MINE;
     }
     return r;
@@ -76,7 +83,7 @@ int npl_pad_state(const World *w, const Craft *c) {
 void npl_pad_clear(World *w, const Craft *c) {
     int i;
     for (i = 0; i < WORLD_MAX_CRAFTS; i++)
-        if (near_pad(&w->crafts[i], c) && !w->crafts[i].remote) w->crafts[i].alive = 0;
+        if (near_pad(w, &w->crafts[i], c) && !w->crafts[i].remote) w->crafts[i].alive = 0;
 }
 
 int npl_own_craft(const World *w) {

@@ -6,6 +6,7 @@
 #include "res_int.h"
 #include "bodies.h"
 #include "dock_fuel.h"
+#include "heat.h"
 #include "orbit.h"
 #include "physics.h"
 #include "simint.h"
@@ -128,8 +129,8 @@ static int bit_down(const Craft *c, const Part *p, double t) {
     double ang;
     if (!g_bodies[c->soi].hasSurface) return 0;
     rel = c->parked ? c->parkRel : v2d_sub(c->pos, body_pos(c->soi, t));
-    tip = v2d_rot(v2d((double)p->x - (double)c->com.x,
-                      (double)p->y - (double)d->h * 0.5 - (double)d->deployLen - (double)c->com.y), c->rot);
+    tip = v2d_rot(v2d((double)p->x - (double)c->com.x,   // a turned part (docked far half) digs up its own -y
+                      (double)p->y - (p->inv ? -1.0 : 1.0) * ((double)d->h * 0.5 + (double)d->deployLen) - (double)c->com.y), c->rot);
     rel = v2d_add(rel, tip);
     ang = atan2(rel.y, rel.x);
     return v2d_len(rel) - (g_bodies[c->soi].radius + terrain_surface(c->soi, ang)) <= DRILL_REACH;
@@ -148,7 +149,11 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
     double avail, rich = res_ore_richness(c->soi);
     int i, nDrill = 0, nDrillOpen = 0, nDrillDown = 0, convOn = 0, cellOn = 0, drillWhy, convWhy = RES_WHY_OK;
     int cellWhy = RES_WHY_OK;
+    int hotDrill, hotConv, hotCell;   // thermostat (heat.h): too hot, so shut off
     if (dt <= 0.0 || c->nparts <= 0) return;
+    hotDrill = heat_equip_hot(c, PK_DRILL);
+    hotConv = heat_equip_hot(c, PK_CONVERTER);
+    hotCell = heat_equip_hot(c, PK_FUELCELL);
     deploy(w, ci, dt, q, idle);
     {
         Vec2d here = c->pos;
@@ -183,6 +188,7 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
     drillWhy = !landed ? RES_WHY_NOT_LANDED : rich <= 0.0 ? RES_WHY_NO_ORE_HERE
              : oreMax <= 0.0 ? RES_WHY_NO_BINS : ore >= oreMax - 1e-6 ? RES_WHY_BINS_FULL
              : nDrillOpen == 0 ? RES_WHY_OPENING : nDrillDown == 0 ? RES_WHY_BIT_UP : RES_WHY_OK;
+    if (nDrill && hotDrill) drillWhy = RES_WHY_TOO_HOT;
     if (nDrill && drillWhy == RES_WHY_OK) {
         for (i = 0; i < c->nparts; i++) {
             const Part *p = &c->parts[i];
@@ -197,6 +203,7 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
                 : (fuel >= fuelMax - 1e-6 && mono >= monoMax - 1e-6) ? RES_WHY_TANKS_FULL
                 : RES_WHY_OK;
         if (convWhy == RES_WHY_OK && drillKgs <= 0.0 && ore <= 1e-6) convWhy = RES_WHY_NO_ORE;
+        if (hotConv) convWhy = RES_WHY_TOO_HOT;
         if (convWhy == RES_WHY_OK)
             for (i = 0; i < c->nparts; i++)
                 if (part_alive(&c->parts[i]) && g_parts[c->parts[i].def].kind == PK_CONVERTER &&
@@ -204,7 +211,8 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
                     devUse -= (double)g_parts[c->parts[i].def].ecRate;
     }
     // fuel cells follow the load: they fill what the batteries and the users need
-    if (cellOn) {
+    if (cellOn && hotCell) cellWhy = RES_WHY_TOO_HOT;
+    else if (cellOn) {
         double want = cmdUse + devUse + (ecMax - ec) / dt - prod;
         fc = want < 0.0 ? 0.0 : (want > fcMax ? fcMax : want);
         if (fc > 0.0) {
@@ -225,7 +233,7 @@ static void run(World *w, int ci, double t, double dt, double q, int landed, int
         if (convWhy == RES_WHY_OK && convOn) convWhy = RES_WHY_NO_POWER;
     }
     if (drillKgs > 0.0) res_pool_add(c, PC_ORE, drillKgs * frac * dt);
-    if (convOn && convWhy != RES_WHY_NO_BINS && convWhy != RES_WHY_TANKS_FULL) {
+    if (convOn && convWhy != RES_WHY_NO_BINS && convWhy != RES_WHY_TANKS_FULL && convWhy != RES_WHY_TOO_HOT) {
         double x, fOut, mOut, left, fr, mr;
         res_pool_get(c, PC_ORE, &ore, &oreMax);
         res_pool_get(c, PC_FUEL, &fuel, &fuelMax);
@@ -284,6 +292,10 @@ void res_idle_span(World *w, int ci, double t0, double t1) {
     double dt = t1 - t0, h, a = t0;
     int n, k, i, was;
     if (!c->alive || c->kind == CRAFT_ASTRONAUT) return;
+    if (!c->parked && !(c->orbit.gm > 0.0 && c->orbit.p > 0.0)) {   // no orbit to read a position from: the Sun from where it is
+        if (dt > 0.0) run(w, ci, t1, dt, 0.0, 0, 1, NULL);
+        return;
+    }
     if (dt <= IDLE_LOOK_S) {   // short: the Sun from where the craft is
         run(w, ci, t1, dt, 0.0, c->parked, 1, NULL);
         return;

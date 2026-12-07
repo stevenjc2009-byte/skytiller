@@ -61,7 +61,7 @@ wait 6
 touch 160 64
 wait 6
 log ev-builder-save
-touch 220 85
+touch 160 85
 wait 20
 wait 20
 wait 20

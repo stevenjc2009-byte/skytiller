@@ -7,6 +7,7 @@
 #include "test_flight_util.h"
 #include "sim/bodies.h"
 #include "sim/goals.h"
+#include "test_eva_util.h"
 
 static void probe_bp(Craft *bp) {
     int pod;
@@ -141,6 +142,7 @@ TEST(goals_flag_when_planted_and_old_flags_count) {
     tf_run(&w, 1.0);
     astro = world_eva(&w);
     if (astro < 0) { CHECK(astro >= 0); return; }
+    te_stand_on_ground(&w, astro);   // the hatch is 4 m up: he would fall and not survive (test_eva_pad.c)
     tf_run(&w, 0.5);
     w.nevents = 0;
     CHECK(!goals_done(&w, BODY_EARTH, GOAL_FLAG));

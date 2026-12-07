@@ -8,7 +8,6 @@
 #include "aero_wing.h"
 #include "heat.h"
 #include "collide.h"
-#include "legs.h"
 #include "staging.h"
 #include "eva.h"
 #include "bodies.h"
@@ -49,11 +48,6 @@ static double sas_want(double tgt, double rot, double alpha) {
     return e < 0.0 ? -wv : wv;
 }
 
-// SAS turn rate wanted now: towards its target, or a slow lean that puts a hanging leg down (legs.c).
-static double sas_rate(const Craft *c, double tgt, double rot, double alpha, double lean) {
-    return c->legLean ? (double)c->legLean * lean : sas_want(tgt, rot, alpha);
-}
-
 // Wheel torque of stick input rin: never past WHEEL_WMAX (slowing a faster spin is always allowed).
 static double wheel_stick(double rin, double wheel, double angv, double I, double h) {
     double tq = rin * wheel, room = (WHEEL_WMAX - (tq > 0.0 ? angv : -angv)) * I / h;
@@ -75,8 +69,8 @@ void physics_step(World *w, int ci, double t, double dt) {
     Vec2d r, r0, v, v0, g, fAero, fEng = v2d(0.0, 0.0), fl, fNon;
     double R, h, rho, pfrac, speed, altT, tAero, dAero, tEng = 0.0, thrust, wheel;
     double hstep, rot, angv, m, I, u, maxAcc = 0.0, gRef = 0.0;
-    double rin, tgt, alpha, want0, tWant, rcsCap, rcsRot = 0.0, wheelWork = 0.0, lean, lo = 1e9, hi = -1e9;
-    int nsub, k, contacts = 0, hard = 0, wet = 0, walking, gOk = 0, steer, powered, sasOn;
+    double rin, tgt, alpha, want0, tWant, rcsCap, rcsRot = 0.0, wheelWork = 0.0, lo = 1e9, hi = -1e9;
+    int nsub, k, contacts = 0, wet = 0, walking, gOk = 0, steer, powered, sasOn;
     AeroOut ao;
     ContactOut co;
     Vec2d nsum = v2d(0.0, 0.0);
@@ -118,9 +112,7 @@ void physics_step(World *w, int ci, double t, double dt) {
     rcsCap = steer ? res_rcs_torque_cap(c, pfrac) : 0.0;
     alpha = SAS_BRAKE * wheel / (double)c->inertia;
     tgt = sasOn ? res_sas_target(c, t) : (double)NAN;
-    lean = legs_lean_rate(b->gm / (R * R), (double)c->halfExtent);
-    if (c->throttle > 0.0f) c->legLean = 0;
-    want0 = sas_rate(c, tgt, c->rot, alpha, lean);
+    want0 = sas_want(tgt, c->rot, alpha);
     tWant = sasOn ? (want0 - c->angv) * (double)c->inertia / SAS_KILL_TIME : 0.0;
     aero_surfaces(c, v, rho, rin, tWant, dt);   // control surfaces follow the stick / SAS first
     aero_compute(c, v, rho, &ao);
@@ -168,7 +160,8 @@ void physics_step(World *w, int ci, double t, double dt) {
     walking = c->kind == CRAFT_ASTRONAUT && c->evaWalkDir != 0;
     c->driveNow = ci == w->active ? drive_amount(c) : 0.0f;   // rover motor wheels (drive.c): collide pushes with it
     c->driveTouch = 0;
-    nsub = (b->hasSurface && altT < (double)c->halfExtent + NEAR_GROUND + speed * dt) ? 4 : 1;
+    nsub = (b->hasSurface && altT < (double)c->halfExtent + NEAR_GROUND + speed * dt) ? (int)ceil(dt / CONTACT_H - 1e-6) : 1;
+    if (nsub > 1 && nsub < 4) nsub = 4;
     hstep = dt / nsub;
     rot = c->rot;
     angv = c->angv;
@@ -181,7 +174,6 @@ void physics_step(World *w, int ci, double t, double dt) {
             collide_contacts(w, ci, r, v, rot, angv, 1, gRef, &co);
             fc = co.force;
             contacts += co.contacts;
-            hard += co.hard;
             if (co.lo < lo) lo = co.lo;
             if (co.hi > hi) hi = co.hi;
             v = v2d_add(v, v2d_scale(co.imp, 1.0 / m));   // broken parts took part of the hit
@@ -206,15 +198,14 @@ void physics_step(World *w, int ci, double t, double dt) {
         tq = tAero + tEng + co.torque;
         pred = angv + hstep * tq / I;
         if (rin != 0.0) tw = wheel_stick(rin, wheel, pred, I, hstep);
-        else if (sasOn) tw = clampd((sas_rate(c, tgt, rot, alpha, lean) - pred) * I / hstep, -wheel, wheel);
+        else if (sasOn) tw = clampd((sas_want(tgt, rot, alpha) - pred) * I / hstep, -wheel, wheel);
         else tw = 0.0;
         wheelWork += fabs(tw) * hstep;
         angv = pred + hstep * tw / I;
         angv /= 1.0 + hstep * dAero / I;
         rot += angv * hstep;
     }
-    legs_adapt(c, r, rot, angv, v2d_dot(v, v2d_norm(r)), contacts > 0, hard, nsub > 1, dt);
-    c->grounded = contacts > 0 || wet > 0;   // afloat counts as down (no rails, no warp, EVA swims)
+    c->grounded = contacts > 0 || wet > 0 || c->evaStand;   // afloat counts as down; an astronaut on a landed roof too (no rails, no warp, EVA swims)
     c->floating = contacts == 0 && wet > 0;
     res_wheel_drain(c, wheelWork, dt);
     drive_after_step(w, ci, c->driveTouch, v, dt);

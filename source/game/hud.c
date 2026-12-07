@@ -1,7 +1,7 @@
 // hud.c - top-screen flight HUD: the rocket view stays clear; small dark translucent
-// panels in the corners (ALTITUDE + SPEED, craft name/SAS mode/RCS/warp/G/heat, a slim
-// throttle strip, apoapsis / periapsis with times), an attitude dial at the bottom centre with the
-// SAS target marker, a low-power warning, and the event message lines. Buttons and the
+// panels in the corners (ALTITUDE + SPEED, G / RCS / heat, a slim
+// throttle strip, apoapsis / periapsis with times), an attitude ball at the bottom centre (hud_nav.c),
+// a velocity arrow round the craft, a low-power warning, and the event message lines. Buttons and the
 // fuel / mono / power / ore gauges are on the bottom screen (hud_bottom.c).
 #include <math.h>
 #include <stdio.h>
@@ -9,9 +9,11 @@
 #include "flight.h"
 #include "flight_fmt.h"
 #include "hud_aoa.h"
+#include "hud_bottom_int.h"
 #include "hud_extra.h"
 #include "hud_nums.h"
 #include "hud_layout.h"
+#include "hud_nav.h"
 #include "builder_logic.h"
 #include "worldsave_fmt.h"
 #include "../gfx/draw.h"
@@ -48,57 +50,6 @@ static float heat_frac(const Craft *c) {
     return m;
 }
 
-// Small screen-space marker on the dial at angle a (rad, 0 = up, CCW positive).
-static Vec2f dial_pt(float cx, float cy, float a, float r) {
-    return v2f(cx - sinf(a) * r, cy - cosf(a) * r);
-}
-
-static void draw_dial(const Craft *c, Vec2d vrel) {
-    const float cx = (float)HUD_DIAL_CX, cy = (float)HUD_DIAL_CY, R = (float)HUD_DIAL_R;
-    float a, sp;
-    double tgt;
-    int i;
-    Vec2f p, q;
-    ui_panel((float)HUD_DIAL_X, (float)HUD_DIAL_Y, (float)HUD_DIAL_W, (float)HUD_DIAL_H);
-    for (i = 0; i < 8; i++) {  // sky upper half, ground lower half (horizon stays level)
-        float a0 = PI_F * 0.5f - (float)i * PI_F / 8.0f, a1 = a0 - PI_F / 8.0f;
-        p = dial_pt(cx, cy, a0, R);
-        q = dial_pt(cx, cy, a1, R);
-        draw_tri(cx, cy, p.x, p.y, q.x, q.y, RGBA(52, 92, 150, 200));
-        p = dial_pt(cx, cy, a0 + PI_F, R);
-        q = dial_pt(cx, cy, a1 + PI_F, R);
-        draw_tri(cx, cy, p.x, p.y, q.x, q.y, RGBA(110, 78, 48, 200));
-    }
-    for (i = 0; i < 16; i++) {
-        p = dial_pt(cx, cy, (float)i * PI_F / 8.0f, R);
-        q = dial_pt(cx, cy, (float)(i + 1) * PI_F / 8.0f, R);
-        draw_line(p.x, p.y, q.x, q.y, 1.0f, RGBA(255, 255, 255, 120));
-    }
-    sp = (float)v2d_len(vrel);
-    if (sp > 1.0f) {  // prograde: small square; retrograde: X
-        float va = (float)atan2(-vrel.x, vrel.y) - g_fl.cam.rot;
-        p = dial_pt(cx, cy, va, R - 4.0f);
-        draw_rect_outline(p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f, 1.0f, UI_GOOD);
-        p = dial_pt(cx, cy, va + PI_F, R - 4.0f);
-        draw_line(p.x - 3.0f, p.y - 3.0f, p.x + 3.0f, p.y + 3.0f, 1.0f, UI_BAD);
-        draw_line(p.x - 3.0f, p.y + 3.0f, p.x + 3.0f, p.y - 3.0f, 1.0f, UI_BAD);
-    }
-    tgt = res_sas_target(c, g_game.world.time);
-    if (!isnan(tgt)) {  // SAS target: small cyan wedge just outside the ring, pointing in
-        Vec2f l, rr;
-        a = (float)tgt - g_fl.cam.rot;
-        p = dial_pt(cx, cy, a, R + 1.0f);
-        l = dial_pt(cx, cy, a + 0.2f, R + 6.0f);
-        rr = dial_pt(cx, cy, a - 0.2f, R + 6.0f);
-        draw_tri(p.x, p.y, l.x, l.y, rr.x, rr.y, RGBA(120, 220, 255, 255));
-    }
-    a = (float)c->rot - g_fl.cam.rot;  // nose
-    p = dial_pt(cx, cy, a, R - 2.0f);
-    q = dial_pt(cx, cy, a + PI_F, 6.0f);
-    draw_line(q.x, q.y, p.x, p.y, 2.0f, UI_ACCENT);
-    draw_rect(cx - 1.0f, cy - 1.0f, 3.0f, 3.0f, UI_TEXT);
-}
-
 static void panel_alt(const Craft *c, Vec2d r, Vec2d v) {
     char buf[24], nm[16];
     double alt, sp;   // the same rule at 1x and in warp: no jump (BUG-ALT)
@@ -130,39 +81,21 @@ static void panel_alt(const Craft *c, Vec2d r, Vec2d v) {
     }
 }
 
-static void panel_craft(const Craft *c, float heat) {
-    const World *w = &g_game.world;
-    char buf[32], nm[20];
-    const float x = (float)HUD_RX + (float)HUD_PAD, xr = (float)(HUD_RX + HUD_RW - HUD_PAD);
+static void panel_craft(const Craft *c) {
+    char buf[32];
+    const float x = (float)HUD_RX + (float)HUD_PAD;
     const float y = (float)HUD_CRAFT_Y;
-    int tw = c->kind == CRAFT_ASTRONAUT ? 3 : 0;   // chars of the right-hand text on the name row
-    int maxc = (HUD_RW - 2 * HUD_PAD - 6) / 6 - tw;   // keep a 6 px gap between them
-    const float h = (float)(c->kind == CRAFT_ASTRONAUT ? HUD_EVA_H : HUD_CRAFT_H);
+    const int eva = c->kind == CRAFT_ASTRONAUT;
+    const float h = (float)(eva ? HUD_EVA_H : HUD_CRAFT_H);
+    float row = y + 4.0f;
     ui_panel((float)HUD_RX, y, (float)HUD_RW, h);
-    if (c->kind == CRAFT_ASTRONAUT) font_draw(xr, y + 4.0f, 1.0f, UI_TEXT, FONT_RIGHT, "EVA");
-    wsfmt_display_name(nm, (int)sizeof nm, c->name, "CRAFT");
-    if (maxc < 1) maxc = 1;
-    if ((int)strlen(nm) > maxc) nm[maxc] = 0;
-    font_draw(x, y + 4.0f, 1.0f, UI_ACCENT, FONT_LEFT, nm);
-    if (c->sas) snprintf(buf, sizeof buf, "SAS %s", flight_sas_name(c->sasMode, 1));
-    font_draw(x, y + 14.0f, 1.0f, !c->sas ? UI_DIM : res_powered(c) ? UI_GOOD : UI_BAD, FONT_LEFT,
-              c->sas ? buf : "SAS OFF");
-    ffmt_warp(buf, (int)sizeof buf, w->warpIndex);
-    font_draw(xr, y + 14.0f, 1.0f, w->warpIndex ? UI_ACCENT : UI_DIM, FONT_RIGHT,
-              w->warpIndex ? buf + 5 : "1x");   // "50x" without the "WARP " prefix
-    snprintf(buf, sizeof buf, "%.1f G", (double)g_fl.gforce);
-    font_draw(x, y + 24.0f, 1.0f, g_fl.gforce > 6.0f ? UI_BAD : UI_TEXT, FONT_LEFT, buf);
-    if (c->rcsOn) font_draw(x + 44.0f, y + 24.0f, 1.0f, UI_GOOD, FONT_LEFT, "RCS");
-    snprintf(buf, sizeof buf, "HEAT %d%%", (int)(clampf(heat, 0.0f, 1.0f) * 100.0f + 0.5f));
-    font_draw(xr, y + 24.0f, 1.0f, heat > 0.6f ? UI_BAD : UI_DIM, FONT_RIGHT, buf);
-    if (c->kind != CRAFT_ASTRONAUT) {   // can the lit engines lift it here, and what is left in the tanks
-        double twr = hudn_twr(w, c);
-        hudn_twr_text(twr, buf, (int)sizeof buf);
-        font_draw(x, y + 34.0f, 1.0f, twr < 0.0 ? UI_DIM : twr < 1.0 ? UI_BAD : UI_TEXT, FONT_LEFT, buf);
-        hudn_dv_text(hud_extra_dv(w), buf, (int)sizeof buf);
-        font_draw(xr, y + 34.0f, 1.0f, UI_TEXT, FONT_RIGHT, buf);
+    if (eva) {   // no name or SAS / warp / TWR / DV up here (12-06): just who this is, G, heat
+        font_draw(x, row, 1.0f, UI_ACCENT, FONT_LEFT, "EVA");
+        row += 10.0f;
     }
-    ui_bar(x, y + h - 9.0f, xr - x, 5.0f, heat, heat > 0.6f ? UI_BAD : UI_ACCENT);
+    snprintf(buf, sizeof buf, "%.1f G", (double)g_fl.gforce);
+    font_draw(x, row, 1.0f, g_fl.gforce > 6.0f ? UI_BAD : UI_TEXT, FONT_LEFT, buf);
+    if (c->rcsOn) font_draw(x + 44.0f, row, 1.0f, UI_GOOD, FONT_LEFT, "RCS");
 }
 
 // Slim throttle strip; stage fuel, jetpack fuel and the other gauges are on the bottom screen.
@@ -186,7 +119,7 @@ static void panel_thrust(const Craft *c) {
 static void power_warning(const Craft *c) {
     ResTotals t;
     if (c->kind != CRAFT_ROCKET) return;
-    res_totals(c, &t);
+    hud_res_totals(c, &t);
     if (t.ecMax <= 0.0f) return;
     if (t.ec < 0.5f) {
         if ((g_fl.frames / 20u) % 2u == 0u)
@@ -315,12 +248,13 @@ void hud_draw_top(void) {
     r = v2d_sub(c->pos, body_pos(c->soi, w->time));
     v = v2d_sub(c->vel, body_vel(c->soi, w->time));
     panel_alt(c, r, v);
-    panel_craft(c, heat);
+    panel_craft(c);
     panel_thrust(c);
     hud_draw_rendezvous(w);
     panel_orbit(c, r, v);
     panel_aoa(c, r, v);
-    draw_dial(c, v);
+    hud_nav_ball(w, c, r, v);   // attitude ball (NAVBALL setting)
+    hud_nav_arrow(c, v);        // velocity arrow (VELOCITY ARROW setting), under the event messages
     power_warning(c);
     hud_extra_draw(w);
     hud_draw_messages();

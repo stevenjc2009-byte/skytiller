@@ -101,3 +101,10 @@ int qr_version_decode(uint32_t bits) {
     }
     return best <= 3 ? ver : -1;
 }
+
+// Most alphanumeric characters one code of this version / ECC level holds (0 = bad arguments).
+int qr_alnum_capacity(int ver, int ecl) {
+    if (ver < 1 || ver > QR_MAX_VER || ecl < QR_ECL_L || ecl > QR_ECL_H) return 0;
+    int bits = qr_data_codewords(ver, ecl) * 8 - 4 - qr_count_bits(2, ver);
+    return bits < 0 ? 0 : bits / 11 * 2 + (bits % 11 >= 6);
+}

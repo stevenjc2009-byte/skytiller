@@ -161,7 +161,11 @@ enum {
     SPR_PARTS_WHEEL_TYRE = 149,
     SPR_PARTS_ROVER_WHEEL = 150,
     SPR_PARTS_ROVER_TYRE = 151,
-    SPR_PARTS_COUNT = 152
+    SPR_PARTS_RADIATOR = 152,
+    SPR_PARTS_ROVER_CHASSIS = 153,
+    SPR_PARTS_ROVER_CAB = 154,
+    SPR_PARTS_ROVER_LIGHTBAR = 155,
+    SPR_PARTS_COUNT = 156
 };
 
 enum {
@@ -229,6 +233,13 @@ enum {
 #define SPR_PARTS_HI_SHEETS 3
 extern const short g_spr_parts_hi[SPR_PARTS_HI_SHEETS + 1];
 extern const signed char g_spr_fx_hi[SPR_FX_COUNT];
+
+// Paint masks (pmask.t3x normal, pmaskh<k>.t3x sharp): g_spr_mask[part sprite] = its mask index or -1;
+// pmaskh<k>.t3x holds masks g_spr_mask_hi[k] .. g_spr_mask_hi[k+1]-1.
+#define SPR_MASK_COUNT 149
+#define SPR_MASK_HI_SHEETS 3
+extern const short g_spr_mask[SPR_PARTS_COUNT];
+extern const short g_spr_mask_hi[SPR_MASK_HI_SHEETS + 1];
 
 extern const char *const g_spr_parts_names[SPR_PARTS_COUNT];
 int spr_parts_find(const char *name);

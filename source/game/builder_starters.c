@@ -1,5 +1,5 @@
 // builder_starters.c - the built-in designs (sim/starters.h) in the LOAD dialog. They are never saved to
-// or deleted: SAVE only ever writes one of the six slots.
+// or deleted: SAVE only ever writes one of the nine slots.
 #include "builder.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"

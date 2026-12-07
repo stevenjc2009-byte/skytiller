@@ -3,9 +3,13 @@
 #include <string.h>
 #include "dock.h"
 #include "dock_ships.h"
+#include "debris_class.h"
 #include "goals.h"
 #include "staging.h"
 #include "simint.h"
+#include "world_int.h"
+
+#define DOCK_STAGE_CAP 120   // highest stage number a join hands out (Part.stage is an int8)
 
 // Which of part i's stack nodes hold a neighbour (parent or child).
 static void node_busy(const Craft *c, int i, int *topBusy, int *botBusy) {
@@ -134,7 +138,35 @@ static int8_t join_stage(int st, int bNext, int base) {
     int s;
     if (st < 0 || st < bNext) return -1;
     s = base + (st - bNext);
-    return (int8_t)(s > 120 ? 120 : s);
+    return (int8_t)(s > DOCK_STAGE_CAP ? DOCK_STAGE_CAP : s);
+}
+
+// Stage numbers of a craft renumbered with no gaps, in the same order (waiting stages stay waiting,
+// fired ones stay fired, the current one stays the current one). Stage is an int8 and the net code
+// refuses nextStage beyond CRAFT_MAX_PARTS + 1, so a long chain of docked ships frees room this way
+// instead of piling every later stage onto number 120.
+static void squeeze_stages(Craft *c) {
+    int8_t seen[CRAFT_MAX_PARTS];
+    int i, j, n = 0, below = 0;
+    for (i = 0; i < c->nparts; i++) {
+        int st = c->parts[i].stage;
+        if (st < 0) continue;
+        for (j = 0; j < n && seen[j] != st; j++) {}
+        if (j == n) seen[n++] = (int8_t)st;
+    }
+    for (i = 1; i < n; i++) {   // insertion sort, n is small
+        int8_t v = seen[i];
+        for (j = i - 1; j >= 0 && seen[j] > v; j--) seen[j + 1] = seen[j];
+        seen[j + 1] = v;
+    }
+    for (j = 0; j < n; j++) below += seen[j] < c->nextStage;
+    for (i = 0; i < c->nparts; i++) {
+        int st = c->parts[i].stage;
+        if (st < 0) continue;
+        for (j = 0; seen[j] != st; j++) {}
+        c->parts[i].stage = (int8_t)j;
+    }
+    c->nextStage = below;
 }
 
 int dock_merge(World *w, int ia, int pa, int ib, int pb) {
@@ -142,7 +174,9 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     Vec2f ta, tb, na, nb, bc;
     Vec2d va = a->vel, vb = b->vel, oldA = a->pos, bWorld, faceW, V, ra, rb;
     double ma = (double)a->mass, mb = (double)b->mass, L, M;
-    int k, n0 = a->nparts, flip180, base;
+    int k, n0 = a->nparts, flip180, base, portDef, nrid = 0;
+    float portW;
+    int rid[WORLD_MAX_CRAFTS];
     if (n0 + b->nparts > CRAFT_MAX_PARTS || ma <= 0.0 || mb <= 0.0 || a->remote || b->remote) return 0;
     if (!dock_face(a, pa, &ta, &na) || !dock_face(b, pb, &tb, &nb)) return 0;
     crew_sync(a);
@@ -155,6 +189,13 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     bc = B_TO_A(b->com.x, b->com.y);
     bWorld = craft_local_to_world(a, bc);
     base = a->nextStage > craft_max_stage(a) + 1 ? a->nextStage : craft_max_stage(a) + 1;
+    if (base + craft_max_stage(b) - b->nextStage > DOCK_STAGE_CAP) {   // would run into the cap: close the gaps first
+        squeeze_stages(b);
+        squeeze_stages(a);
+        base = a->nextStage > craft_max_stage(a) + 1 ? a->nextStage : craft_max_stage(a) + 1;
+    }
+    portDef = a->parts[pa].def;   // the docked event is built after compaction renumbers the parts
+    portW = g_parts[portDef].w;
     L = (double)a->inertia * a->angv + (double)b->inertia * b->angv;
     for (k = 0; k < b->nparts; k++) {
         Part q = b->parts[k];
@@ -173,8 +214,26 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     a->nparts = n0 + b->nparts;
     dock_ships_join(a, n0, b);  // b's name, records and bodies visited wait here: undock hands them back
     a->crew += b->crew;
+    a->fuelOwed += b->fuelOwed;   // b's sub-gram carries move to the joined craft: the fuel total stays whole
+    a->cellDebt += b->cellDebt;
+    for (k = 0; k < 6; k++) a->resCarry[k] += b->resCarry[k];
     a->teleported |= b->teleported;   // either half moved by the debug menu: the joined ship counts for nothing
+    if (craft_kept(b)) craft_set_kept(a, 1);   // the KEEP mark of a station that was docked on is not lost with its uid
     a->fuelMove = 0;            // what is docked has changed: moving fuel is asked for again
+    // An astronaut on one of b's ladders keeps his grip on the same ladder in the joined craft: same
+    // uid, part index after the copy and after compaction drops dead parts, and the mirrored offset
+    // along the ladder when b was turned round.
+    for (k = 0; k < WORLD_MAX_CRAFTS; k++) {
+        Craft *o = &w->crafts[k];
+        int m, dead = 0;
+        if (!o->alive || o->remote || o->kind != CRAFT_ASTRONAUT || o->evaHost == 0 || o->evaHost != b->uid) continue;
+        m = n0 + (o->evaPart >= 0 && o->evaPart < b->nparts ? o->evaPart : 0);
+        { int q; for (q = 0; q < m; q++) dead += !part_alive(&a->parts[q]); }
+        o->evaHost = a->uid;
+        o->evaPart = m - dead;
+        if (flip180) o->evaS = -o->evaS;
+        rid[nrid++] = k;
+    }
     faceW = craft_local_to_world(a, ta);
     b->alive = 0;
     craft_recompute(a);
@@ -189,23 +248,42 @@ int dock_merge(World *w, int ia, int pa, int ib, int pb) {
     a->onRails = 0;
     a->parked = 0;
     a->dockLock = 0.0f;
-    world_push_event(w, EV_DOCKED, faceW, a->vel, g_parts[a->parts[pa].def].w, ia, (int)a->parts[pa].def);
+    for (k = 0; k < nrid; k++) {   // back on the ladder: the joined craft's frame, the ladder's new place
+        Craft *o = &w->crafts[rid[k]];
+        if (o->evaPart >= 0 && o->evaPart < a->nparts && g_parts[a->parts[o->evaPart].def].climbable) {
+            Vec2f lp = v2f(a->parts[o->evaPart].x, a->parts[o->evaPart].y + o->evaS);
+            o->pos = craft_local_to_world(a, lp);
+            o->vel = craft_point_vel(a, lp);
+            o->rot = a->rot;
+            o->angv = a->angv;
+        } else {
+            o->evaHost = 0;   // that ladder was shot off before the join
+        }
+    }
+    world_push_event(w, EV_DOCKED, faceW, a->vel, portW, ia, portDef);
     goals_mark(w, a->soi, GOAL_DOCK, ia);
     return 1;
 }
 
-// A craft whose every part is turned 180 deg is turned back as a whole (same world pose).
-static void uninvert(Craft *c) {
+// A half whose own first part (its root: pod / probe) is turned 180 deg is turned back as a whole, with
+// every part: the same world pose for each, so a mixed half (some parts turned, some not, after docks
+// on both sides of a turned ship) loses no part. An astronaut on one of its ladders keeps the same
+// place: the ladder offset (evaS) runs along the part's y, which just changed sign.
+static void flip_craft(World *w, int ci) {
+    Craft *c = &w->crafts[ci];
     int i;
-    for (i = 0; i < c->nparts; i++)
-        if (!c->parts[i].inv) return;
+    if (c->nparts <= 0 || !c->parts[0].inv) return;
     for (i = 0; i < c->nparts; i++) {
         c->parts[i].x = -c->parts[i].x;
         c->parts[i].y = -c->parts[i].y;
-        c->parts[i].inv = 0;
+        c->parts[i].inv ^= 1;
     }
     c->com = v2f(-c->com.x, -c->com.y);
     c->rot = wrap_angle(c->rot + SKY_PI);
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        Craft *o = &w->crafts[i];
+        if (o->alive && o->kind == CRAFT_ASTRONAUT && o->evaHost != 0 && o->evaHost == c->uid) o->evaS = -o->evaS;
+    }
 }
 
 // After an undock the waiting stages follow on with no gap. A half with nothing in its current
@@ -232,12 +310,29 @@ static void restage(Craft *c) {
     c->nextStage = 0;
 }
 
+int dock_fix_links(Craft *c) {
+    int i, fixed = 0;
+    for (i = 0; i < c->nparts; i++) {
+        Part *p = &c->parts[i];
+        int d;
+        if (p->dockWith == 0) continue;
+        d = p->dockWith - 1;
+        if (g_parts[p->def].kind != PK_DOCK || d >= c->nparts || d == i || g_parts[c->parts[d].def].kind != PK_DOCK ||
+            c->parts[d].dockWith != i + 1) {
+            p->dockWith = 0;
+            fixed++;
+        }
+    }
+    if (fixed) c->needSplit = 1;   // held together by that link alone: the world splits it
+    return fixed;
+}
+
 int world_undock(World *w, int ci, int port) {
     static int pc[CRAFT_MAX_PARTS];
     Craft *c;
     Vec2f t, n;
-    Vec2d axis;
-    int q, i1, i2, k;
+    Vec2d axis, face;
+    int q, i1, i2, k, kept;
     double m1, m2, J;
     if (ci < 0 || ci >= WORLD_MAX_CRAFTS || !w->crafts[ci].alive || w->crafts[ci].remote) return -1;
     c = &w->crafts[ci];
@@ -248,9 +343,26 @@ int world_undock(World *w, int ci, int port) {
     q = c->parts[port].dockWith - 1;
     c->parts[port].dockWith = 0;
     if (q >= 0 && q < c->nparts) c->parts[q].dockWith = 0;
+    {   // every piece that comes apart needs a slot of its own (a free one, or debris to make room): if the world
+        // has none, the pair stays docked and nothing else is touched (never a ship dropped for it)
+        int lab[CRAFT_MAX_PARTS], roots[CRAFT_MAX_PARTS], nr = 0, j;
+        sim_label(c, lab, 0);
+        for (k = 0; k < c->nparts; k++) {
+            if (lab[k] < 0 || !part_alive(&c->parts[k])) continue;
+            for (j = 0; j < nr && roots[j] != lab[k]; j++) {}
+            if (j == nr) roots[nr++] = lab[k];
+        }
+        if (nr - 1 > world_room(w, ci)) {
+            c->parts[port].dockWith = (uint8_t)(q + 1);
+            if (q >= 0 && q < c->nparts) c->parts[q].dockWith = (uint8_t)(port + 1);
+            return DOCK_NO_ROOM;
+        }
+    }
     axis = dock_face(c, port, &t, &n) ? world_dir(c, n) : v2d_rot(v2d(0.0, 1.0), c->rot);
+    face = craft_local_to_world(c, v2f(c->parts[port].x, c->parts[port].y));   // where the push is applied
     crew_sync(c);
     c->fuelMove = 0;
+    kept = craft_kept(c);
     world_split(w, ci, pc);
     i1 = pc[port];
     i2 = (q >= 0 && q < CRAFT_MAX_PARTS) ? pc[q] : -1;
@@ -261,13 +373,20 @@ int world_undock(World *w, int ci, int port) {
         J = DOCK_PUSH * m1 * m2 / (m1 + m2);
         w->crafts[i1].vel = v2d_sub(w->crafts[i1].vel, v2d_scale(axis, J / m1));
         w->crafts[i2].vel = v2d_add(w->crafts[i2].vel, v2d_scale(axis, J / m2));
+        // The push acts at the port, not at either centre of mass: with the centres off the port axis it also
+        // turns the halves, so the angular momentum of the pair stays what it was.
+        w->crafts[i1].angv -= v2d_cross(v2d_sub(face, w->crafts[i1].pos), v2d_scale(axis, J)) / (double)w->crafts[i1].inertia;
+        w->crafts[i2].angv += v2d_cross(v2d_sub(face, w->crafts[i2].pos), v2d_scale(axis, J)) / (double)w->crafts[i2].inertia;
     }
     for (k = 0; k < 2; k++) {
         Craft *o = &w->crafts[k ? i2 : i1];
+        // A split piece gets a new uid, so it would lose the mark: both halves keep it. A lost mark cannot be
+        // given back, an extra one is one UNKEEP away, and which half a station "was" cannot be told after a save.
+        if (kept) craft_set_kept(o, 1);
         o->dockLock = DOCK_LOCK_S;
         o->onRails = 0;
         o->parked = 0;
-        uninvert(o);
+        flip_craft(w, k ? i2 : i1);
         restage(o);
         if ((k ? i2 : i1) != w->active) o->throttle = 0.0f;
     }

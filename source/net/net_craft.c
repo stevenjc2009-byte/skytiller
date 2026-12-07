@@ -10,7 +10,7 @@
 // Left out, all transient and zeroed on read: rotInput, rcsX, rcsY, evaWalkDir (the owner's
 //   controls: the next owner starts with the stick at rest), evaClimb / evaHost / evaPart / evaS /
 //   evaLock (a ladder grip does not travel; saves drop it too), resCarry, cellDebt (under a gram),
-//   floating, legLean (the next physics step sets them), dockLock, ncGroup, ncTime, shatterKick
+//   floating (the next physics step sets it), dockLock, ncGroup, ncTime, shatterKick
 //   (craft-vs-craft bookkeeping local to one World).
 // What the ship has done (been, rec) and the ships docked on it go along: whoever runs it next keeps them.
 // Saved in the bytes, though pure display values: ecIn, ecOut, resWhy, altitude, thrustNow, maxG
@@ -21,12 +21,13 @@
 #include "net/net_craft.h"
 #include "net/net_proto.h"
 #include "sim/bodies.h"
+#include "sim/debris_class.h"
 #include "sim/dock_ships.h"
 #include "sim/paint.h"
 #include "sim/resources.h"
 
 #define NC_FMT 3                // 1 had no records and no docked ships, 2 no paint: both still read
-enum { CF_RAILS = 1, CF_PARKED = 2, CF_GROUNDED = 4, CF_SAS = 8, CF_RCS = 16, CF_DESTROYED = 32 };
+enum { CF_RAILS = 1, CF_PARKED = 2, CF_GROUNDED = 4, CF_SAS = 8, CF_RCS = 16, CF_DESTROYED = 32, CF_KEEP = 64 };   // KEEP: NET_PROTO_VER 4
 enum { PM_FUEL = 1, PM_ANIM = 2, PM_AUX = 4, PM_OFF = 8, PM_SW = 16, PM_SH = 32, PM_EMPTY = 64, PM_HEAT = 128 };
 #define NC_MAX_SPEED 1e7        // m/s relative to the SOI body
 #define NC_MAX_DIST 1e14        // m from the SOI body
@@ -91,7 +92,7 @@ int net_craft_write(NetW *w, const Craft *c, double t) {
     bp = body_pos(c->soi, t);
     bv = body_vel(c->soi, t);
     fl = (c->onRails ? CF_RAILS : 0) | (c->parked ? CF_PARKED : 0) | (c->grounded ? CF_GROUNDED : 0) |
-         (c->sas ? CF_SAS : 0) | (c->rcsOn ? CF_RCS : 0) | (c->destroyedFlag ? CF_DESTROYED : 0);
+         (c->sas ? CF_SAS : 0) | (c->rcsOn ? CF_RCS : 0) | (c->destroyedFlag ? CF_DESTROYED : 0) | (craft_kept(c) ? CF_KEEP : 0);
     nw_u8(w, NC_FMT); nw_f64(w, t); nw_u32(w, (uint32_t)c->uid); nw_u8(w, (uint8_t)c->kind);
     nw_str(w, c->name, sizeof c->name - 1);
     nw_u8(w, (uint8_t)c->nparts); nw_u8(w, (uint8_t)c->soi); nw_u8(w, (uint8_t)fl);
@@ -134,6 +135,7 @@ static void r_part(NetR *r, Part *p, int np) {
     if (mask & PM_SW) p->sizeW = rf(r, 0.0f, 20.0f);
     if (mask & PM_SH) p->sizeH = rf(r, 0.0f, 20.0f);
     if (mask & PM_EMPTY) p->emptyFrac = rf(r, 0.0f, 1.0f);
+    part_size_normalise(p);   // a 0.3.0 player's resized tank: ours are all catalogue size
     if (mask & PM_HEAT) p->heatFlux = rf(r, 0.0f, 1e12f);
     p->exposed = 1.0f;
     if (r->err) return;
@@ -219,7 +221,7 @@ int net_craft_read(NetR *r, Craft *out, double *tOut) {
     if (fmt == 1) { char docked[16]; nr_str(r, docked, sizeof docked); }   // one name for all: not kept
     if (r->err || np < 1 || np > CRAFT_MAX_PARTS || s.soi >= BODY_COUNT || s.uid <= 0 ||
         (unsigned)s.kind > CRAFT_ASTRONAUT || s.sasMode >= SAS_MODE_COUNT || s.nextStage > CRAFT_MAX_PARTS + 1 ||
-        s.restFrames < 0 || s.restFrames > 100000 || s.resWhy < 0 || fl >= 64 ||
+        s.restFrames < 0 || s.restFrames > 100000 || s.resWhy < 0 || fl >= 128 ||
         ((fl & CF_RAILS) && (fl & CF_PARKED)) ||
         !in(t, -1e12, 1e12) || !in(rel.x, -NC_MAX_DIST, NC_MAX_DIST) || !in(rel.y, -NC_MAX_DIST, NC_MAX_DIST) ||
         !in(relv.x, -NC_MAX_SPEED, NC_MAX_SPEED) || !in(relv.y, -NC_MAX_SPEED, NC_MAX_SPEED) ||
@@ -236,6 +238,7 @@ int net_craft_read(NetR *r, Craft *out, double *tOut) {
     s.alive = 1;
     s.onRails = (fl & CF_RAILS) != 0; s.parked = (fl & CF_PARKED) != 0; s.grounded = (fl & CF_GROUNDED) != 0;
     s.sas = (fl & CF_SAS) != 0; s.rcsOn = (fl & CF_RCS) != 0; s.destroyedFlag = (fl & CF_DESTROYED) != 0;
+    s.keepUid = (fl & CF_KEEP) ? s.uid : 0;
     bp = body_pos(s.soi, t); bv = body_vel(s.soi, t);
     s.pos = v2d(bp.x + rel.x, bp.y + rel.y);
     s.vel = v2d(bv.x + relv.x, bv.y + relv.y);

@@ -203,7 +203,7 @@ int qr_scan(const uint8_t *grey, int w, int h, uint8_t *work, uint8_t *out, int 
         // TR is the one that makes (TR-TL) x (BL-TL) positive (y grows downwards)
         float cr = (p->x - tl->x) * (q->y - tl->y) - (p->y - tl->y) * (q->x - tl->x);
         const QrFinder *tr = cr > 0.0f ? p : q, *bl = cr > 0.0f ? q : p;
-        QrBin b = { bin, w, h };
+        QrBin b = { bin, w, h, grey, thr, bw, BLK };
         if (qr_grid_try(&b, tl, tr, bl, out, cap, outLen) == 0) return 0;
     }
     return -1;

@@ -6,9 +6,11 @@
 #include "log.h"
 
 #define BYTES (QRCAM_W * QRCAM_H * 2)
+#define STOP_WAIT_MS 300        // qrcam_stop waits at most this long for the camera to let go of the buffer
 
 static int s_on;
 static u16 *s_buf;
+static u16 *s_zombie;           // a buffer the camera still may write to: never freed, reused by the next start
 static Handle s_ev;
 static u32 s_unit;
 
@@ -22,7 +24,8 @@ static void arm(void) {
 
 int qrcam_start(void) {
     if (s_on) return 0;
-    s_buf = (u16 *)linearAlloc(BYTES);
+    s_buf = s_zombie ? s_zombie : (u16 *)linearAlloc(BYTES);
+    s_zombie = NULL;
     if (!s_buf) return -1;
     Result r = camInit();
     if (R_FAILED(r)) {
@@ -56,14 +59,34 @@ int qrcam_start(void) {
     return 0;
 }
 
+// true = the camera port is idle: no transfer into s_buf can still be running.
+static bool port_idle(void) {
+    for (int ms = 0; ms <= STOP_WAIT_MS; ms += 5) {
+        bool busy = true;
+        if (R_FAILED(CAMU_IsBusy(&busy, PORT_CAM1))) return false;
+        if (!busy) return true;
+        svcSleepThread(5 * 1000000LL);
+    }
+    return false;
+}
+
 void qrcam_stop(void) {
     if (!s_on) return;
     CAMU_StopCapture(PORT_CAM1);
+    // CAMU_SetReceiving armed a DMA transfer into s_buf; the camera process may be mid-frame when the
+    // capture is stopped, so the buffer is only given back once the port reports idle. The transfer
+    // that was armed but never got a frame is dropped by ClearBuffer.
+    bool idle = port_idle();
+    CAMU_ClearBuffer(PORT_CAM1);
     CAMU_Activate(SELECT_NONE);
     if (s_ev) svcCloseHandle(s_ev);
     s_ev = 0;
     camExit();
-    linearFree(s_buf);
+    if (idle) linearFree(s_buf);
+    else {                                  // cannot prove the DMA is over: keep the memory, reuse it next start
+        s_zombie = s_buf;
+        log_printf("qrcam: port still busy after %d ms, buffer kept", STOP_WAIT_MS);
+    }
     s_buf = NULL;
     s_on = 0;
     log_printf("qrcam: stopped");

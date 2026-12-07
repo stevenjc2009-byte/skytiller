@@ -17,6 +17,26 @@ void rl_on_say(NetRelay *r, int from, const uint8_t *d, size_t n, uint32_t now) 
         if (p != from) rl_put(r, p, NM_SAY, b, 2, 1);
 }
 
+// A typed message: 1..NET_SAYTEXT_LEN printable characters, sharing the quick messages' rate.
+void rl_on_saytext(NetRelay *r, int from, const uint8_t *d, size_t n, uint32_t now) {
+    RlSlot *s = &r->slot[from];
+    uint8_t b[2 + NET_SAYTEXT_LEN];
+    size_t i, len;
+    int p;
+    if (n < 2) return;
+    len = d[0];
+    if (len < 1 || len > NET_SAYTEXT_LEN || n != 1 + len) return;
+    for (i = 1; i <= len; i++)
+        if (d[i] < 32 || d[i] > 126) return;
+    for (i = 1; i <= len && d[i] == ' '; i++) {}
+    if (i > len) return;                             // only spaces: every console would clean it to nothing and drop it
+    if (!rl_bucket(&s->sayMilli, &s->sayLast, now, 1, 3)) return;
+    b[0] = (uint8_t)from;
+    memcpy(b + 1, d, n);
+    for (p = 1; p <= NET_PLAYERS; p++)
+        if (p != from) rl_put(r, p, NM_SAYTEXT, b, n + 1, 1);
+}
+
 int rl_put_race(NetRelay *r, int player) {
     const NetRace *q = &r->race;
     uint8_t b[16 + 8 * NET_PLAYERS];

@@ -100,10 +100,9 @@ TEST(hudlayout_orbit_and_craft_rows_fit) {
         ffmt_dist(b, sizeof b, big[i]);
         CHECK_MSG(6 * (int)(strlen("PERIAPSIS") + 1 + strlen(b)) <= inner, "PERIAPSIS '%s' too wide", b);
     }
-    // craft panel: "SAS R-OUT" + "100000x" ; "123.4 G" + RCS(at +44) + "HEAT 100%"
+    // craft panel: "SAS R-OUT" + "100000x" ; "123.4 G" + RCS(at +44)
     CHECK(6 * (int)(strlen("SAS R-OUT") + 1 + strlen("100000x")) <= inner);
     CHECK(6 * (int)strlen("123.4 G") <= 44);
-    CHECK(44 + 6 * 3 + 2 <= inner - 6 * (int)strlen("HEAT 100%"));
     // TWR / DV row: both at their widest, with a gap between
     {
         char l[24], r[24];

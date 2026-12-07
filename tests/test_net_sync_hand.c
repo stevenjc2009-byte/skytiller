@@ -125,7 +125,7 @@ TEST(netsync_hand_over_nobody) {
     NtSim *n = nt_new(40, 10, 0, 442);
     s_uid = docked(n);
     n->cut[1] = 1;
-    nt_run(n, 15.0);                                           // a rider is missed as soon as a pilot
+    nt_run(n, NT_DROP_S + 5.0);                                           // a rider is missed as soon as a pilot
     CHECK(netsync_passenger(n->s[0]) == 0 && netsync_hand_over(n->s[0]) == NS_HAND_NOBODY);
     CHECK(nm_owner(n, s_uid) >= 0);
     n->cut[1] = 0;
@@ -138,13 +138,14 @@ TEST(netsync_hand_over_nobody) {
     nt_free(n);
 }
 
-// The relay never answers: after five seconds the pilot is told, and still steers.
+// The relay refuses (the passenger is not there for it): after five seconds the pilot is told, and still steers.
+// (A silent line is not "refused": the five seconds wait while it is down, see aunet2_hand_over_stays_locked_while_the_line_is_down.)
 TEST(netsync_hand_over_unanswered) {
     NtSim *n = nt_new(40, 10, 0, 443);
     s_uid = docked(n);
     CHECK(netsync_hand_over(n->s[0]) == NS_HAND_OK);
     CHECK(netsync_hand_over(n->s[0]) == NS_HAND_WAIT);         // one at a time
-    n->cut[0] = 1;
+    n->relay->slot[2].connected = 0;
     nt_run(n, 7.0);
     CHECK(netsync_hand_failed(n->s[0]) == 1 && netsync_hand_failed(n->s[0]) == 0);
     CHECK(!n->w[0]->crafts[world_find_uid(n->w[0], s_uid)].remote);
@@ -206,7 +207,7 @@ TEST(netsync_hand_over_dies) {
             if (netsync_hand_over(n->s[0]) != NS_HAND_OK) bad++;
             nt_run(n, at * 0.08);
             n->frozen[who] = 1;
-            nt_run(n, 25.0);
+            nt_run(n, NT_DROP_S + 15.0);
             o = nm_owner(n, s_uid);
             if (o < 0 || nt_agree(n) || n->badWorld) {
                 bad++;

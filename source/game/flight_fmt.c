@@ -13,8 +13,14 @@ void ffmt_dist(char *buf, int n, double m) {
     double a = fabs(m);
     if (a < 10000.0) snprintf(buf, (size_t)n, "%.0f m", a <= 0.5 ? 0.0 : m);
     else if (a < 1.0e6) snprintf(buf, (size_t)n, "%.1f km", m / 1000.0);
-    else if (a < 1.0e9) snprintf(buf, (size_t)n, "%.0f km", m / 1000.0);
-    else snprintf(buf, (size_t)n, "%.2f Gm", m / 1.0e9);
+    else if (a < 9.999995e8) snprintf(buf, (size_t)n, "%.0f km", m / 1000.0);   // 999999500 m rounds to 1000000 km
+    else if (a < 9.99995e11) snprintf(buf, (size_t)n, "%.2f Gm", m / 1.0e9);    // 999.99 Gm = 9 chars, the HUD box limit
+    else if (a < 9.99995e14) snprintf(buf, (size_t)n, "%.2f Tm", m / 1.0e12);
+    else {   // petametres; beyond 999.99 Pm the number stays at that (never wider than the box)
+        double p = m / 1.0e15;
+        if (!(fabs(p) < 999.99)) p = p < 0.0 ? -999.99 : 999.99;
+        snprintf(buf, (size_t)n, "%.2f Pm", p);
+    }
 }
 
 void ffmt_speed(char *buf, int n, double v, int sign) {
@@ -188,9 +194,10 @@ int flight_event_text(const World *w, const WorldEvent *e, int stagedNum, char *
         return 1;
     case EV_FLAG: snprintf(buf, (size_t)n, "FLAG ON %s", body_name_up(body)); return 1;
     case EV_GOAL: {   // part = body, size = GoalKind
-        // Short, so "GOAL: <kind> <body>" stays on one line of the message gap (20 letters).
-        static const char *const what[GOAL_KINDS] = { "ORBIT ", "LAND ", "FLAG ", "SEND ", "HOME ",
-                                                      "SPLASH ", "DOCK ", "SPACE ", "DRIVE " };
+        // The words before the body say what is asked (DOCK NEAR EARTH, not DOCK EARTH: a ship docking
+        // while in Earth's reach). A long one wraps in the message gap like any other message (2 lines max).
+        static const char *const what[GOAL_KINDS] = { "ORBIT ", "LAND ", "FLAG ", "SEND FROM ", "HOME FROM ",
+                                                      "SPLASH ", "DOCK NEAR ", "SPACE ", "DRIVE ON " };
         int k = (int)e->size;
         if (k == GOAL_ALT) { snprintf(buf, (size_t)n, "GOAL: REACH SPACE"); return 1; }   // only Earth has it
         snprintf(buf, (size_t)n, "GOAL: %s%s", k >= 0 && k < GOAL_KINDS ? what[k] : "", body_name_up(e->part));

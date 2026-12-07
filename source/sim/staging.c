@@ -5,12 +5,15 @@
 #include "bodies.h"
 #include "collide_craft.h"
 #include "simint.h"
+#include "world_int.h"
 
 typedef struct {
     int a, b;      // part on the pushed (+axis) side, part on the other side
     Vec2f axis;    // local direction pushing a away from b
     float impulse; // N*s
     float spin;    // rad/s added to a's piece (a fairing half tips outward)
+    Vec2d at;      // world point the push acts at (decoupler / side separator); lever = 1: it also turns both pieces
+    int lever;
 } SepRec;
 
 static void jettison_fairing(World *w, int ci, int f) {
@@ -18,13 +21,13 @@ static void jettison_fairing(World *w, int ci, int f) {
     Part *F = &c->parts[f];
     const PartDef *d = &g_parts[F->def];
     float aux = F->aux;
-    int side, k;
+    int side, k, held[2] = {-1, -1};
     world_push_event(w, EV_SEPARATE, craft_local_to_world(c, v2f(F->x, F->y)), c->vel, d->w, ci,
                      F->def);
     for (side = 0; side < 2 && aux > 0.0f; side++) {
         Craft h;
-        float dir = side ? -1.0f : 1.0f, hm;
-        Vec2f lc = v2f(F->x + dir * d->w * 0.25f, F->y + d->h * 0.5f + aux * 0.5f);
+        float dir = side ? -1.0f : 1.0f, hm, sg = F->inv ? -1.0f : 1.0f;   // sg: turned half of a docked craft, payload at -y
+        Vec2f lc = v2f(F->x + sg * dir * d->w * 0.25f, F->y + sg * (d->h * 0.5f + aux * 0.5f));
         Vec2d push;
         memset(&h, 0, sizeof h);
         h.alive = 1;
@@ -42,18 +45,32 @@ static void jettison_fairing(World *w, int ci, int f) {
         h.parts[0].exposed = 1.0f;
         craft_recompute(&h);
         hm = h.mass > 1.0f ? h.mass : 1.0f;
-        push = v2d_rot(v2d((double)(dir * d->force / hm), 0.0), c->rot);
+        push = v2d_rot(v2d((double)(sg * dir * d->force / hm), 0.0), c->rot);
         h.pos = craft_local_to_world(c, lc);
         h.vel = v2d_add(craft_point_vel(c, lc), push);
-        h.rot = c->rot;
+        h.rot = c->rot + (F->inv ? SKY_PI : 0.0);   // the half is drawn upright in its own frame, so turn it with the part
         h.angv = c->angv - (double)dir * 0.4;
         h.soi = c->soi;
         h.sas = 0;
+        // A half never costs a ship, and the second never evicts the first: it takes a free slot or free debris
+        // (world_room) or is lost, and a lost half is reported like any piece the world had no room for.
+        if (world_room(w, -1) < 1) {
+            world_push_event(w, EV_WORLD_FULL, h.pos, h.vel, 0.0f, ci, 0);
+            continue;
+        }
         k = world_add_craft(w, &h);
         c = &w->crafts[ci];
         F = &c->parts[f];
-        if (k >= 0) collide_craft_mark_pair(c, &w->crafts[k]);   // the halves start around the payload
+        if (k < 0) {
+            world_push_event(w, EV_WORLD_FULL, h.pos, h.vel, 0.0f, ci, 0);
+            continue;
+        }
+        collide_craft_mark_pair(c, &w->crafts[k]);   // the halves start around the payload
+        w->crafts[k].needSplit = 1;                  // held until both halves are out: the second cannot evict the first
+        held[side] = k;
     }
+    for (side = 0; side < 2; side++)
+        if (held[side] >= 0) w->crafts[held[side]].needSplit = 0;
     F->state |= PS_ACTIVE;
     F->aux = 0.0f;
     c->needSplit = 1;
@@ -86,12 +103,14 @@ void staging_fire(World *w, int ci) {
         case PK_SHELL:   // a fairing half lets go of its base and is pushed out sideways
             if (!(p->state & PS_HALF) && p->parent >= 0) {
                 float out = p->attach == ATT_SIDE_L ? -1.0f : 1.0f;
+                if (p->inv) out = -out;   // turned half of a docked craft: x is mirrored
                 p->state |= PS_HALF;
                 sep[nsep].a = i;
                 sep[nsep].b = p->parent;
                 sep[nsep].axis = v2f(out, 0.0f);
                 sep[nsep].impulse = part_mass(p) * d->force;
                 sep[nsep].spin = -out * 0.4f;
+                sep[nsep].lever = 0;
                 nsep++;
                 p->parent = -1;
                 world_push_event(w, EV_SEPARATE, craft_local_to_world(c, v2f(p->x, p->y)),
@@ -108,9 +127,11 @@ void staging_fire(World *w, int ci) {
                     else p->parent = -1;
                     sep[nsep].a = t;
                     sep[nsep].b = i;
-                    sep[nsep].axis = v2f(0.0f, 1.0f);
+                    sep[nsep].axis = v2f(0.0f, p->inv ? -1.0f : 1.0f);   // turned half: the 'top' piece lies at -y
                     sep[nsep].impulse = d->force;
                     sep[nsep].spin = 0.0f;
+                    sep[nsep].at = craft_local_to_world(c, v2f(p->x, p->y));
+                    sep[nsep].lever = 1;
                     nsep++;
                 }
                 world_push_event(w, EV_SEPARATE, craft_local_to_world(c, v2f(p->x, p->y)),
@@ -123,9 +144,11 @@ void staging_fire(World *w, int ci) {
                 if (p->parent >= 0) {
                     sep[nsep].a = i;
                     sep[nsep].b = p->parent;
-                    sep[nsep].axis = v2f(p->flip ? -1.0f : 1.0f, 0.0f);
+                    sep[nsep].axis = v2f((p->flip ? -1.0f : 1.0f) * (p->inv ? -1.0f : 1.0f), 0.0f);
                     sep[nsep].impulse = d->force;
                     sep[nsep].spin = 0.0f;
+                    sep[nsep].at = craft_local_to_world(c, v2f(p->x, p->y));
+                    sep[nsep].lever = 1;
                     nsep++;
                     p->parent = -1;
                 }
@@ -154,6 +177,13 @@ void staging_fire(World *w, int ci) {
             if (w->crafts[cb].mass > 0.0f)
                 w->crafts[cb].vel = v2d_sub(w->crafts[cb].vel,
                                             v2d_scale(ax, (double)(sep[i].impulse / w->crafts[cb].mass)));
+            if (sep[i].lever) {   // the push acts at the separator, not at either centre of mass: it turns both pieces
+                Vec2d J = v2d_scale(ax, (double)sep[i].impulse);
+                if (w->crafts[ca].inertia > 0.0f)
+                    w->crafts[ca].angv += v2d_cross(v2d_sub(sep[i].at, w->crafts[ca].pos), J) / (double)w->crafts[ca].inertia;
+                if (w->crafts[cb].inertia > 0.0f)
+                    w->crafts[cb].angv -= v2d_cross(v2d_sub(sep[i].at, w->crafts[cb].pos), J) / (double)w->crafts[cb].inertia;
+            }
         }
     }
 }

@@ -4,6 +4,7 @@
 // its mast (waves in the air-relative wind, hangs limp in vacuum). Sprites come from
 // tools/art/p_new.py EXTRAS (solar_panel, drill_bit_0/1, drill_tip).
 #include "craftdraw_int.h"
+#include "craftdraw_day.h"
 #include "fx_int.h"
 #include "planetdraw_int.h"
 #include "../core/mathx.h"
@@ -40,32 +41,12 @@ static float dep_sun(const CdCtx *x, Vec2f *local) {
     if (len < 1.0) { *local = v2f(0.0f, 1.0f); return 1.0f; }
     l = v2d_rot(v2d_scale(s, 1.0 / len), -c->rot);
     *local = v2f((float)l.x, (float)l.y);
-    return res_sunlight(c->soi, c->pos, x->t) > 0.0 ? 1.0f : 0.0f;
+    return cd_sun_soft(c->soi, c->pos, x->t);   // smooth across the shadow edge (craftdraw_day.c)
 }
 
-// 0 = night .. 1 = day where the craft is (shadowed in orbit counts as night).
-float cd_day(const CdCtx *x) {
-    const Craft *c = x->c;
-    Vec2f sl;
-    Vec2d up, sun, bp;
-    double r, alt;
-    float lit = dep_sun(x, &sl), surf;
-    if ((x->flags & CD_LOCAL) || c->soi <= BODY_SUN || c->soi >= BODY_COUNT) return lit;
-    if (lit <= 0.0f) return 0.0f;
-    bp = body_pos(c->soi, x->t);
-    up = v2d_sub(c->pos, bp);
-    r = v2d_len(up);
-    if (r < 1.0) return lit;
-    up = v2d_scale(up, 1.0 / r);
-    sun = v2d_norm(v2d_sub(body_pos(BODY_SUN, x->t), c->pos));
-    alt = r - g_bodies[c->soi].radius;
-    // Near the ground the terminator decides; high up, only the shadow does.
-    surf = pd_day_factor(v2d_dot(up, sun));
-    {
-        float hi = dep_smooth(0.0f, 1.0f, (float)(alt / (g_bodies[c->soi].radius * 0.3)));
-        return surf + (1.0f - surf) * hi;
-    }
-}
+// 0 = night .. 1 = day where the craft is (shadowed in orbit counts as night). Worked out once per craft
+// (cd_ctx_day, craftdraw_day.c), not once per part.
+float cd_day(const CdCtx *x) { return x->day; }
 
 // Local "down" for hanging cloth: toward the SOI body (craft -y in the builder).
 static Vec2f dep_down(const CdCtx *x) {

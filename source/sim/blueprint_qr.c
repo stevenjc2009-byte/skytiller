@@ -6,14 +6,17 @@
 #include "blueprint_join.h"
 #include "parts.h"
 #include "paint.h"
+#include "part_flip.h"
 #include "simint.h"
 
 #define POS_SCALE 1024.0f
 #define POS_BITS 20
-#define FORMAT 4        // 1 = up to 64 parts, no sizes (still read); 2 = 7-bit indices + sizes;
+#define FORMAT 6        // 6 = a part turned upside down (written only then): as 5 (part_flip.h); 1 = up to 64 parts, no sizes (still read); 2 = 7-bit indices + sizes;
                         // 3 = several pieces (written only then): root flag + place of each root;
-                        // 4 = painted (written only then): format 3 plus the paint of each part
-#define PACK_MAX 1400   // bytes; 120 worst-case painted parts need ~1370
+                        // 4 = painted (written only then): format 3 plus the paint of each part (4 bits:
+                        //     colour + stripe); 5 = a pattern past the stripe (written only then): as 4,
+                        //     the whole paint byte in 6 bits (bits 6..7 are always 0, paint.h)
+#define PACK_MAX 1400   // bytes; 120 worst-case parts need ~1364 painted (format 4), ~1394 patterned (5)
 #define OFF_SCALE 8192.0f   // offsets to 0.00012 m, as fine as the slot files keep them
 #define OFF_BITS 21
 #define SIZE_SCALE 128.0f   // part width / height to 1/128 m, 11 bits = up to 16 m
@@ -23,6 +26,14 @@
 _Static_assert(CRAFT_MAX_PARTS <= 128, "QR format 2 keeps part counts / indices in 7 bits");
 
 static int idx_bits(int fmt) { return fmt == 1 ? 6 : 7; }
+static int paint_bits(int fmt) { return fmt >= 5 ? 6 : 4; }
+
+// Format 5 only when a part has a pattern a format-4 reader would lose: older games still read the rest.
+static int patterned(const Craft *bp) {
+    for (int i = 0; i < bp->nparts; i++)
+        if (paint_pattern(bp->parts[i].paint) > PAT_STRIPE) return 1;
+    return 0;
+}
 
 static uint32_t q_size(float v) {
     float q = roundf(v * SIZE_SCALE);
@@ -36,11 +47,9 @@ typedef struct {
     int pos, cap;   // bits
 } Bits;
 
-static void put(Bits *b, uint32_t v, int n) {
-    for (int i = n - 1; i >= 0; i--, b->pos++) {
-        if (b->pos >= b->cap) return;   // caller checks pos > cap
-        if ((v >> i) & 1u) b->buf[b->pos >> 3] |= (uint8_t)(0x80 >> (b->pos & 7));
-    }
+static void put(Bits *b, uint32_t v, int n) {   // past the cap nothing is written but pos keeps counting: the size a design needs
+    for (int i = n - 1; i >= 0; i--, b->pos++)
+        if (b->pos < b->cap && ((v >> i) & 1u)) b->buf[b->pos >> 3] |= (uint8_t)(0x80 >> (b->pos & 7));
 }
 
 static int get(Bits *b, int n, uint32_t *v) {
@@ -62,12 +71,14 @@ static unsigned crc16(const uint8_t *d, int n) {
 
 static int name_char_ok(int c) { return c > 0x20 && c < 0x7F; }
 
-// Bit stream of the design (+ CRC) into out; returns bytes or -1.
-static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
+// Bit stream of the design (+ CRC) into out; returns bytes, or PKR_EMPTY (no parts / too many), PKR_BAD (a part
+// the format cannot hold) or PKR_BIG (more than PACK_MAX bytes; *need = the bytes it would take, CRC included).
+enum { PKR_EMPTY = -1, PKR_BAD = -2, PKR_BIG = -3 };
+static int pack_bytes(const Craft *bp, const char *name, uint8_t *out, int *need) {
     Bits b = { out, 0, PACK_MAX * 8 };
     char nm[sizeof bp->name];
-    int n = bp->nparts, len, fmt = craft_painted(bp) ? 4 : bpj_pieces(bp, NULL) > 1 ? 3 : 2;
-    if (n < 1 || n > CRAFT_MAX_PARTS) return -1;
+    int n = bp->nparts, len, fmt = craft_has_vflip(bp) ? 6 : craft_painted(bp) ? (patterned(bp) ? 5 : 4) : bpj_pieces(bp, NULL) > 1 ? 3 : 2;
+    if (n < 1 || n > CRAFT_MAX_PARTS) return PKR_EMPTY;
     memset(out, 0, PACK_MAX);
     const char *src = name ? name : bp->name;
     memset(nm, 0, sizeof nm);
@@ -83,18 +94,18 @@ static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
         float q = roundf(p->attOff * OFF_SCALE);
         if (!part_buildable(p->def) || p->stage < -1 || p->stage >= CRAFT_MAX_PARTS ||
             !isfinite(p->attOff) || fabsf(q) > 64.0f * OFF_SCALE)
-            return -1;
+            return PKR_BAD;
         put(&b, p->def, 8);
         if (fmt >= 3) {
             if (i > 0) put(&b, p->parent < 0, 1);
             if (p->parent < 0) {
-                if (fabsf(p->x) > 200.0f || fabsf(p->y) > 200.0f) return -1;
+                if (fabsf(p->x) > 200.0f || fabsf(p->y) > 200.0f) return PKR_BAD;
                 put(&b, (uint32_t)lroundf(p->x * POS_SCALE) & ((1u << POS_BITS) - 1u), POS_BITS);
                 put(&b, (uint32_t)lroundf(p->y * POS_SCALE) & ((1u << POS_BITS) - 1u), POS_BITS);
             }
         }
         if (p->parent >= 0) {
-            if ( p->parent >= i || p->attach > ATT_SIDE_R) return -1;
+            if ( p->parent >= i || p->attach > ATT_SIDE_R) return PKR_BAD;
             put(&b, p->parent == i - 1, 1);
             if (p->parent != i - 1) put(&b, (uint32_t)p->parent, idx_bits(fmt));
             put(&b, p->attach, 3);
@@ -112,13 +123,14 @@ static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
         put(&b, ef != 0, 1);
         if (ef) put(&b, ef, FILL_BITS);
         if (fmt >= 4) {
-            if (!paint_ok(p->paint)) return -1;
+            if (!paint_ok(p->paint)) return PKR_BAD;
             put(&b, p->paint != 0, 1);
-            if (p->paint) put(&b, p->paint, 4);
+            if (p->paint) put(&b, p->paint, paint_bits(fmt));   // format 4: no pattern past the stripe
         }
     }
     int bytes = (b.pos + 7) / 8;
-    if (bytes + 2 > PACK_MAX) return -1;
+    if (need) *need = bytes + 2;
+    if (bytes + 2 > PACK_MAX) return PKR_BIG;
     unsigned c = crc16(out, bytes);
     out[bytes] = (uint8_t)(c >> 8);
     out[bytes + 1] = (uint8_t)c;
@@ -127,7 +139,7 @@ static int pack_bytes(const Craft *bp, const char *name, uint8_t *out) {
 
 int bpqr_pack(const Craft *bp, const char *name, char *text, int cap) {
     static uint8_t raw[PACK_MAX];
-    int n = pack_bytes(bp, name, raw), k = (int)strlen(BPQR_PREFIX);
+    int n = pack_bytes(bp, name, raw, NULL), k = (int)strlen(BPQR_PREFIX);
     if (n < 0 || k + (n / 2) * 3 + (n % 2) * 2 + 1 > cap) return -1;
     memcpy(text, BPQR_PREFIX, (size_t)k);
     for (int i = 0; i < n; i += 2) {
@@ -198,7 +210,7 @@ static int unpack_parts(Bits *b, Craft *bp, int n, int fmt) {
                 return -1;
         }
         uint32_t painted = 0, paint = 0;
-        if (fmt >= 4 && (!get(b, 1, &painted) || (painted && (!get(b, 4, &paint) || paint == 0 || !paint_ok(paint)))))
+        if (fmt >= 4 && (!get(b, 1, &painted) || (painted && (!get(b, paint_bits(fmt), &paint) || paint == 0 || !paint_ok(paint)))))
             return -1;
         memset(p, 0, sizeof *p);
         p->def = (uint8_t)def;
@@ -209,11 +221,21 @@ static int unpack_parts(Bits *b, Craft *bp, int n, int fmt) {
         p->y = unpos(ry);
         if (root && (fabsf(p->x) > 200.0f || fabsf(p->y) > 200.0f)) return -1;   // as the save refuses
         p->flip = (uint8_t)flip;
+        if (flip_legacy_clear(FLIPSRC_QR, fmt)) flip_clear_part(p);   // before format 5 a stack flip was a left-right mirror
         p->attOff = (float)q / OFF_SCALE;
         p->stage = (int8_t)((int)stage - 1);
         p->sizeW = (float)sw / SIZE_SCALE;
         p->sizeH = (float)sh / SIZE_SCALE;
         p->emptyFrac = (float)ef / 1023.0f;
+        // a size or fill only means something on the part kinds the builder lets you resize / fill: the
+        // text loader drops the rest, so a hand-made code must not give an engine a 9 m box either
+        if (!part_resizable(def)) p->sizeW = p->sizeH = 0.0f;
+        else if (g_parts[def].kind == PK_SHELL) {   // part_set_size's shell limits
+            if (p->sizeW > 0.0f) p->sizeW = clampf(p->sizeW, 0.5f, 2.4f);
+            if (p->sizeH > 0.0f) p->sizeH = clampf(p->sizeH, SHELL_H_MIN, FAIRING_MAX_H);
+        }
+        if (!part_fillable(def)) p->emptyFrac = 0.0f;
+        part_size_normalise(p);
         p->fuel = part_fill0(p);
         p->temp = SIM_T_SPAWN;
         p->exposed = 1.0f;
@@ -261,4 +283,21 @@ int bpqr_make_code(const Craft *bp, const char *name, int maxVer, QrCode *out) {
     if (qr_encode((const uint8_t *)text, n, QR_MODE_ALNUM, QR_ECL_M, 1, maxVer, -1, out) == 0)
         return 0;
     return qr_encode((const uint8_t *)text, n, QR_MODE_ALNUM, QR_ECL_L, 1, maxVer, -1, out);
+}
+
+// Why a design has no code (the builder shows it), with the exact sizes. Same limits as bpqr_make_code.
+int bpqr_fit(const Craft *bp, const char *name, int maxVer, BpqrFit *fit) {
+    static uint8_t raw[PACK_MAX];
+    BpqrFit f = { BPQR_FIT_OK, 0, 0, 0 };
+    int need = 0, n = pack_bytes(bp, name, raw, &need), k = (int)strlen(BPQR_PREFIX);
+    f.maxChars = qr_alnum_capacity(maxVer, QR_ECL_L);
+    if (n == PKR_EMPTY) f.reason = bp->nparts > CRAFT_MAX_PARTS ? BPQR_FIT_TOO_MANY : BPQR_FIT_EMPTY;
+    else if (n == PKR_BAD) f.reason = BPQR_FIT_BAD_PART;
+    else {
+        f.bytes = need;
+        f.chars = k + (need / 2) * 3 + (need % 2) * 2;
+        if (f.chars > f.maxChars) f.reason = BPQR_FIT_TOO_BIG;
+    }
+    if (fit) *fit = f;
+    return f.reason;
 }

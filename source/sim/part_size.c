@@ -12,6 +12,14 @@ int part_resizable(int def) {
     return g_parts[def].kind == PK_TANK || g_parts[def].kind == PK_SHELL;
 }
 
+// A tank's size read from a file, a QR code or another player: the same limits part_set_size keeps
+// (2026-12-06: tank length / width / fill stay selectable; the 12-06 removal was reversed).
+void part_size_normalise(Part *p) {
+    if (p->def >= P_COUNT || g_parts[p->def].kind != PK_TANK) return;   // the loaders call this before they check def
+    if (p->sizeW > 0.0f) p->sizeW = clampf(p->sizeW, 0.6f, 3.0f);
+    if (p->sizeH > 0.0f) p->sizeH = clampf(p->sizeH, TANK_LEN_MIN, TANK_LEN_MAX);
+}
+
 int part_fillable(int def) {
     if (!part_buildable(def)) return 0;
     return g_parts[def].kind == PK_TANK || g_parts[def].kind == PK_MONOTANK;

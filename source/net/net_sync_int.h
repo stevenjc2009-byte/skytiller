@@ -19,7 +19,9 @@
 #define NS_NEAR 2000.0          // m
 #define NS_FULL_MS 5000         // slow values (fuel, heat) of a craft in physics
 #define NS_FULL_SLOW_MS 20000   // of a parked / railed one
-#define NS_GIVE_MS 5000         // a hand over not confirmed by then did not happen
+#define NS_GIVE_MS 5000         // a hand over not confirmed by then did not happen (time with the line down does not count)
+#define NS_CRAFT_T_MAX 1e11     // s a CRAFT's own time may differ from my world time (the wire allows 1e12): 3000 years, 11 days of everybody at 100000x
+#define NS_QUIET_MS 2000        // silence from the relay that stops that clock
 #define NS_DOCK_MS 2000         // a dock request is not repeated before this
 #define NS_POSE_BYTES 96        // biggest POSE message
 #define NS_EARLY 4              // crafts whose first POSEs are kept until their CRAFT comes
@@ -30,6 +32,7 @@
 #define NS_RACE_BAD 48
 #define NS_FINISH_MS 1000
 #define NS_DGRAMS 6             // datagrams per frame
+#define NS_SITE_REST_MS 300     // between two claims of mine (the relay takes one a second, four at once)
 
 typedef struct {
     uint32_t uid, version;      // version of the newest CRAFT sent or seen
@@ -72,6 +75,7 @@ struct NetSync {
     uint32_t rttMin, rttN;
     // warp
     uint32_t warpMs;
+    uint32_t clockRx;           // my ms when the newest CLOCK was taken (its list of who wants what is my check that WARP arrived)
     uint8_t sentWant, sentCan, sentScene, lockThrottle;
     double sentStop, gameStop, evStop;
     int warpSent;
@@ -92,10 +96,17 @@ struct NetSync {
     // quick messages and races (net_sync_race.c)
     struct { uint8_t from, what; } said[NS_SAID];
     int nsaid;
+    struct { uint8_t from; char text[NET_SAYTEXT_LEN + 1]; } saidText[NS_SAID];   // typed ones
+    int nsaidText;
     uint32_t sayMs, finishMs;
     // "look here" (net_sync_mark.c): the newest mark of each player, mine too
     struct { NetMark m; uint32_t ms; uint8_t on; } mark[NET_PLAYERS + 1];
     uint32_t markMs;             // when I last sent one
+    // launch sites (net_sync_site.c): who holds each berth (player id, 0 = free), as the relay says
+    uint8_t site[NET_BERTHS];
+    uint8_t siteSeen;           // 1 = the relay has sent a table (an older relay never does: then the seat's pad number is the berth)
+    uint32_t siteMs;             // when I last asked for one
+    struct { uint8_t on, site, holder; } siteDenied;   // the relay refused my claim, until the game asks
     NetRace race;
     double raceStart;
     int raceEarly, raceMarked;  // heard of before its start; the crafts that can not win are marked
@@ -138,8 +149,14 @@ void ns_on_dock(NetSync *s, uint8_t type, const uint8_t *d, size_t n);
 void ns_dock_gained(NetSync *s, uint32_t uid);
 // net_sync_mark.c
 void ns_mark_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_markclr_rx(NetSync *s, const uint8_t *d, size_t n);
+// net_sync_site.c
+void ns_sites_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_site_denied_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_keep_rx(NetSync *s, const uint8_t *d, size_t n);   // only with a world
 // net_sync_race.c
 void ns_say_rx(NetSync *s, const uint8_t *d, size_t n);
+void ns_saytext_rx(NetSync *s, const uint8_t *d, size_t n);
 void ns_race_rx(NetSync *s, const uint8_t *d, size_t n);
 void ns_race_tx(NetSync *s);                // every frame with a world: has my craft reached the goal?
 // net_sync_hit.c

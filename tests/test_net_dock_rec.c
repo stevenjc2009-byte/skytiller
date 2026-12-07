@@ -58,7 +58,7 @@ TEST(netrec_rejoin_keeps_records) {
     pair(n, u);
     nt_run(n, 25.0);
     n->frozen[1] = 1;
-    nt_run(n, 20.0);
+    nt_run(n, NT_DROP_S + 10.0);   // dropped by the relay, then Ann has had 10 s to take over
     i = world_find_uid(n->w[0], u[1]);
     CHECK(i >= 0 && !n->w[0]->crafts[i].remote && has(&n->w[0]->crafts[i], 1));   // Ann looks after it
     reborn(n, 1);
@@ -78,7 +78,7 @@ TEST(netrec_not_the_keepers) {
     pair(n, u);
     nt_run(n, 25.0);
     n->frozen[1] = 1;
-    nt_run(n, 20.0);
+    nt_run(n, NT_DROP_S + 10.0);   // dropped by the relay, then Ann has had 10 s to take over
     memset(&L, 0, sizeof L);
     i = world_find_uid(n->w[0], u[1]);
     CHECK(i >= 0 && !n->w[0]->crafts[i].remote);

@@ -7,6 +7,12 @@
 // Version 3 is written only for a design in several pieces (a gap was left in the builder): two more
 // columns, <x> <y>, say where each piece's root is. A whole design is still written as version 2.
 // Version 4 is written only for a painted design: version 3's columns and one more, <paint> (paint.h).
+// Version 5 is written only when a part is flipped upside down (part_flip.h): the same columns as 4; an
+// older file's stack flips were left-right mirrors and are cleared on load.
+// Not versioned (decided 2026-12-07, auqr): a tank hung on the side of a tank is still written as version 2 (and QR
+// format 2). Release 0.3.1 loads and flies it (nothing in it is a new field, only a combination its builder could not
+// make), so a bump would only make files that load fine refuse there. A newer feature that adds a field gets its own
+// version above, as paint and flip did.
 // Version 1 (before 2026-12-02) has no size / fill columns, and its fairing parts carried their own
 // shell: loading one adds two shell halves fitted to the payload on each fairing (fairing_upgrade).
 #include <math.h>
@@ -21,11 +27,12 @@
 #include "blueprint_join.h"
 #include "wheel.h"
 #include "paint.h"
+#include "part_flip.h"
 
 #define PLANE_SINK 0.0033   // m: how far a parked plane rests into the ground; it starts there (ASK-A13)
 
 int blueprint_text_ver(const Craft *bp) {
-    return craft_painted(bp) ? 4 : bpj_pieces(bp, NULL) > 1 ? 3 : 2;
+    return craft_has_vflip(bp) ? 5 : craft_painted(bp) ? 4 : bpj_pieces(bp, NULL) > 1 ? 3 : 2;
 }
 
 int blueprint_part_line(char *buf, size_t cap, const Part *p, int ver) {
@@ -75,19 +82,13 @@ static int def_by_sprite(const char *s) {
     return -1;
 }
 
-int blueprint_load(Craft *bp, const char *path) {
-    FILE *f = fopen(path, "r");
+// Parses one open file (and closes it): 0, or -1 with bp cleared.
+static int load_stream(Craft *bp, FILE *f) {
     char tag[32], sprite[32], name[64];
     int ver = 0, n = 0, i;
-    if (!f) {   // a save cut off between remove and rename left only the .tmp
-        char tmp[128];
-        snprintf(tmp, sizeof tmp, "%s.tmp", path);
-        f = fopen(tmp, "r");
-    }
-    if (!f) return -1;
     blueprint_clear(bp);
     if (fscanf(f, "%31s %d", tag, &ver) != 2 || strcmp(tag, "SKYTILLER_CRAFT") != 0 ||
-        ver < 1 || ver > 4 || fscanf(f, " name %63s", name) != 1 || fscanf(f, " parts %d", &n) != 1 ||
+        ver < 1 || ver > 5 || fscanf(f, " name %63s", name) != 1 || fscanf(f, " parts %d", &n) != 1 ||
         n < 0 || n > CRAFT_MAX_PARTS) {
         fclose(f);
         blueprint_clear(bp);
@@ -119,6 +120,7 @@ int blueprint_load(Craft *bp, const char *path) {
         p->x = rx;   // only a root keeps these: the layout places the rest
         p->y = ry;
         p->flip = (uint8_t)(flip != 0);
+        if (flip_legacy_clear(FLIPSRC_TEXT, ver)) flip_clear_part(p);   // before text v5 a stack flip was a left-right mirror
         p->attOff = off;
         p->stage = (int8_t)stage;
         p->paint = (uint8_t)paint;
@@ -134,6 +136,24 @@ int blueprint_load(Craft *bp, const char *path) {
     blueprint_layout(bp);
     if (ver < 2 && fairing_upgrade(bp, 1)) blueprint_layout(bp);
     return 0;
+}
+
+// path; if that cannot be opened (a save cut off between remove and rename) path.tmp; and if neither gives a
+// design that loads, path.bak, the copy the atomic save (save_io.c write_atomic) keeps of the file before the
+// last save. So a main file that is cut off or damaged costs one save, not the design.
+int blueprint_load(Craft *bp, const char *path) {
+    char alt[128];
+    FILE *f = fopen(path, "r");
+    if (f && load_stream(bp, f) == 0) return 0;
+    if (!f) {
+        snprintf(alt, sizeof alt, "%s.tmp", path);
+        f = fopen(alt, "r");
+        if (f && load_stream(bp, f) == 0) return 0;
+    }
+    if (snprintf(alt, sizeof alt, "%s.bak", path) < (int)sizeof alt && (f = fopen(alt, "r")) != NULL)
+        return load_stream(bp, f);
+    blueprint_clear(bp);
+    return -1;
 }
 
 void blueprint_spawn(const Craft *bp, Craft *out, double t, int uid, int pad) {

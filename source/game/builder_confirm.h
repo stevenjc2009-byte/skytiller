@@ -12,6 +12,7 @@ int replace_confirm_input(void);   // +1 YES (A / tap), -1 NO (B / tap), 0 nothi
 // input). bld_confirm_draw_bottom = the builder's bottom screen + the dialog.
 int bld_confirm_launch(void);
 int bld_confirm_update(void);
+int bld_confirm_is_open(void);   // the dialog is up
 void bld_confirm_draw_bottom(void);
 
 #endif

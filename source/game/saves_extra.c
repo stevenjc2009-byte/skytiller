@@ -132,7 +132,7 @@ void saves_extra_rename(int slot) {
 bool saves_extra_busy(void) { return s_busy != 0; }
 
 #ifdef AUTOTEST
-// "cmd save_name ROW [TEXT]": what OK on the keyboard does (scripts never open it). Row 0..4.
+// "cmd save_name ROW [TEXT]": what OK on the keyboard does (scripts never open it). Row 0..10 (slots 1..9, AUTO, QUICK).
 static bool save_name_cmd(const char *line) {
     int row = -1, n = 0;
     if (strncmp(line, "save_name ", 10) != 0 || sscanf(line + 10, "%d%n", &row, &n) != 1) return false;

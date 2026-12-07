@@ -7,6 +7,7 @@
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../sim/design_info.h"
+#include "../sim/heat_design.h"
 #include "../sim/part_class.h"
 #include "../ui/ui.h"
 #include "worldsave_fmt.h"
@@ -26,10 +27,18 @@ static void fmt_mass(char *out, int len, float kg) {
     else snprintf(out, (size_t)len, "%.0f kg", (double)kg);
 }
 
+// Same text as snprintf(dst, size, "%s", src): cut to size - 1 characters, always ends in NUL.
+static void copy_text(char *dst, size_t size, const char *src) {
+    size_t len = strlen(src);
+    if (len > size - 1) len = size - 1;
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
 static void add_row(Row *rows, int *n, const char *label, uint32_t c, const char *val) {
     if (*n >= MAX_ROWS) return;
-    snprintf(rows[*n].l, sizeof rows[*n].l, "%s", label);
-    snprintf(rows[*n].v, sizeof rows[*n].v, "%s", val);
+    copy_text(rows[*n].l, sizeof rows[*n].l, label);
+    copy_text(rows[*n].v, sizeof rows[*n].v, val);
     rows[*n].c = c;
     (*n)++;
 }
@@ -115,6 +124,18 @@ static int stats_rows(Row *rows) {
         fmt_mass(v, sizeof v, rs->gasMax);
         add_row(rows, &n, "ION GAS", UI_TEXT, v);
     }
+    {   // drills, refinery and fuel cells make heat; radiators carry it away (sim/heat_design.h)
+        HeatDesign hd;
+        heat_design_check(bp, &hd);
+        if (hd.nEquip > 0) {
+            heat_design_text(&hd, 0, v, sizeof v);
+            add_row(rows, &n, "HEAT LOAD", UI_TEXT, v);
+            heat_design_text(&hd, 1, v, sizeof v);
+            add_row(rows, &n, "COOLING", hd.nRad ? UI_TEXT : UI_DIM, v);
+            heat_design_text(&hd, 2, v, sizeof v);
+            add_row(rows, &n, heat_design_short(&hd) ? "! TOO HOT" : "HEAT", heat_design_short(&hd) ? UI_BAD : UI_GOOD, v);
+        }
+    }
     return n;
 }
 
@@ -178,7 +199,7 @@ static void draw_card(float top) {
     // A placed part shows its own size and load (resized tank, fill slider, fairing half).
     const Part *sp = selPart >= 0 ? &bp->parts[selPart] : NULL;
     float kc = sp && part_capacity(def) > 0.0f ? part_cap(sp) / part_capacity(def) * part_fill_frac(sp) : 1.0f;
-    font_draw(x, y, 1.0f, UI_ACCENT, FONT_LEFT, d->name);
+    font_draw(x, y, 1.0f, UI_ACCENT, FONT_LEFT, part_type_name(def));   // the type: FUEL TANK, ENGINE...
     font_draw(x + (float)(CHARS * FONT_SMALL_W), y, 1.0f, UI_DIM, FONT_RIGHT,
               selPart >= 0 ? "ON ROCKET" : g_bld.picked >= 0 ? "IN HAND" : "");
     y += ROW;
@@ -201,11 +222,11 @@ static void draw_card(float top) {
     fmt_mass(v, sizeof v, sp ? part_mass(sp) : d->dryMass + d->fuelMax + d->gasMax);
     flow_item(&f, 0, "MASS", UI_TEXT, v);
     if (d->fuelMax > 0.0f) {
-        fmt_mass(v, sizeof v, sp ? part_dry(sp) : d->dryMass);
-        flow_item(&f, 0, "EMPTY", UI_TEXT, v);
+        fmt_mass(v, sizeof v, d->fuelMax * kc);
+        flow_item(&f, 0, d->kind == PK_SRB ? "SOLID" : "FUEL", UI_TEXT, v);
     }
-    snprintf(v, sizeof v, "%.1f m", (double)(sp ? part_h(sp) : d->h));
-    flow_item(&f, 0, "LENGTH", UI_TEXT, v);
+    snprintf(v, sizeof v, "%.0f K", (double)d->maxTemp);
+    flow_item(&f, 1, "MAX TEMP", UI_TEXT, v);
     if (sp && part_fillable(def)) {
         snprintf(v, sizeof v, "%.0f%%", (double)(part_fill_frac(sp) * 100.0f));
         flow_item(&f, 0, "FILL", UI_ACCENT, v);
@@ -222,10 +243,6 @@ static void draw_card(float top) {
     if (d->kind == PK_RCS) {
         snprintf(v, sizeof v, "%.1f kN", (double)(d->rcsThrust / 1000.0f));
         flow_item(&f, 0, "THRUST", UI_TEXT, v);
-    }
-    if (d->fuelMax > 0.0f) {
-        fmt_mass(v, sizeof v, d->fuelMax * kc);
-        flow_item(&f, 0, d->kind == PK_SRB ? "SOLID" : "FUEL", UI_TEXT, v);
     }
     if (d->monoMax > 0.0f) {
         fmt_mass(v, sizeof v, d->monoMax * kc);
@@ -270,8 +287,6 @@ static void draw_card(float top) {
         flow_item(&f, 1, d->kind == PK_POD || d->kind == PK_PROBE ? "WHEEL USES" : "USES WHEN ON",
                   UI_TEXT, v);
     }
-    snprintf(v, sizeof v, "%.0f K", (double)d->maxTemp);
-    flow_item(&f, 1, "MAX TEMP", UI_TEXT, v);
 }
 
 void bld_draw_stats(void) {

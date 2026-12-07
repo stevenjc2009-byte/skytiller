@@ -13,6 +13,7 @@
 #include "terrain.h"
 #include "bodies.h"
 #include "../core/mathx.h"
+#include "launchsite.h"
 
 #define T_OCT 5
 #define T_CRS 3
@@ -61,6 +62,7 @@ static double s_padH[TERRAIN_MAX_PADS], s_padDh; // raw Earth height at each pad
 static int s_padDone[TERRAIN_MAX_PADS];
 static int s_pads = 1;         // pads in use (multiplayer turns the others on)
 static int s_noStrip;          // 1 = the ground as it was before the runway (terrain_strip_rise)
+static int s_sites;            // 1 = sites ground (launchsite.h): one flat strip carries all the berths
 
 static int cells_for(double circ, double len) {
     double n = floor(circ / len + 0.5);
@@ -259,7 +261,7 @@ double terrain_height_slope(int body, double ang, double *slope) {
     h = s_tcOff ? raw_height(c, a01, &dh) : cached_height(body, c, a01, &dh);
     if (body == BODY_EARTH) {
         double circ = SKY_TAU * g_bodies[body].radius;
-        for (int pad = 0; pad < s_pads; pad++) {
+        for (int pad = 0, npad = s_sites ? 1 : s_pads; pad < npad; pad++) {   // sites ground: ONE strip from pad 0
             double pad01 = terrain_pad_angle(pad) * INV_TAU;
             double da = a01 - pad01, dist, sgn;
             if (da >= 0.5) da -= 1.0;
@@ -267,6 +269,7 @@ double terrain_height_slope(int body, double ang, double *slope) {
             sgn = da < 0.0 ? -1.0 : 1.0;
             dist = da * sgn * circ; // metres of arc from pad centre
             double half = pad == 0 && sgn < 0.0 && !s_noStrip ? TERRAIN_STRIP_LEN : TERRAIN_PAD_HALFWIDTH;   // the runway
+            if (s_sites && pad == 0 && sgn > 0.0) half = launchsite_flat_end();   // ... and past the last berth
             if (dist < half + PAD_BLEND) {
                 double hp, t = (dist - half) / PAD_BLEND, w, dw;
                 if (!s_padDone[pad]) { s_padH[pad] = raw_height(c, pad01, &s_padDh); s_padDone[pad] = 1; }
@@ -284,15 +287,30 @@ double terrain_height_slope(int body, double ang, double *slope) {
 }
 
 double terrain_pad_angle(int pad) {
+    if (s_sites) {   // a berth of the launch sites (launchsite.h)
+        if (pad > LAUNCHSITE_BERTHS - 1) pad = LAUNCHSITE_BERTHS - 1;
+        return pad <= 0 ? TERRAIN_PAD_ANGLE : TERRAIN_PAD_ANGLE + (double)pad * LAUNCHSITE_PITCH / g_bodies[BODY_EARTH].radius;
+    }
     if (pad > TERRAIN_MAX_PADS - 1) pad = TERRAIN_MAX_PADS - 1;
     return pad <= 0 ? TERRAIN_PAD_ANGLE : TERRAIN_PAD_ANGLE + (double)pad * TERRAIN_PAD2_ARC / g_bodies[BODY_EARTH].radius;
 }
 
-int terrain_pads(void) { return s_pads; }
+int terrain_pads(void) { return s_sites ? LAUNCHSITE_BERTHS : s_pads; }
+
+int terrain_sites(void) { return s_sites; }
 
 void terrain_set_pads(int n) {
+    s_sites = 0;
     s_pads = n < 1 ? 1 : n > TERRAIN_MAX_PADS ? TERRAIN_MAX_PADS : n;
     memset(s_tc, 0, sizeof s_tc);   // the cache holds the raw noise, but a clean start costs nothing
+    memset(s_padDone, 0, sizeof s_padDone);
+}
+
+void terrain_set_sites(int on) {
+    if (!on) { terrain_set_pads(1); return; }
+    s_sites = 1;
+    s_pads = 1;
+    memset(s_tc, 0, sizeof s_tc);
     memset(s_padDone, 0, sizeof s_padDone);
 }
 

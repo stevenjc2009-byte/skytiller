@@ -17,7 +17,7 @@ typedef struct {
     double lineUntil, sayRest;  // timing_seconds()
     NgAsk ask;
     int askShown;
-    const NetSync *raceOf;      // the session `race` is of
+    uint32_t raceOf;            // the session `race` is of (netgame_serial; 0 = none): not its address, that can repeat
     NetRace race;               // as last seen: the news is the difference
     double wentStart;           // the race whose GO was shown
 } NtTeam;
@@ -26,6 +26,7 @@ extern NtTeam g_nt;
 
 void nt_names(const char *names[NET_PLAYERS + 1]);
 void nt_say(int what);
+void nt_type(void);             // TYPE... : the keyboard, then a typed team message (netteam_type.c)
 int nt_say_ready(void);
 void nt_hand_over(void);
 void nt_race(int op, int kind);

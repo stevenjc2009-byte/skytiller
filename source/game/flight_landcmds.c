@@ -26,7 +26,8 @@ static void land_craft(int cap) {
         t = blueprint_attach(bp, P_TANK_2x4, p, ATT_BOTTOM, 0.0f, 0);
         blueprint_attach(bp, P_ENG_LUMEN, t, ATT_BOTTOM, 0.0f, 0);
     } else {
-        p = blueprint_attach(bp, P_SOLAR_DRUM, p, ATT_BOTTOM, 0.0f, 0);
+        p = blueprint_attach(bp, P_BATT_1, p, ATT_BOTTOM, 0.0f, 0);   // was the Sun Drum (LEGACY)
+        blueprint_attach(bp, P_SOLAR_TILE, p, ATT_SIDE_R, 0.0f, 1);
         t = blueprint_attach(bp, P_TANK_2x2, p, ATT_BOTTOM, 0.0f, 0);
         blueprint_attach(bp, P_LEGS, t, ATT_SIDE_R, -1.0f, 1);
         blueprint_attach(bp, P_ENG_WREN, t, ATT_BOTTOM, 0.0f, 0);

@@ -15,4 +15,11 @@ unsigned limit_total(LimitKind kind);
 // was hit and at least 1 s has passed since the last report; otherwise 0.
 int limit_report_due(double now, unsigned *draw, unsigned *fx);
 
+// GPU command buffer room, in 32-bit words: 1 while one more flush may still be queued with
+// `margin` words left over for what bypasses the draw budget (clip, scene switch, frame end).
+// A full buffer is a hard crash (GPUCMD_Add breaks), never a silent drop.
+#define LIM_CMD_MARGIN 4096    // words kept for clip, scene switch and frame end (outside the draw budget)
+#define LIM_CMD_UI_KEEP 8192   // more words kept for the panels while draw_keep_ui() is on
+int limit_cmd_room(unsigned used, unsigned size, unsigned margin);
+
 #endif

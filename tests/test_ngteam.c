@@ -98,6 +98,11 @@ TEST(ngteam_race_news) {
     z = race(NET_RACE_DONE);
     z.winner = 2;
     CHECK(news(&none, &z, 3, &who)[0] == 0);                    // joined after it: old news
+    q = run;
+    q.late = 1;                                                 // found running on joining: no GET READY
+    CHECK(news(&none, &q, 2, &who)[0] == 0);
+    CHECK(strcmp(news(&run, &none, 2, &who), "THE RACE WAS STOPPED") == 0);   // gone while it ran
+    CHECK(news(&z, &none, 2, &who)[0] == 0);                    // a finished one that is cleared is no news
 }
 
 TEST(ngteam_ask) {
@@ -113,4 +118,26 @@ TEST(ngteam_ask) {
     ng_ask_hide(&a);
     CHECK(ng_ask_step(&a, 0, 0) == 0);
     CHECK(ng_ask_step(&a, 6, 3) == 1);                                    // asked again
+}
+
+TEST(ngteam_say_clean_typed_message) {
+    char o[32];
+    CHECK(ng_say_clean(o, sizeof o, "  hello   world  ", 24) == 11 && strcmp(o, "HELLO WORLD") == 0);   // capitals, one space, trimmed
+    CHECK(ng_say_clean(o, sizeof o, "a\tb\n\x01\x7f\xc3\xa9z~", 24) == 4 && strcmp(o, "ABZ~") == 0);     // only printable ASCII stays
+    CHECK(ng_say_clean(o, sizeof o, "let's dock? 3-2-1!", 24) == 18 && strcmp(o, "LET'S DOCK? 3-2-1!") == 0);
+    CHECK(ng_say_clean(o, sizeof o, "   \t\n  ", 24) == 0 && o[0] == 0);                                  // nothing left: do not send
+    CHECK(ng_say_clean(o, sizeof o, "", 24) == 0 && ng_say_clean(o, sizeof o, NULL, 24) == 0 && o[0] == 0);
+}
+
+TEST(ngteam_say_clean_limits) {
+    char o[32], big[64];
+    memset(big, 'x', sizeof big - 1);
+    big[sizeof big - 1] = 0;
+    CHECK(ng_say_clean(o, sizeof o, big, 24) == 24 && strlen(o) == 24);                // the cap
+    CHECK(ng_say_clean(o, sizeof o, big, 100) == 31 && strlen(o) == 31);              // never past the buffer
+    CHECK(ng_say_clean(o, sizeof o, "abcde fghij", 6) == 5 && strcmp(o, "ABCDE") == 0);   // cut on a space: no trailing space
+    CHECK(ng_say_clean(o, 4, "abcdef", 24) == 3 && strcmp(o, "ABC") == 0);             // small buffer
+    CHECK(ng_say_clean(o, 0, "abc", 24) == 0);
+    memset(o, 'Q', sizeof o);
+    CHECK(ng_say_clean(o, 1, "abc", 24) == 0 && o[0] == 0 && o[1] == 'Q');
 }

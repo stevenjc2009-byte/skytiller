@@ -12,10 +12,12 @@
 #include "worldsave_int.h"
 #include "../sim/goals.h"
 #include "../sim/fairing.h"
+#include "../sim/part_flip.h"
 #include "../sim/blueprint.h"
 #include "../sim/runway.h"
 #include "../sim/legs.h"
 #include "../sim/terrain.h"
+#include "../sim/launchsite.h"
 
 void ws_put32(unsigned char *p, uint32_t v) {
     p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8);
@@ -106,6 +108,10 @@ static void io_part(WsIo *s, Part *p) {
     if (s->ver >= WSFMT_V_GOALS2) io_u8(s, &p->ship);
     // v8: rocket paint (older: unpainted)
     if (s->ver >= WSFMT_V_PAINT) io_u8(s, &p->paint);
+    if (s->rd) part_size_normalise(p);   // a tank resized before 12-06 goes back to its catalogue size
+    // before v10 a stack flip was a left-right mirror; a flying half of a pre-v4 fairing (PS_HALF, still the base def
+    // here: wsio_upgrade makes it a shell part later) keeps its flip, that is the side it sits on
+    if (s->rd && !(p->state & PS_HALF) && flip_legacy_clear(FLIPSRC_WORLD, s->ver)) flip_clear_part(p);
 }
 
 static void io_orbit(WsIo *s, Orbit *o) {
@@ -123,8 +129,8 @@ static void io_rec(WsIo *s, FlightRec *r) {
 // The ships docked on a craft, as many as its parts use.
 static void io_ships(WsIo *s, Craft *c) {
     int n = 0;
-    if (!s->rd)
-        for (int i = 0; i < c->nparts; i++)
+    if (!s->rd)   // a craft with a bad part count is refused by io_count, but must not be walked past parts[] on the way
+        for (int i = 0; i < c->nparts && i < CRAFT_MAX_PARTS; i++)
             if (c->parts[i].ship > n) n = c->parts[i].ship;
     n = io_count(s, n, CRAFT_SHIPS);
     for (int i = 0; i < n; i++) {
@@ -164,6 +170,12 @@ static void io_craft(WsIo *s, Craft *c) {
     if (s->ver >= WSFMT_V_TELEPORT) io_int(s, &c->teleported); else if (s->rd) c->teleported = 0;
     // v8 (NEW-8): metres driven on one body for its DRIVE goal (older files: none yet)
     if (s->ver >= WSFMT_V_DRIVE) { io_f32(s, &c->driveM); io_int(s, &c->driveBody); }
+    // v9: the KEEP mark, stored as 0 / 1 (older files: not marked)
+    if (s->ver >= WSFMT_V_KEEP) {
+        int keep = c->keepUid != 0 && c->keepUid == c->uid;
+        io_int(s, &keep);
+        if (s->rd) c->keepUid = keep ? c->uid : 0;
+    } else if (s->rd) c->keepUid = 0;
 }
 
 // Files before v3 kept no charge, monopropellant or ore in Part.fuel (those parts held 0):
@@ -210,8 +222,21 @@ static void upgrade_ships(Craft *c) {
     }
 }
 
+// v1 files come through the raw-struct decoder (worldsave_v1.c), which cannot clear the old left-right stack flips the
+// way io_part does for v2..v9. Same rule: a flying fairing half (PS_HALF) keeps its flip. Runs before upgrade_fairings
+// turns those halves into shell parts.
+static void v1_clear_flips(Craft *c) {
+    int i;
+    for (i = 0; i < c->nparts && i < CRAFT_MAX_PARTS; i++)
+        if (!(c->parts[i].state & PS_HALF)) flip_clear_part(&c->parts[i]);
+}
+
 void wsio_upgrade(Craft *bp, World *w, int ver) {
     int i;
+    if (ver == 1 && flip_legacy_clear(FLIPSRC_WORLD, ver)) {
+        v1_clear_flips(bp);
+        for (i = 0; i < WORLD_MAX_CRAFTS; i++) v1_clear_flips(&w->crafts[i]);
+    }
     if (ver < 3) {
         upgrade_craft(bp);
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) upgrade_craft(&w->crafts[i]);
@@ -225,12 +250,12 @@ void wsio_upgrade(Craft *bp, World *w, int ver) {
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) upgrade_ships(&w->crafts[i]);
     }
     {   // seat the ships on the ground of the save's own pads, then give back the ones in play
-        int live = terrain_pads();
-        terrain_set_pads(w->pad ? TERRAIN_MAX_PADS : 1);
+        int live = terrain_pads(), liveSites = terrain_sites();
+        launchsite_set_ground(w, 0);                    // sites ground when it has a site
         if (ver < WSFMT_V_DRIVE) runway_reseat_old(w);   // v8: the runway changed the ground beside the pad
         // legs reach further since 2026-12-03 (no new field, so every version): no feet left in the ground
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) legs_unbury(&w->crafts[i], w->time);
-        terrain_set_pads(live);
+        if (liveSites) terrain_set_sites(1); else terrain_set_pads(live);
     }
 }
 
@@ -277,6 +302,12 @@ static void io_world(WsIo *s, World *w) {
     if (s->ver >= WSFMT_V_PAD) {
         io_u8(s, &w->pad);
         if (s->rd && w->pad > TERRAIN_MAX_PADS) w->pad = 0;
+    }
+    // v11: the launch site and slot (launchsite.h). Older files: 0 = before sites, ground as it was (by pad)
+    if (s->ver >= WSFMT_V_SITE) {
+        io_u8(s, &w->site);
+        io_u8(s, &w->slot);
+        if (s->rd && (!launchsite_valid(w->site) || !launchsite_slot_valid(w->site, w->slot))) w->site = w->slot = 0;
     }
 }
 

@@ -282,11 +282,25 @@ TEST(flighthud_speed_number_and_choice) {
     CHECK(ffmt_hud_speed(5.0, 10.0, 0.0, 0, NULL) == 5.0);   // NULL flag is allowed
 }
 
-// M9: every goal message fits one line of the top screen (the gap between the panels), measured
-// with the font's own cell width.
+// M9: every goal message fits the gap between the top panels: the real wrapper (bl_wrap_fn, as hud.c
+// uses it) breaks it into at most two lines, each within HUD_MSG_W, measured with the font's cell width.
 #include "game/hud_layout.h"
+#include "game/builder_logic.h"
 #include "gfx/font.h"
 #include "sim/goals.h"
+static float goalmsg_w(const char *t, int n) { (void)t; return (float)(n * FONT_SMALL_W); }
+static int goalmsg_lines(const char *s, int *maxLineW) {
+    int lines = 0;
+    *maxLineW = 0;
+    while (*s && lines < 8) {
+        const char *rest;
+        int cut = bl_wrap_fn(s, (float)HUD_MSG_W, goalmsg_w, &rest);
+        if (cut * FONT_SMALL_W > *maxLineW) *maxLineW = cut * FONT_SMALL_W;
+        lines++;
+        s = rest;
+    }
+    return lines;
+}
 TEST(flighthud_goal_messages_one_line) {
     static World gw;
     char b[64];
@@ -296,15 +310,53 @@ TEST(flighthud_goal_messages_one_line) {
         unsigned mask = goals_possible(body);
         for (int k = 0; k < GOAL_KINDS; k++) {
             WorldEvent ev;
+            int lw, lines;
             if (!((mask >> k) & 1u)) continue;
             memset(&ev, 0, sizeof ev);
             ev.type = EV_GOAL;
             ev.part = body;
             ev.size = (float)k;
             CHECK(flight_event_text(&gw, &ev, -1, b, sizeof b) == 1);
-            CHECK_MSG((int)strlen(b) * FONT_SMALL_W <= HUD_MSG_W, "'%s' is %d px, line is %d", b,
-                      (int)strlen(b) * FONT_SMALL_W, HUD_MSG_W);
+            lines = goalmsg_lines(b, &lw);
+            CHECK_MSG(lines >= 1 && lines <= 2 && lw <= HUD_MSG_W, "'%s' is %d lines, widest %d px, line is %d", b,
+                      lines, lw, HUD_MSG_W);
+            CHECK(strlen(b) < 40u);   // FlightMsg.text
             CHECK(strstr(b, "GOAL") != NULL);
+            tested++;
+        }
+    }
+    CHECK(tested > 30);
+}
+
+// Wording: the goal says what is asked, not just a body name after a verb. Every goal x body: the
+// body's own name (upper case) is in the text, and the verb phrase is the one for that kind.
+TEST(flighthud_goal_wording) {
+    static const char *const verb[GOAL_KINDS] = { "ORBIT ", "LAND ", "FLAG ", "SEND FROM ", "HOME FROM ",
+                                                  "SPLASH ", "DOCK NEAR ", "", "DRIVE ON " };
+    static World gw;
+    char b[64], up[32];
+    int tested = 0;
+    bodies_init();
+    for (int body = 0; body < BODY_COUNT; body++) {
+        unsigned mask = goals_possible(body);
+        int i;
+        for (i = 0; g_bodies[body].name[i] && i < 31; i++) {
+            char ch = g_bodies[body].name[i];
+            up[i] = (ch >= 'a' && ch <= 'z') ? (char)(ch - 32) : ch;
+        }
+        up[i] = 0;
+        for (int k = 0; k < GOAL_KINDS; k++) {
+            WorldEvent ev;
+            char want[64];
+            if (!((mask >> k) & 1u)) continue;
+            memset(&ev, 0, sizeof ev);
+            ev.type = EV_GOAL;
+            ev.part = body;
+            ev.size = (float)k;
+            CHECK(flight_event_text(&gw, &ev, -1, b, sizeof b) == 1);
+            if (k == GOAL_ALT) { CHECK(strcmp(b, "GOAL: REACH SPACE") == 0); tested++; continue; }
+            snprintf(want, sizeof want, "GOAL: %s%s", verb[k], up);
+            CHECK_MSG(strcmp(b, want) == 0, "goal %d on %s reads '%s', want '%s'", k, up, b, want);
             tested++;
         }
     }

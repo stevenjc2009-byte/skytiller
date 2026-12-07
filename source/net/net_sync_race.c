@@ -1,10 +1,11 @@
-// net_sync_race.c - the player's side of quick messages and races (NM_SAY, NM_RACE).
+// net_sync_race.c - the player's side of quick messages, typed ones and races (NM_SAY, NM_SAYTEXT, NM_RACE).
 //
 // The relay runs the race; only whether I reached the goal is judged here. A craft counts if it was standing
 // on Earth's ground at the start, or was launched later: what already was in space can not win.
 #include <math.h>
 #include <string.h>
 #include "net/net_sync_int.h"
+#include "net/ngteam.h"
 #include "sim/bodies.h"
 
 #define RACE_OP_LEN 6
@@ -30,6 +31,41 @@ int netsync_said(NetSync *s, int *from, int *what) {
     *from = s->said[0].from;
     *what = s->said[0].what;
     memmove(s->said, s->said + 1, (size_t)--s->nsaid * sizeof s->said[0]);
+    return 1;
+}
+
+// [player, len, text]. Cleaned here as well: whatever came over the line is only shown as capitals and spaces.
+void ns_saytext_rx(NetSync *s, const uint8_t *d, size_t n) {
+    char raw[NET_SAYTEXT_LEN + 1], clean[NET_SAYTEXT_LEN + 1];
+    int k;
+    if (n < 2 || d[0] < 1 || d[0] > NET_PLAYERS || d[1] < 1 || d[1] > NET_SAYTEXT_LEN || n != 2u + d[1]) { s->bad++; return; }
+    memcpy(raw, d + 2, d[1]);
+    raw[d[1]] = 0;
+    for (k = 0; k < d[1]; k++) if (!raw[k]) raw[k] = ' ';     // a 0 byte must not cut it short unseen
+    if (!ng_say_clean(clean, sizeof clean, raw, NET_SAYTEXT_LEN)) { s->bad++; return; }   // before anything is dropped to make room
+    if (s->nsaidText == NS_SAID) memmove(s->saidText, s->saidText + 1, (size_t)--s->nsaidText * sizeof s->saidText[0]);
+    memcpy(s->saidText[s->nsaidText].text, clean, sizeof clean);
+    s->saidText[s->nsaidText++].from = d[0];
+}
+
+int netsync_say_text(NetSync *s, const char *text) {
+    char clean[NET_SAYTEXT_LEN + 1];
+    uint8_t b[1 + NET_SAYTEXT_LEN];
+    NetW o;
+    if (s->state != NS_ON || (s->sayMs && s->now - s->sayMs < NS_SAY_MS)) return 0;
+    if (!ng_say_clean(clean, sizeof clean, text, NET_SAYTEXT_LEN)) return 0;
+    nw_init(&o, b, sizeof b);
+    nw_str(&o, clean, NET_SAYTEXT_LEN);
+    if (o.err || netlink_put(s->link, NM_SAYTEXT, b, o.n, 1) != 0) return 0;
+    s->sayMs = s->now ? s->now : 1;
+    return 1;
+}
+
+int netsync_said_text(NetSync *s, int *from, char out[NET_SAYTEXT_LEN + 1]) {
+    if (!s->nsaidText) return 0;
+    *from = s->saidText[0].from;
+    memcpy(out, s->saidText[0].text, NET_SAYTEXT_LEN + 1);
+    memmove(s->saidText, s->saidText + 1, (size_t)--s->nsaidText * sizeof s->saidText[0]);
     return 1;
 }
 
@@ -65,6 +101,7 @@ void ns_race_rx(NetSync *s, const uint8_t *d, size_t n) {
          q.start >= 0.0 && q.start <= 1e15;
     for (p = 1; p <= NET_PLAYERS && ok; p++) ok = q.finish[p] >= 0.0 && q.finish[p] <= 1e15;
     if (!ok) { s->bad++; return; }
+    q.late = s->syncing != 0;
     if (q.state == NET_RACE_RUN && s->raceStart != q.start) {      // a new one (after a lost connection: the same)
         s->raceStart = q.start;
         s->raceMarked = 0;

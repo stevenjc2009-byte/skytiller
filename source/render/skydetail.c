@@ -60,6 +60,9 @@ void sk_draw_clouds(const PdView *v, int body, Vec2d up, float tilt, float night
     }
 }
 
+static float s_milky[SK_MILKY][3];   // ux, uy, bright of each Milky Way star, filled on the first draw
+static int s_milkyReady;
+
 void sk_draw_milky(const PdView *v, float alpha, const float glow[4]) {
     float rad = 0.5f * hypotf(v->sw, v->sh) + 4.0f, cs = (float)v->cs, sn = (float)v->sn;
     float cx = v->sw * 0.5f, cy = v->sh * 0.5f;
@@ -73,9 +76,12 @@ void sk_draw_milky(const PdView *v, float alpha, const float glow[4]) {
                     (col & 0x00FFFFFFu) | ((uint32_t)(alpha * mid * 34.0f) << 24), false);
     }
     fx_blend_add(0);
+    if (!s_milkyReady) {   // sk_milky is a pure function of i: work it out once (as planetdraw.c does for pd_star)
+        for (int i = 0; i < SK_MILKY; i++) sk_milky(i, &s_milky[i][0], &s_milky[i][1], &s_milky[i][2]);
+        s_milkyReady = 1;
+    }
     for (int i = 0; i < SK_MILKY; i++) {
-        float ux, uy, br, x, y;
-        sk_milky(i, &ux, &uy, &br);
+        float ux = s_milky[i][0], uy = s_milky[i][1], br = s_milky[i][2], x, y;
         x = cx + rad * (ux * cs - uy * sn);
         y = cy - rad * (ux * sn + uy * cs);
         if (x < 0.0f || y < 0.0f || x > v->sw || y > v->sh) continue;

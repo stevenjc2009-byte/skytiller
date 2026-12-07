@@ -2,6 +2,7 @@
 // the craft carries, whether they are on, and what a tap does. See hud_bottom.c.
 #include <stdio.h>
 #include "hud_bottom_int.h"
+#include "hud_xfer.h"
 #include "../gfx/sprites.h"
 #include "../sim/dock_fuel.h"
 #include "../sim/resources.h"
@@ -11,8 +12,8 @@ static const HudSysDef s_sys[] = {
     { PK_WHEEL, "BRAKES", -1 },
     { PK_SOLAR, "SOLAR", -1 },           { PK_LIGHT, "LIGHTS", -1 },
     { PK_DRILL, "DRILL", -1 },           { PK_CONVERTER, "REFINERY", -1 },
-    { PK_FUELCELL, "FUEL CELL", -1 },    { PK_ANTENNA, "ANTENNA", -1 },
-    { PK_DOCK, "UNDOCK", -1 },           { PK_TANK, "FUEL", -1 },  // only while docked
+    { PK_FUELCELL, "FUELCELL", -1 },    { PK_ANTENNA, "ANTENNA", -1 },
+    { PK_DOCK, "UNDOCK", -1 },           { PK_TANK, "TRANSFER", -1 },  // only while docked: opens the TRANSFER FUEL submenu (hud_xfer.c)
     { PK_POD, "CREW", -1 },              // only while a seat is free
 };
 #define SYS_DEFS ((int)(sizeof s_sys / sizeof s_sys[0]))
@@ -70,14 +71,11 @@ int hud_sys_state(const Craft *c, PartKind kind) {
     return on > 0 || res_kind_on(c, kind) > 0;
 }
 
-// FUEL button: how full this ship's own tanks are, and which way fuel is going.
+// TRANSFER button: "TRANSFER" while idle; while fuel moves the way ("OUT 40%" = this ship gives,
+// "IN 40%" = this ship takes) and how full the tanks it comes from are.
 void hud_sys_fuel_label(const Craft *c, char *buf, int n) {
-    double fuel, room;
-    int pct;
-    dock_fuel_side(c, 1, &fuel, &room);
-    pct = fuel + room > 0.0 ? (int)(100.0 * fuel / (fuel + room) + 0.5) : 0;
-    if (c->fuelMove == FMOVE_OFF && pct >= 100) snprintf(buf, (size_t)n, "FUEL MAX");   // 9 characters touch the border
-    else snprintf(buf, (size_t)n, "%s %d%%", c->fuelMove == FMOVE_IN ? "IN" : c->fuelMove == FMOVE_OUT ? "OUT" : "FUEL", pct);
+    if (c->fuelMove == FMOVE_OFF) snprintf(buf, (size_t)n, "TRANSFER");
+    else snprintf(buf, (size_t)n, "%s %d%%", c->fuelMove == FMOVE_IN ? "IN" : "OUT", dock_fuel_pct(c, c->fuelMove == FMOVE_IN ? 2 : 1));
 }
 
 void hud_sys_press(const HudSysItem *it) {
@@ -88,6 +86,6 @@ void hud_sys_press(const HudSysItem *it) {
     else if (it->d->kind == PK_LEGS) flight_act_legs();
     else if (it->d->kind == PK_DOCK) flight_act_undock();
     else if (it->d->kind == PK_POD) flight_act_transfer();
-    else if (it->d->kind == PK_TANK) flight_act_fuel();
+    else if (it->d->kind == PK_TANK) hud_xfer_open();
     else flight_act_toggle(it->d->kind, it->d->name);
 }

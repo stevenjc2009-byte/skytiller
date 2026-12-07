@@ -25,7 +25,7 @@ const PartDef g_parts[P_COUNT] = {
 
 const char *part_cat_name(PartCat c) {
     static const char *names[CAT_COUNT] = { "COMMAND", "FUEL", "ENGINES", "COUPLING",
-                                            "AERO", "UTILITY", "POWER", "MINING" };
+                                            "AERO", "UTILITY", "POWER", "MINING", "FLAME", "ROVER", "LEGACY" };
     return ((unsigned)c < (unsigned)CAT_COUNT) ? names[c] : "?";
 }
 

@@ -6,9 +6,11 @@
 #include "builder_qr.h"
 #include "game.h"
 #include "worldsave_fmt.h"
+#include "../core/touchgate.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
+#include "../sim/blueprint_qr.h"
 #include "../ui/ui.h"
 
 static const char *const s_ecl = "LMQH";
@@ -27,9 +29,21 @@ void bld_qr_draw_top(void) {
             int n = g_bqr.codeTex.w * g_bqr.ms;
             greytex_draw(&g_bqr.codeTex, (float)((TOP_W - n) / 2), (float)((TOP_H - n) / 2),
                          (float)g_bqr.ms);
+        } else if (g_bqr.making) {
+            font_draw(200.0f, 120.0f, 1.0f, RGB(60, 60, 60), FONT_CENTER | FONT_VCENTER, "MAKING THE CODE...");
         } else {
-            font_draw(200.0f, 120.0f, 1.0f, RGB(60, 60, 60), FONT_CENTER | FONT_VCENTER,
-                      g_bqr.making ? "MAKING THE CODE..." : "THIS DESIGN DOES NOT FIT ONE CODE");
+            char l2[40], l3[40];
+            const char *l1 = "THIS DESIGN DOES NOT FIT ONE CODE";
+            l2[0] = l3[0] = 0;
+            if (g_bqr.failWhy == BPQR_FIT_TOO_BIG) {   // the exact sizes: how far over, so the player knows how much to cut
+                snprintf(l2, sizeof l2, "IT NEEDS %d CHARACTERS", g_bqr.failChars);
+                snprintf(l3, sizeof l3, "ONE CODE HOLDS %d", g_bqr.failMax);
+            } else if (g_bqr.failWhy == BPQR_FIT_EMPTY) l1 = "NOTHING TO SHARE YET";
+            else if (g_bqr.failWhy == BPQR_FIT_TOO_MANY) l1 = "TOO MANY PARTS TO SHARE";
+            else if (g_bqr.failWhy == BPQR_FIT_BAD_PART) l1 = "A PART CANNOT BE SHARED";
+            font_draw(200.0f, l2[0] ? 100.0f : 120.0f, 1.0f, RGB(60, 60, 60), FONT_CENTER | FONT_VCENTER, l1);
+            if (l2[0]) font_draw(200.0f, 124.0f, 1.0f, RGB(60, 60, 60), FONT_CENTER | FONT_VCENTER, l2);
+            if (l3[0]) font_draw(200.0f, 144.0f, 1.0f, RGB(60, 60, 60), FONT_CENTER | FONT_VCENTER, l3);
         }
         return;
     }
@@ -58,16 +72,17 @@ static void slot_grid(void) {
         int bad = g_bld.slotParts[k] == BLD_SLOT_DAMAGED, empty = g_bld.slotParts[k] < 0 && !bad;
         draw_panel(x, y, w, h, ui_touching(x, y, w, h) ? RGBA(70, 78, 88, 230) : UI_PANEL_FILL,
                    UI_PANEL_EDGE);
-        font_drawf(x + 6.0f, y + 5.0f, 1.0f, empty ? UI_DIM : UI_ACCENT, FONT_LEFT, "%d", k + 1);
-        char nm[20];
+        font_drawf(x + 4.0f, y + 5.0f, 1.0f, empty ? UI_DIM : UI_ACCENT, FONT_LEFT, "%d", k + 1);
+        char nm[20], fit[12];
         wsfmt_display_name(nm, (int)sizeof nm, g_bld.slotName[k], "");
+        saveslots_fit(fit, sizeof fit, nm, 9);   // 74 px cell: 9 letters from x+14
         if (empty)
             font_draw(x + w * 0.5f + 6.0f, y + h * 0.5f, 1.0f, UI_DIM, FONT_CENTER | FONT_VCENTER, "EMPTY");
         else if (bad)
-            font_draw(x + 18.0f, y + 5.0f, 1.0f, UI_BAD, FONT_LEFT, "DAMAGED");
+            font_draw(x + 14.0f, y + 5.0f, 1.0f, UI_BAD, FONT_LEFT, "DAMAGED");
         else {
-            font_draw(x + 18.0f, y + 5.0f, 1.0f, UI_TEXT, FONT_LEFT, nm);
-            font_drawf(x + 18.0f, y + 17.0f, 1.0f, UI_DIM, FONT_LEFT, "%d PARTS", g_bld.slotParts[k]);
+            font_draw(x + 14.0f, y + 5.0f, 1.0f, UI_TEXT, FONT_LEFT, fit);
+            font_drawf(x + 14.0f, y + 17.0f, 1.0f, UI_DIM, FONT_LEFT, "%d PARTS", g_bld.slotParts[k]);
         }
     }
 }
@@ -88,7 +103,7 @@ static void draw_view_bottom(void) {
         if (g_bqr.ms > 0)
             font_drawf(160.0f, 144.0f, 1.0f, UI_DIM, FONT_CENTER, "CODE VERSION %d-%c", g_bqr.ver,
                        s_ecl[g_bqr.ecl & 3]);
-        modal_btn(6, SPR_UI_BACK, "BACK");
+        modal_btn(BLD_MODAL_NO,SPR_UI_BACK, "BACK");
         return;
     case QV_SCAN:
         font_draw(160.0f, 46.0f, 1.0f, UI_TEXT, FONT_CENTER | FONT_BIG, "SCAN QR");
@@ -101,7 +116,7 @@ static void draw_view_bottom(void) {
             font_draw(160.0f, 132.0f, 1.0f, UI_BAD, FONT_CENTER, "THAT CODE IS NOT A DESIGN");
         else
             font_draw(160.0f, 132.0f, 1.0f, UI_ACCENT, FONT_CENTER, "LOOKING FOR A CODE...");
-        modal_btn(6, SPR_UI_CROSS, "CANCEL");
+        modal_btn(BLD_MODAL_NO,SPR_UI_CROSS, "CANCEL");
         return;
     case QV_PICK:
         wsfmt_display_name(nm, (int)sizeof nm, g_bqr.found.name, "ROCKET");
@@ -109,7 +124,7 @@ static void draw_view_bottom(void) {
                    g_bqr.found.nparts);
         font_draw(160.0f, 54.0f, 1.0f, UI_TEXT, FONT_CENTER, "PICK A SLOT FOR IT");
         slot_grid();
-        modal_btn(6, SPR_UI_CROSS, "CANCEL");
+        modal_btn(BLD_MODAL_NO,SPR_UI_CROSS, "CANCEL");
         return;
     case QV_CONFIRM: {
         int k = g_bqr.pendSlot;
@@ -118,29 +133,39 @@ static void draw_view_bottom(void) {
             font_draw(160.0f, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "A DAMAGED DESIGN WILL BE REPLACED.");
         else {
             wsfmt_display_name(nm, (int)sizeof nm, g_bld.slotName[k], "DESIGN");
-            font_drawf(160.0f, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "%s (%d PARTS) WILL BE REPLACED.",
+            font_drawf(160.0f, 110.0f, 1.0f, UI_DIM, FONT_CENTER, "REPLACES %s (%d PARTS).",   // 252 px panel: a 15 letter name and 120 parts is 37 letters
                        nm, g_bld.slotParts[k]);
         }
         font_draw(160.0f, 122.0f, 1.0f, UI_DIM, FONT_CENTER, "A = YES   B = NO");
-        modal_btn(7, SPR_UI_CHECK, "YES");
-        modal_btn(6, SPR_UI_CROSS, "NO");
+        modal_btn(BLD_MODAL_YES,SPR_UI_CHECK, "YES");
+        modal_btn(BLD_MODAL_NO,SPR_UI_CROSS, "NO");
         return;
     }
     default: return;
     }
 }
 
+unsigned bld_layers_open(void) {
+    return (g_bld.modal != BM_NONE ? TG_OPEN(TG_MODAL) : 0u) | (bld_confirm_is_open() ? TG_OPEN(TG_CONFIRM) : 0u) |
+           (g_bqr.view != QV_OFF ? TG_OPEN(TG_QR) : 0u);
+}
+
 void bld_qr_draw_bottom(void) {
     bld_confirm_draw_bottom();
+    unsigned open = bld_layers_open();
     if (g_bqr.view != QV_OFF) {
+        touchgate_for(open, TG_QR);
         draw_view_bottom();
+        touchgate_set(0);   // the gate only lives inside this draw
         return;
     }
     if (g_bld.modal == BM_SAVE || g_bld.modal == BM_LOAD) {   // the entry button on the lists
         float x, y, w, h;
         bqr_button_rect(&x, &y, &w, &h);
         int share = g_bld.modal == BM_SAVE;
+        touchgate_for(open, TG_MODAL);
         bld_icon_button(x, y, w, h, -1, share ? "SHARE AS QR" : "SCAN QR",
                         share && g_game.blueprint.nparts == 0 ? UI_DISABLED : 0);
     }
+    touchgate_set(0);
 }

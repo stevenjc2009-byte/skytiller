@@ -32,6 +32,11 @@ static void cd_faces(const Part *p, double *top, double *bot, double *side) {
     case PK_WING: *side = 0.05; break;   // thin edge on; the angle-of-attack drag is aero_wing.c's
     default: break;
     }
+    if (p->inv) {   // the turned half of a docked craft: its nose faces -y, so top and bottom swap
+        double t = *top;
+        *top = *bot;
+        *bot = t;
+    }
 }
 
 void aero_compute(Craft *c, Vec2d vAir, double rho, AeroOut *out) {

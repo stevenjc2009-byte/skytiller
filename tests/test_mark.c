@@ -56,7 +56,7 @@ TEST(mark_relay_passes_it_to_the_others_only) {
 
 static double off(const NetMark *a, const NetMark *b) { return hypot(a->x - b->x, a->y - b->y); }
 
-TEST(mark_everybody_sees_the_same_spot_for_a_while) {
+TEST(mark_everybody_sees_the_same_spot_and_it_stays) {
     unsigned seed;
     for (seed = 0; seed < NT_SEEDS; seed++) {
         NtSim *n = nt_newk(4, 50, 20, 8, 700u + seed);
@@ -80,13 +80,13 @@ TEST(mark_everybody_sees_the_same_spot_for_a_while) {
             from = v2d_sub(netsync_mark_pos(n->w[k], &got), body_pos(BODY_MOON, n->w[k]->time));
             CHECK(hypot(from.x - sent.x, from.y - sent.y) < 1.0);          // rides with the Moon
         }
-        nt_run(n, 8.0);
-        for (k = 0; k < 4; k++) CHECK_MSG(netsync_mark_get(n->s[k], 1, &got, &age) == 0, "console %d still shows it", k);
+        nt_run(n, 8.0);                                    // NET_PROTO_VER 4: until it is cleared or he leaves
+        for (k = 0; k < 4; k++) CHECK_MSG(netsync_mark_get(n->s[k], 1, &got, &age) && off(&got, &sent) == 0.0, "console %d lost it", k);
         nt_free(n);
     }
 }
 
-TEST(mark_rests_a_second_and_goes_after_six) {
+TEST(mark_rests_a_second_and_stays_past_six) {
     NtSim *n = nt_newk(2, 20, 0, 0, 44);
     NetMark a = { BODY_EARTH, 0, 7.0e6, 0.0 }, b = { BODY_EARTH, 0, 0.0, 7.0e6 }, got;
     uint32_t age = 0;
@@ -102,7 +102,7 @@ TEST(mark_rests_a_second_and_goes_after_six) {
     nt_run(n, 4.5);                                         // 5 s old
     CHECK_MSG(netsync_mark_get(n->s[1], 1, &got, &age) && age > 4500, "gone too soon");
     nt_run(n, 1.5);                                         // 6.5 s old
-    CHECK_MSG(netsync_mark_get(n->s[1], 1, &got, &age) == 0, "still there after %u ms", (unsigned)age);
+    CHECK_MSG(netsync_mark_get(n->s[1], 1, &got, &age) && off(&got, &b) == 0.0 && age > 6000, "gone after %u ms", (unsigned)age);
     nt_free(n);
 }
 

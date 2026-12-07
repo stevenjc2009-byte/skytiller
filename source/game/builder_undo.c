@@ -4,21 +4,10 @@
 #include "builder.h"
 #include "game.h"
 #include "../sim/undo.h"
+#include "../sim/bld_pure.h"
 
 static UndoRing s_ring;
 static unsigned s_seal;   // design hash when the builder was left (a different design on entry = new history)
-
-static unsigned design_sig(const Craft *bp) {
-    unsigned h = 2166136261u ^ (unsigned)bp->nparts;
-    for (int i = 0; i < bp->nparts; i++) {
-        const Part *p = &bp->parts[i];
-        unsigned v[5] = { p->def, (unsigned)(p->parent + 1), p->attach, (unsigned)(p->stage + 1),
-                          (unsigned)(int)(p->attOff * 1000.0f) };
-        for (int k = 0; k < 5; k++) h = (h ^ v[k]) * 16777619u;
-        if (p->paint) h = (h ^ p->paint) * 16777619u;
-    }
-    return h;
-}
 
 int bld_undo_push(void) {
     return undo_push(&s_ring, &g_game.blueprint, g_bld.manualStages, g_bld.nStages);
@@ -28,9 +17,9 @@ void bld_undo_clear(void) { undo_clear(&s_ring); }
 int bld_can_undo(void) { return undo_can_undo(&s_ring); }
 int bld_can_redo(void) { return undo_can_redo(&s_ring); }
 
-void bld_undo_seal(void) { s_seal = design_sig(&g_game.blueprint); }
+void bld_undo_seal(void) { s_seal = bld_design_sig(&g_game.blueprint); }
 void bld_undo_enter(void) {   // a design that is not the one left behind: its history is gone
-    if (design_sig(&g_game.blueprint) != s_seal) undo_clear(&s_ring);
+    if (bld_design_sig(&g_game.blueprint) != s_seal) undo_clear(&s_ring);
 }
 
 static void applied(int ex0, int ex1, const char *what) {

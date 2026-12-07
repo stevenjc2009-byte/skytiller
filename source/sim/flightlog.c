@@ -199,6 +199,6 @@ void flog_text(char *buf, int n, int k, double v) {
         if (v < 1000.0) snprintf(buf, (size_t)n, "%.0f M", v);
         else if (v < 1e6) snprintf(buf, (size_t)n, "%.1f KM", v / 1000.0);
         else if (v < 1e9) snprintf(buf, (size_t)n, "%.0f KM", v / 1000.0);
-        else snprintf(buf, (size_t)n, "%.2f M KM", v / 1e9);
+        else snprintf(buf, (size_t)n, "%.2f GM", v / 1e9);
     }
 }

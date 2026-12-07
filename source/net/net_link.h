@@ -29,6 +29,8 @@ int netlink_take(NetLink *l, const void *data, size_t n, uint32_t nowMs);
 // Next finished message, oldest first. 1 = got one (valid until the next netlink call), 0 = none.
 int netlink_next(NetLink *l, uint8_t *type, const uint8_t **data, size_t *n);
 int netlink_dead(const NetLink *l, uint32_t nowMs);   // silent for NET_TIMEOUT_MS
+// The silence so far was the caller's own (it was stopped): netlink_dead counts from nowMs again.
+void netlink_touch(NetLink *l, uint32_t nowMs);
 uint32_t netlink_rtt(const NetLink *l);               // smoothed round trip, ms (0 = unknown)
 int netlink_pending(const NetLink *l);                // reliable messages not acked yet
 // Resend every unacked fragment on the next flush (a repeated HELLO means the WELCOME was lost).

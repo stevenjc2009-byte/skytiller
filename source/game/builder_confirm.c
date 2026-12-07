@@ -6,6 +6,7 @@
 #include "builder_confirm.h"
 #include "netplay.h"
 #include "worldsave.h"
+#include "../core/touchgate.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
 #include "../gfx/gfx.h"
@@ -75,7 +76,12 @@ int bld_confirm_update(void) {
     return 1;
 }
 
+int bld_confirm_is_open(void) { return s_open; }
+
 void bld_confirm_draw_bottom(void) {
     bld_draw_bottom();
-    if (s_open) replace_confirm_draw();
+    if (s_open) {
+        touchgate_for(bld_layers_open(), TG_CONFIRM);   // QR views sit above this dialog
+        replace_confirm_draw();
+    }
 }

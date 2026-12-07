@@ -141,7 +141,7 @@ TEST(netsync_four_restart_and_leave) {
     CHECK(nt_join(n));
     flying(n, &bp, u);
     n->frozen[2] = 1;                                          // CY's console dies
-    nt_run(n, 20.0);
+    nt_run(n, NT_DROP_S + 10.0);
     CHECK_MSG(nt_agree(n) == NULL, "%s", nt_agree(n));
     CHECK(nm_owner(n, u[2]) >= 0);                             // somebody looks after his ship
     netsync_free(n->s[2]);
@@ -158,7 +158,7 @@ TEST(netsync_four_restart_and_leave) {
     k = n->relay != NULL;
     (void)k;
     n->frozen[3] = 1;                                          // DEE never comes back
-    nt_run(n, 20.0);
+    nt_run(n, NT_DROP_S + 10.0);
     CHECK_MSG(nt_agree(n) == NULL, "%s", nt_agree(n));
     j = world_find_uid(n->w[0], u[3]);
     CHECK(j >= 0 && nm_owner(n, u[3]) >= 0 && nm_owner(n, u[3]) < 3);
@@ -246,7 +246,7 @@ TEST(netsync_four_warp_together) {
     for (k = 0; k < 3; k++) CHECK(n->w[k]->warpIndex == 0);
     CHECK(netsync_warp_asked(n->s[0], &who) == 7 && who == 3);
     n->cut[1] = n->cut[2] = 1;                                 // lost connections ask for nothing
-    nt_run(n, 15.0);
+    nt_run(n, NT_DROP_S + 5.0);
     CHECK(netsync_warp_asked(n->s[0], &who) == 0);
     CHECK(n->badWorld == 0);
     nt_free(n);

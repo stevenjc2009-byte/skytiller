@@ -259,3 +259,38 @@ TEST(net_craft_every_truncation_refused) {
     CHECK(read_back(buf, n + 1, &got, NULL) == -1 && !memcmp(&got, &sentinel, sizeof got));   // trailing byte
     CHECK(read_back(buf, n, &got, NULL) == 0);
 }
+
+// A resized tank travels with its size and what it holds; a size past the builder's limits is cut to them.
+TEST(net_craft_resized_tank_keeps_its_size) {
+    static Craft bp, c, got;
+    static World w;
+    static uint8_t buf[MSG_CAP];
+    size_t n = 0;
+    double t = 0.0;
+    blueprint_clear(&bp);
+    int pod = blueprint_place_root(&bp, P_POD1);
+    int tank = blueprint_attach(&bp, P_TANK_2x4, pod, ATT_BOTTOM, 0.0f, 0);
+    int ci = tf_spawn(&w, &bp);
+    c = w.crafts[ci];
+    for (int i = 0; i < c.nparts; i++)
+        if (c.parts[i].def == P_TANK_2x4) { c.parts[i].sizeW = 1.2f; c.parts[i].sizeH = 7.5f; c.parts[i].fuel = 5.0f; }
+    CHECK(tank >= 0 && bytes_of(&c, 0.0, buf, &n) == 0);
+    CHECK(read_back(buf, n, &got, &t) == 0);
+    int seen = 0;
+    for (int i = 0; i < got.nparts; i++)
+        if (got.parts[i].def == P_TANK_2x4) {
+            seen++;
+            CHECK_NEAR(part_w(&got.parts[i]), 1.2, 1e-6);
+            CHECK_NEAR(part_h(&got.parts[i]), 7.5, 1e-6);
+            CHECK_NEAR(got.parts[i].fuel, 5.0, 1e-6);
+        }
+    CHECK(seen == 1);
+    for (int i = 0; i < c.nparts; i++)   // a size no builder can make (set straight in the struct)
+        if (c.parts[i].def == P_TANK_2x4) { c.parts[i].sizeW = 9.0f; c.parts[i].sizeH = 19.0f; }
+    CHECK(bytes_of(&c, 0.0, buf, &n) == 0 && read_back(buf, n, &got, &t) == 0);
+    for (int i = 0; i < got.nparts; i++)
+        if (got.parts[i].def == P_TANK_2x4) {
+            CHECK_NEAR(part_w(&got.parts[i]), 3.0, 1e-6);
+            CHECK_NEAR(part_h(&got.parts[i]), TANK_LEN_MAX, 1e-6);
+        }
+}

@@ -10,7 +10,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 T=$STAGE/skytiller-server-src
 mkdir -p "$T/server" "$T/source/net"
-for f in Makefile main.c store.c store.h selftest.c selftest.h net_kit.h install.sh backup.sh update.sh status.sh probe.py; do
+for f in Makefile main.c store.c store.h selftest.c selftest.h net_kit.h install.sh backup.sh update.sh status.sh probe.py harden-firewall.sh; do
     [ -f "$HERE/$f" ] || { echo "make-bundle: server/$f missing" >&2; exit 1; }
     cp "$HERE/$f" "$T/server/$f"
 done

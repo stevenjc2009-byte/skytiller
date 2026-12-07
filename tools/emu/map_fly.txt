@@ -43,7 +43,7 @@ wait 30
 # BODIES list, the Moon row
 touch 78 228 3
 wait 4
-touch 60 136 3
+touch 60 82 3
 wait 120
 shot ap_moon_panel
 touch 225 228 3

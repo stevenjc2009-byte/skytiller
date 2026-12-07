@@ -55,7 +55,7 @@ def catalogue(groups, g, path, k=2):
         rowh = 0
         for n, _ in items:
             im = nearest(g[n], k)
-            cw = max(im.width, 70) + 20
+            cw = max(im.width, 70, int(f_name.getlength(n)) + 6) + 20   # wide enough for the name under it
             if x + cw > W - 16:
                 rows.append((row_items, rowh))
                 row_items, x, rowh = [], 16, 0

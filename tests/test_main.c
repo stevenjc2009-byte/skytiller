@@ -7,7 +7,9 @@
 #include <string.h>
 #include "t.h"
 
-#define T_MAX_TESTS 1024
+#ifndef T_MAX_TESTS   // a private check build can lower it: cc -DT_MAX_TESTS=3 ...
+#define T_MAX_TESTS 4096
+#endif
 
 typedef struct {
     const char *name;
@@ -17,14 +19,13 @@ typedef struct {
 
 static TEntry s_tests[T_MAX_TESTS];
 static int s_ntests;
+static int s_total;   // every registration, also the ones past the cap (they are not stored)
 static long s_pass, s_fail;
 static const char *s_cur = "";
 
 void t_register(const char *name, const char *file, t_fn fn) {
-    if (s_ntests >= T_MAX_TESTS) {
-        fprintf(stderr, "t.h: too many tests (max %d)\n", T_MAX_TESTS);
-        exit(2);
-    }
+    s_total++;
+    if (s_ntests >= T_MAX_TESTS) return;   // main() refuses to run anything and says how many there are
     s_tests[s_ntests].name = name;
     s_tests[s_ntests].file = file;
     s_tests[s_ntests].fn = fn;
@@ -66,6 +67,14 @@ static int cmp_entry(const void *a, const void *b) {
 int main(int argc, char **argv) {
     const char *filter = argc > 1 ? argv[1] : NULL;
     int i, ran = 0;
+    if (s_total > T_MAX_TESTS) {   // never run a partial suite: a green run would hide the tests that did not fit
+        fprintf(stderr, "STOP: %d tests registered but T_MAX_TESTS is %d - raise T_MAX_TESTS in tests/test_main.c\n",
+                s_total, T_MAX_TESTS);
+        return 2;
+    }
+    if (s_total * 10 > T_MAX_TESTS * 9)   // headroom: warn well before the cap bites
+        fprintf(stderr, "WARNING: %d of %d test slots used (over 90%%) - raise T_MAX_TESTS in tests/test_main.c soon\n",
+                s_total, T_MAX_TESTS);
     qsort(s_tests, (size_t)s_ntests, sizeof(TEntry), cmp_entry);
     for (i = 0; i < s_ntests; i++) {
         long p0 = s_pass, f0 = s_fail;
@@ -81,6 +90,7 @@ int main(int argc, char **argv) {
     printf("PASSED %ld checks / FAILED %ld checks\n", s_pass, s_fail);
     if (ran == 0) {
         printf("no tests matched\n");
+        fprintf(stderr, "STOP: no test name contains '%s' (%d tests exist)\n", filter ? filter : "", s_total);
         return 1;
     }
     return s_fail ? 1 : 0;

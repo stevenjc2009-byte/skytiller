@@ -314,7 +314,7 @@ TEST(starter_lander_flies_the_moon) {
     CHECK(tf_find(act(&w), P_ENG_LUMEN) < 0);
     int before = act(&w)->nparts;
     orbit = w;
-    for (int k = 0; k < 12; k++) {
+    for (int k = 0; k < 24; k++) {
         w = orbit;
         tf_run(&w, 150.0 * k);
         double hit = set_down(&w);
@@ -334,7 +334,9 @@ TEST(starter_lander_flies_the_moon) {
     if (!upright) return;
     // Up again on the autopilot into low Moon orbit, then home, from three of those landings.
     int flown = 0, home = 0;
-    for (int k = 0; k < 12 && flown < 3; k += 4) {
+    // lane-b2 2026-12-07: was k += 4. The Sun Drum became a battery + two Sun Tiles (LEGACY part),
+    // which shifted the landing sites; scan every site and stop at three gentle ones instead.
+    for (int k = 0; k < 12 && flown < 3; k++) {
         float spare = 0.0f;
         w = orbit;
         tf_run(&w, 150.0 * (k + 1));

@@ -5,6 +5,7 @@
 #include <string.h>
 #include "t.h"
 #include "test_flight_util.h"
+#include "test_eva_util.h"
 #include "sim/bodies.h"
 #include "sim/dock.h"
 #include "sim/flightlog.h"
@@ -159,7 +160,7 @@ TEST(teleport_mark_saved) {
     if (cj < 0) return;
     w.crafts[ci].teleported = 1;
     n = wsfmt_encode(&w, &bp, "TP", buf, sizeof buf);
-    CHECK(n > 5 && buf[4] == WSFMT_VERSION && WSFMT_VERSION == 8);
+    CHECK(n > 5 && buf[4] == WSFMT_VERSION && WSFMT_VERSION >= 8);
     memset(&w, 0x5A, sizeof w);
     CHECK(wsfmt_decode(buf, n, &w, &bp, name) == WSF_OK);
     CHECK(w.crafts[ci].teleported == 1 && w.crafts[cj].teleported == 0);
@@ -181,6 +182,7 @@ TEST(teleport_flag_no_goal) {
         astro = world_eva(&w);
         CHECK(astro >= 0);
         if (astro < 0) return;
+        te_stand_on_ground(&w, astro);   // the hatch drops him now; a tall pod would kill him
         tf_run(&w, 3.0);
         CHECK(!goals_done(&w, BODY_EARTH, GOAL_FLAG));
         CHECK(world_plant_flag(&w) == 1 && w.nflags == 1);

@@ -2,12 +2,15 @@
 // REVERT TO LAUNCH / BACK TO BUILDER / MAIN MENU, by touch or D-pad + A. When the active craft is lost
 // the same menu style shows CRAFT DESTROYED with SWITCH TO NEAREST CRAFT (only while another
 // craft survives) / REVERT / BUILDER / MENU. Any button skips the wait before it appears.
-// Multiplayer: the menu stops nothing, has no saving, REVERT or DEBUG, and LEAVE SESSION asks first.
+// Multiplayer: the menu stops nothing, has no saving or REVERT (DEBUG only with Settings > DEBUG MENU ON,
+// it moves only my own crafts: debugmenu_net.h), and LEAVE SESSION asks first.
 // The pause menu also has PHOTO beside its rows (photo.h); the D-pad reaches it with RIGHT.
 #include <3ds.h>
 #include <stdio.h>
 #include "death_why.h"
 #include "flight.h"
+#include "flight_pause_act.h"
+#include "input_act.h"
 #include "debugmenu.h"
 #include "netgame.h"
 #include "netplay.h"
@@ -74,6 +77,14 @@ static const PauseItem s_pauseNet[] = {
     { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
     { "LEAVE SESSION", SPR_UI_ARROW_RIGHT, A_LEAVE },
 };
+static const PauseItem s_pauseNetDbg[] = {   // the same plus DEBUG (Settings > DEBUG MENU ON)
+    { "RESUME", SPR_UI_PLAY, A_RESUME },
+    { "GOALS", SPR_UI_MAP, A_GOALS },
+    { "BACK TO BUILDER", SPR_UI_BACK, A_BUILDER },
+    { "MAIN MENU", SPR_UI_SETTINGS, A_MENU },
+    { "DEBUG", SPR_UI_MAP, A_DEBUG },
+    { "LEAVE SESSION", SPR_UI_ARROW_RIGHT, A_LEAVE },
+};
 static const PauseItem s_ask[] = {
     { "NO", SPR_UI_BACK, A_STAY },
     { "YES", SPR_UI_ARROW_RIGHT, A_LEAVE_YES },
@@ -96,11 +107,15 @@ int flight_destroyed_panel(void) {
 }
 
 static const PauseItem *items_net(int *n, float *y0) {
-    if (!g_fl.paused) s_asking = 0;   // the menu was closed under the question
     if (s_asking) {
         *n = 2;
         *y0 = 120.0f;
         return s_ask;
+    }
+    if (g_fl.paused && g_game.settings.debugMenu) {
+        *n = (int)(sizeof s_pauseNetDbg / sizeof s_pauseNetDbg[0]);
+        *y0 = 12.0f;
+        return s_pauseNetDbg;
     }
     if (g_fl.paused) {
         *n = (int)(sizeof s_pauseNet / sizeof s_pauseNet[0]);
@@ -116,6 +131,7 @@ static const PauseItem *items_net(int *n, float *y0) {
 }
 
 static const PauseItem *items(int *n, float *y0) {
+    s_asking = fpa_asking(s_asking, g_fl.paused, g_game.online);   // not past the menu closing, nor past the session
     if (g_game.online) return items_net(n, y0);
     if (g_fl.paused && g_game.settings.debugMenu) {
         *n = (int)(sizeof s_pauseDbg / sizeof s_pauseDbg[0]);
@@ -182,6 +198,8 @@ static void run(int act) {
     case A_SWITCH: switch_nearest(); break;
     default: break;
     }
+    // The A that chose RESUME / SWITCH is still down: it must not fire the jetpack of the craft flown next.
+    g_fl.heldMask = ia_mask_after_menu(g_fl.heldMask, input_held(), !g_fl.paused);
 }
 
 void flight_pause_update(void) {
@@ -250,7 +268,7 @@ void flight_pause_update(void) {
 // Crash panel step: the wait before the panel ends on any key press or screen tap.
 void flight_destroyed_update(void) {
     if (g_fl.destroyedT < DESTROYED_DELAY) {
-        if (input_pressed(~(u32)KEY_TOUCH) || input_touch_up()) g_fl.destroyedT = DESTROYED_DELAY;
+        if (input_pressed(IA_BUTTON_BITS) || input_touch_up()) g_fl.destroyedT = DESTROYED_DELAY;
         return;
     }
     flight_pause_update();

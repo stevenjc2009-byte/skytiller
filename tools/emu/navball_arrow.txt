@@ -1,0 +1,111 @@
+# navball_arrow.txt - the attitude ball (NAVBALL) and the velocity arrow (VELOCITY ARROW).
+# Pictures of the top screen in flight: rising, nose off the flight path, falling, sideways, high
+# up in vacuum; then both settings OFF in the settings screen and again in flight; both ON again
+# at the end (the sdmc settings file must not stay changed).
+# Look for: the ball is nose-up (gold pointer at its top, the horizon line tilts when the nose is
+# off vertical, sky colour above local up); green ring = prograde sits under the pointer when the
+# nose is on the flight path (after "point pro"), red ring+cross = retrograde opposite; "NOSE n"
+# under the ball = degrees above the horizon. The white arrow sits at the top of its box (x 132..254,
+# y 34..166 round the rocket) when rising, on the left/right edge when moving sideways, at the
+# bottom (y 166, clear of the LOW POWER line and the ball) when falling; it tilts with the path.
+wait 90
+cmd scene settings
+wait 20
+shot nav_settings_on
+cmd demo lander_top
+wait 40
+# rising straight up at 150 m/s, nose up: arrow top centre, prograde under the pointer
+cmd alt 3000
+cmd vel 0 150
+cmd point up
+wait 6
+shot nav_rise_straight
+# rising and drifting east: the flight path leans 45 degrees, the nose stays up (marker off the pointer)
+cmd vel 150 150
+wait 2
+shot nav_rise_leaning_nose_up
+cmd point pro
+wait 12
+shot nav_rise_leaning_nose_on_path
+# moving sideways fast (tangential), nose on the path: the arrow on the side edge
+cmd vel 300 0
+cmd point pro
+wait 12
+shot nav_sideways
+# falling at 120 m/s with the nose up: arrow at the bottom, retrograde (red) under the pointer
+cmd vel 0 -120
+cmd point up
+wait 4
+shot nav_falling_nose_up
+cmd point retro
+wait 12
+shot nav_falling_nose_down_the_path
+# same with the zoom pulled out: the arrow box does not follow the zoom
+cmd zoom 4
+wait 6
+shot nav_falling_zoomed_out
+cmd zoom 16
+# vacuum: no atmosphere colours, dark sky
+cmd alt 20000 Moon
+cmd vel 0 40
+cmd point up
+wait 6
+shot nav_moon_rising
+# landed: no arrow
+cmd land Moon
+wait 90
+shot nav_landed_no_arrow
+# both OFF
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+wait 6
+shot nav_settings_row_navball
+press A
+wait 8
+press DDOWN
+wait 6
+press A
+wait 8
+shot nav_settings_both_off
+press B
+wait 10
+cmd demo lander_top
+wait 40
+cmd alt 3000
+cmd vel 0 150
+cmd point up
+wait 10
+shot nav_both_off_in_flight
+# only the arrow off / only the ball off are the same two switches; back ON
+cmd scene settings
+wait 20
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press DDOWN
+press A
+wait 8
+press DDOWN
+wait 6
+press A
+wait 8
+shot nav_settings_both_on_again
+press B
+wait 10
+quit

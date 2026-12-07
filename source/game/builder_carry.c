@@ -35,6 +35,7 @@ static void carry_start(int part, int piece) {
     g_bld.hover = -1;
     g_bld.overDel = 0;
     g_bld.ghostOn = 0;
+    g_bld.gFree = 0;
     g_bld.carrying = 1;
     if (!piece && !bpe_can_detach(bp, part)) {   // the whole design: it stays until released
         g_bld.carryWhole = 1;
@@ -73,6 +74,14 @@ void bld_carry_ghost(float lx, float ly) {
     static Craft s_try;
     if (s_piece < 0) {
         bld_ghost_at(lx, ly);
+        // no node near: a part taken off the design may be put down loose, a piece of its own (not when
+        // symmetry took its twin too: the twin would be lost, or when the whole design is dragged)
+        if (!g_bld.gValid && !g_bld.carryWhole && g_game.blueprint.nparts + s_held.nparts == s_snap.nparts &&
+            bpe_can_park(&g_game.blueprint, &s_held, lx, ly)) {
+            g_bld.gFree = 1;
+            g_bld.gSx = lx;
+            g_bld.gSy = ly;
+        }
         return;
     }
     const Part *h = &s_held.parts[0];
@@ -130,7 +139,15 @@ void bld_carry_end(int release) {
                        bpj_pieces(bp, NULL));
         }
     }
-    if (release && !whole && !valid && loose) {
+    if (release && !whole && !valid && loose && s_piece < 0) {   // put down loose, anywhere clear
+        int idx = bpe_park(bp, &s_held, g_bld.gSx, g_bld.gSy);
+        if (idx >= 0) {
+            ok = 1;
+            bld_after_edit();   // joins it when it touches a node
+            log_printf("builder: drag park -> part %d, %d parts, %d pieces", idx, bp->nparts, bpj_pieces(bp, NULL));
+        }
+    }
+    if (release && !whole && !valid && loose && s_piece >= 0) {
         *bp = s_snap;
         if (fabsf(s_freeX) < 0.05f && fabsf(s_freeY) < 0.05f) release = 0;   // not really moved
         else {

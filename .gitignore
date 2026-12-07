@@ -11,3 +11,5 @@ build-art/
 build-out/
 build-emu/
 private/
+*.exe
+*.tmp.*

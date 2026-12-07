@@ -11,6 +11,8 @@
 #define STALE_S 3.0               // s without a pose: engines are taken as off
 #define HOLD_MORE 1.5             // s: how much longer poses from before a crash are ignored
 #define HOLD_DV 3.0               // m/s: a smaller knock is not worth it
+#define POSE_MAX_R 1e15           // m: the guess of a pose (the wire allows 1e14) may not put a copy further from its body than this ...
+#define POSE_MAX_V 1e8            // ... or give it more speed (the wire allows 1e7); the world's own check is 1e16
 
 static Vec2d gravity(int soi, Vec2d r) {
     double R = v2d_len(r);
@@ -131,6 +133,12 @@ static int before_hit(const Craft *c, const RemotePose *p) {
     return v2d_len(v2d_sub(c->netV1, c->netV0)) > HOLD_DV && d0 < d1;
 }
 
+// A guess that is finite and inside what a world can hold: a pose that predicts anything else is not applied.
+static int sane_guess(Vec2d r, Vec2d v, double rot) {
+    return isfinite(r.x) && isfinite(r.y) && isfinite(v.x) && isfinite(v.y) && isfinite(rot) &&
+           fabs(r.x) <= POSE_MAX_R && fabs(r.y) <= POSE_MAX_R && fabs(v.x) <= POSE_MAX_V && fabs(v.y) <= POSE_MAX_V;
+}
+
 int remote_pose(World *w, int ci, const RemotePose *p) {
     Craft *c = &w->crafts[ci];
     Vec2d r, v, at, e;
@@ -144,6 +152,7 @@ int remote_pose(World *w, int ci, const RemotePose *p) {
         if (t < c->netHold || before_hit(c, p)) return 0;
     }
     remote_predict(p, t, &r, &v, &rot);
+    if (!sane_guess(r, v, rot)) return 0;
     at = v2d_add(body_pos(p->soi, t), r);
     e = v2d_sub(c->pos, at);
     if (c->soi != p->soi || v2d_len(e) > REMOTE_SNAP || c->netT == 0.0 || still || p->rails) {

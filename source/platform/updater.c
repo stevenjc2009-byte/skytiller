@@ -19,10 +19,15 @@
 #define STACK 0x20000
 #define SOC_BYTES 0x100000
 #define FEED_MAX 2048
+#define CHECK_TRIES 3
+#define INSTALL_TRIES 4
+#define RETRY_WAIT_MS 1500
+#define SHUTDOWN_WAIT_MS 2000           // updater_shutdown never waits longer than this for the thread
 
 static LightLock s_lock = 1;            // guards s_state, s_err, s_info, s_got
 static int s_state;
 static char s_err[96];
+static char s_code[24];                 // "E56 H0": curl code + HTTP status of the failure, "" = none
 static UpdInfo s_info;
 static uint32_t s_got;
 static volatile bool s_stop, s_threadDone;
@@ -37,6 +42,8 @@ typedef struct {
     mbedtls_sha256_context sha;
     uint32_t got, want;
     const char *why;                    // my own reason for stopping the transfer
+    int curl;                           // CURLcode of the last transfer (0 = ok)
+    long http;                          // HTTP status of the last transfer (0 = none)
 } Job;
 
 static void set(int state, const char *err)
@@ -107,6 +114,9 @@ static const char *fetch(const char *url, Job *j, const struct curl_blob *ca, cu
     const char *proto = test ? "http" : "https";
     long http = 0;
     CURLcode c;
+    j->curl = 0;
+    j->http = 0;
+    j->why = NULL;
     if (!h) return "OUT OF MEMORY";
     curl_easy_setopt(h, CURLOPT_URL, url);
     curl_easy_setopt(h, CURLOPT_USERAGENT, "Skytiller/" GAME_VERSION);
@@ -130,9 +140,29 @@ static const char *fetch(const char *url, Job *j, const struct curl_blob *ca, cu
     c = curl_easy_perform(h);
     curl_easy_getinfo(h, CURLINFO_RESPONSE_CODE, &http);
     curl_easy_cleanup(h);
+    j->curl = (int)c;
+    j->http = http;
     if (c == CURLE_OK) return NULL;
-    log_printf("updater: curl %d http %ld", (int)c, http);
+    log_printf("updater: curl %d (%s) http %ld", (int)c, curl_easy_strerror(c), http);
     return j->why ? j->why : words(c, http);
+}
+
+// Shown on the failure screen: what libcurl and the server said, e.g. "E56 H0". NULL = forget it.
+static void note_code(const Job *j)
+{
+    LightLock_Lock(&s_lock);
+    if (!j || j->curl == (int)CURLE_ABORTED_BY_CALLBACK) s_code[0] = 0;       // none, or the player's own cancel
+    else snprintf(s_code, sizeof s_code, "E%d H%ld", j->curl, j->http);
+    LightLock_Unlock(&s_lock);
+    if (j) log_printf("updater: failed E%d H%ld", j->curl, j->http);
+}
+
+// A pause between two tries that the CANCEL button can end. true = cancelled.
+static bool retry_wait(void)
+{
+    int i;
+    for (i = 0; i < RETRY_WAIT_MS / 100 && !s_stop; i++) svcSleepThread(100 * 1000000LL);
+    return s_stop;
 }
 
 static const char *do_check(const struct curl_blob *ca, UpdInfo *u)
@@ -140,11 +170,19 @@ static const char *do_check(const struct curl_blob *ca, UpdInfo *u)
     Job j;
     char url[192];
     const char *e;
+    int tries;
     memset(&j, 0, sizeof j);
     j.buf = (char *)malloc(FEED_MAX);
     if (!j.buf) return "OUT OF MEMORY";
     snprintf(url, sizeof url, "%s/releases/latest/download/update.txt", s_base);
-    e = fetch(url, &j, ca, on_feed);
+    for (tries = 1;; tries++) {
+        j.n = 0;
+        e = fetch(url, &j, ca, on_feed);
+        note_code(e ? &j : NULL);
+        if (!e || tries >= CHECK_TRIES || !upd_transient(j.curl, j.http)) break;
+        log_printf("updater: check try %d failed, trying again", tries);
+        if (retry_wait()) { e = "CANCELLED"; break; }
+    }
     if (!e && upd_parse(u, j.buf, j.n) < 0) e = "BAD ANSWER FROM GITHUB";
     free(j.buf);
     return e;
@@ -156,18 +194,33 @@ static const char *do_install(const struct curl_blob *ca, const UpdInfo *u)
     char url[192];
     unsigned char sum[32];
     const char *e;
+    int tries;
     memset(&j, 0, sizeof j);
     if (upd_url(url, sizeof url, s_base, u) < 0) return "BAD ANSWER FROM GITHUB";
-    e = updcia_start(&j.cia);
-    if (e) return e;
     j.want = u->size;
-    mbedtls_sha256_init(&j.sha);
-    mbedtls_sha256_starts_ret(&j.sha, 0);
-    e = fetch(url, &j, ca, on_cia);
-    mbedtls_sha256_finish_ret(&j.sha, sum);
-    mbedtls_sha256_free(&j.sha);
-    if (!e && (j.got != u->size || memcmp(sum, u->sha, sizeof sum) != 0)) e = "THE DOWNLOAD IS DAMAGED - TRY AGAIN";
-    if (e) { updcia_cancel(j.cia); return e; }
+    for (tries = 1;; tries++) {
+        e = updcia_start(&j.cia);
+        if (e) return e;
+        j.got = 0;
+        LightLock_Lock(&s_lock);
+        s_got = 0;
+        LightLock_Unlock(&s_lock);
+        mbedtls_sha256_init(&j.sha);
+        mbedtls_sha256_starts_ret(&j.sha, 0);
+        e = fetch(url, &j, ca, on_cia);
+        mbedtls_sha256_finish_ret(&j.sha, sum);
+        mbedtls_sha256_free(&j.sha);
+        note_code(e ? &j : NULL);
+        if (!e) break;
+        updcia_cancel(j.cia);               // a half-written install cannot resume: start a new one
+        if (tries >= INSTALL_TRIES || j.why || !upd_transient(j.curl, j.http)) return e;
+        log_printf("updater: download try %d failed, trying again", tries);
+        if (retry_wait()) return "CANCELLED";
+    }
+    if (j.got != u->size || memcmp(sum, u->sha, sizeof sum) != 0) {
+        updcia_cancel(j.cia);
+        return "THE DOWNLOAD IS DAMAGED - TRY AGAIN";
+    }
     set(UPD_FINISHING, NULL);
     return updcia_finish(j.cia);
 }
@@ -240,6 +293,7 @@ static void start(bool install)
     s_threadDone = false;
     s_install = install;
     s_got = 0;
+    s_code[0] = 0;
     if (!install) memset(&s_info, 0, sizeof s_info);    // no thread runs here: what was found before is out of date
     set(install ? UPD_LOADING : UPD_CHECKING, NULL);
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
@@ -277,20 +331,43 @@ void updater_frame(void)
     s_thread = NULL;
 }
 
+// The thread sees s_stop in curl's progress callback, but not while the resolver is inside a DNS lookup
+// (that call has no way to be interrupted and can take a minute). So the wait is bounded: a thread
+// that is still inside the lookup after SHUTDOWN_WAIT_MS is let go (detached: it frees itself when the
+// lookup returns, sees s_stop, and ends; the process may be gone by then), and libcurl is then left
+// as it is, since that thread still uses it.
 void updater_shutdown(void)
 {
+    bool orphan = false;
     s_stop = true;
     if (s_thread) {
-        threadJoin(s_thread, U64_MAX);
-        threadFree(s_thread);
+        int i;
+        for (i = 0; i < SHUTDOWN_WAIT_MS / 20 && !s_threadDone; i++) svcSleepThread(20 * 1000000LL);
+        if (s_threadDone) {                     // set last by the thread: this join is a moment
+            threadJoin(s_thread, U64_MAX);
+            threadFree(s_thread);
+        } else {
+            log_printf("updater: exit while the thread is still in a lookup, not waiting for it");
+            threadDetach(s_thread);
+            orphan = true;
+        }
         s_thread = NULL;
     }
-    if (s_curl) curl_global_cleanup();
+    if (s_curl && !orphan) curl_global_cleanup();
     s_curl = false;
 }
 
 bool updater_busy(void) { return s_thread != NULL; }
-const UpdInfo *updater_info(void) { return &s_info; }
+// A copy taken under the lock: the check thread writes s_info (~170 bytes) just before it sets
+// UPD_FOUND, and update_scene draws it in every state, so a read of s_info itself could be torn.
+const UpdInfo *updater_info(void)
+{
+    static UpdInfo view;
+    LightLock_Lock(&s_lock);
+    view = s_info;
+    LightLock_Unlock(&s_lock);
+    return &view;
+}
 
 float updater_progress(void)
 {
@@ -301,6 +378,7 @@ float updater_progress(void)
 }
 
 const char *updater_error(void) { return s_err; }
+const char *updater_error_code(void) { return s_code; }
 void updater_restart(void) { s_restart = true; }
 bool updater_restart_wanted(void) { return s_restart; }
 void updater_set_base(const char *base) { snprintf(s_base, sizeof s_base, "%s", base); }

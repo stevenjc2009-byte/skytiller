@@ -8,7 +8,7 @@
 #include "net/net_buf.h"
 
 #define NET_MARK_BYTES 21        // u8 body, u32 uid, f64 x, f64 y; from the relay a u8 player comes first
-#define NET_MARK_MS 6000         // how long a mark is shown (real time)
+#define NET_MARK_MS 6000         // how long a new mark flashes (real time); since 4 it stays until cleared
 #define NET_MARK_REST_MS 1000    // between two marks of one player
 #define NET_MARK_FAR 1e13        // m: nothing in the system is further out
 #define NET_MARK_BODIES 18       // BODY_COUNT (sim/bodies.h, not in the server); a test compares them

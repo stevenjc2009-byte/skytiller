@@ -29,8 +29,10 @@ void netgame_scene(int scene);        // NET_SCENE_*
 
 // ---- questions (0 / -1 / false when no session runs) ----
 NetSync *netgame_sync(void);          // NULL = no session
+uint32_t netgame_serial(void);        // which session netgame_sync() is: 1, 2, ... (an address can repeat, this never)
 int netgame_is_remote(const Craft *c);     // 1 = another player's craft
 int netgame_pad(void);                // my launch pad index, 0 alone
+int netgame_berth(void);              // the berth (0..4, sim/launchsite.h) my launch site is on; -1 = no site (not joined)
 int netgame_engines_locked(void);
 
 #endif

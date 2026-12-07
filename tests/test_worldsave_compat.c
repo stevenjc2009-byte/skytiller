@@ -12,6 +12,8 @@
 #include "worldsave_fixture.h"
 #include "../source/game/worldsave_fmt.h"
 #include "../source/sim/goals.h"
+#include "../source/sim/part_flip.h"
+#include "../source/game/worldsave_int.h"
 
 static unsigned char *read_fixture(const char *path, size_t *n) {
     FILE *f = fopen(path, "rb");
@@ -36,6 +38,15 @@ static void want_old_defaults(Craft *c) {
         if (c->parts[i].def <= 2) c->parts[i].fuel = ecMax[c->parts[i].def];
 }
 
+// Since world save v10 the loader clears the stack-part flips of older files (they were left-right mirrors), so the
+// expectation gets the same clearing (side / shell flips stay). A v1 file goes through the raw-struct decoder
+// (worldsave_v1.c); wsio_upgrade clears its stack flips the same way (every version 1..9, none from 10).
+static void want_flips_cleared(World *w, Craft *bp, int ver) {
+    if (!flip_legacy_clear(FLIPSRC_WORLD, ver)) return;
+    for (int k = 0; k < WORLD_MAX_CRAFTS; k++) flip_clear_stack(&w->crafts[k]);
+    flip_clear_stack(bp);
+}
+
 // Every byte of the decoded World / blueprint equals the fixture content.
 static void check_fixture_file(const char *path) {
     static World want, got; static Craft wbp, gbp;
@@ -47,6 +58,7 @@ static void check_fixture_file(const char *path) {
     wsfix_fill(&want, &wbp);
     for (int k = 0; k < WORLD_MAX_CRAFTS; k++) want_old_defaults(&want.crafts[k]);
     want_old_defaults(&wbp);
+    want_flips_cleared(&want, &wbp, buf[4]);
     memset(&got, 0x5A, sizeof got);
     memset(&gbp, 0x5A, sizeof gbp);
     CHECK(wsfmt_peek(buf, n, desc, sizeof desc) == WSF_OK);
@@ -84,6 +96,7 @@ TEST(worldsave_v3_fixture_loads_identical) {
     if (!buf) return;
     CHECK(buf[4] == 3);
     wsfix_fill_v3(&want, &wbp);
+    want_flips_cleared(&want, &wbp, buf[4]);
     memset(&got, 0x5A, sizeof got);
     memset(&gbp, 0x5A, sizeof gbp);
     CHECK(wsfmt_decode(buf, n, &got, &gbp, name) == WSF_OK);
@@ -305,4 +318,31 @@ TEST(worldsave_goals_junk_bits_masked) {
     CHECK(wsfmt_decode(buf, n, &got, &gbp, name) == WSF_OK);
     CHECK(got.goals[BODY_SUN] == 0x01 && got.goals[BODY_EARTH] == (0xF9 & ~(1 << GOAL_RETURN)));
     free(buf);
+}
+
+// A version-1 world (raw structs, worldsave_v1.c) clears the old left-right stack flips in wsio_upgrade, like the
+// field-by-field path does in io_part: a stack part loses it, a side part keeps it (it is the side it sits on), and
+// the flying half of a pre-v4 fairing (PS_HALF, still its base def then) keeps it too. Version 10 data is left alone.
+TEST(worldsave_v1_upgrade_clears_stack_flips_keeps_side_and_halves) {
+    static World w; static Craft bp;
+    int vers[2] = { 1, 10 };   // 2..9 are cleared on read (io_part), not here
+    for (int v = 0; v < 2; v++) {
+        memset(&w, 0, sizeof w);
+        memset(&bp, 0, sizeof bp);
+        for (int k = 0; k < 2; k++) {
+            Craft *c = k ? &bp : &w.crafts[0];
+            c->nparts = 3;
+            c->parts[0].def = P_TANK_2x4;  c->parts[0].flip = 1;                       // stack part
+            c->parts[1].def = P_TANK_2x4;  c->parts[1].flip = 1; c->parts[1].state = PS_HALF;   // flying half: keeps it
+            c->parts[2].def = P_FIN;       c->parts[2].flip = 1;                       // side part: the side it sits on
+        }
+        wsio_upgrade(&bp, &w, vers[v]);
+        for (int k = 0; k < 2; k++) {
+            Craft *c = k ? &bp : &w.crafts[0];
+            int old = vers[v] < 10;
+            CHECK_MSG(c->parts[0].flip == (old ? 0 : 1), "ver %d: stack flip %d", vers[v], c->parts[0].flip);
+            CHECK_MSG(c->parts[1].flip == 1, "ver %d: PS_HALF flip %d", vers[v], c->parts[1].flip);
+            CHECK_MSG(c->parts[2].flip == 1, "ver %d: side flip %d", vers[v], c->parts[2].flip);
+        }
+    }
 }

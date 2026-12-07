@@ -6,7 +6,7 @@
 
 #include "../sim/world.h"
 
-// Distance: "850 m", "12.4 km", "1840 km", "4.21 Gm". Negative values keep the sign.
+// Distance: "850 m", "12.4 km", "1840 km", "4.21 Gm", "1.50 Tm" (never over 9 characters). Negative values keep the sign.
 void ffmt_dist(char *buf, int n, double m);
 // Speed: "85 m/s", "1.72 km/s". sign != 0 => always print + or - ("+12 m/s").
 void ffmt_speed(char *buf, int n, double v, int sign);

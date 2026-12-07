@@ -4,6 +4,7 @@
 #include "blueprint.h"
 #include "simint.h"
 #include "part_profile.h"
+#include "part_flip.h"
 
 // The part's drawn silhouette (generated from its sprite by tools/gen_art.py), cached per part.
 static const PartProfile *bp_profile(int pdef) {
@@ -52,10 +53,11 @@ float blueprint_side_hw(int pdef, float off, float h) {
     return (float)best / (2.0f * (float)PART_PROFILE_PPM);
 }
 
-// Side half-width of the parent part P: a resized tank is a plain cylinder of its own width.
+// Side half-width of the parent part P: a resized tank is a plain cylinder of its own width; a part turned
+// upside down (part_flip.h) has its silhouette mirrored about the middle (a flipped adapter = its flare).
 float blueprint_part_side_hw(const Part *P, float off, float h) {
     if (P->sizeW > 0.0f || P->sizeH > 0.0f) return part_w(P) * 0.5f;
-    return blueprint_side_hw(P->def, off, h);
+    return blueprint_side_hw(P->def, part_vflip(P) ? -off : off, h);
 }
 
 // A landing leg is one big piece hung from its hinge: slide it up or down until the whole hub is on the

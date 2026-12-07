@@ -1,6 +1,7 @@
 // builder_paint.c - PAINT mode (NEW-9): the PAINT button in the view's top-left corner swaps the
-// part list for the paints. Tap a part in the view, then a colour; SOLID paints the whole part,
-// STRIPE a band across it. With symmetry on the mirror twin gets the same. UNDO takes it back.
+// part list for the paints. Tap a part in the view, then a colour; SOLID paints the whole hull,
+// STRIPE a band across it, and tanks / fairing shells also have the four patterns of the bottom row
+// (paint.h). With symmetry on the mirror twin gets the same. UNDO takes it back.
 #include "builder.h"
 #include "game.h"
 #include "../core/uiopt.h"
@@ -15,7 +16,7 @@
 #define SW_Y 32.0f
 
 static int s_on;
-static int s_stripe;   // SOLID / STRIPE for the next colour on a part that has none
+static int s_pat;   // the pattern (paint.h PAT_*) for the next colour on a part that has none
 
 int bld_paint_mode(void) { return s_on; }
 
@@ -53,7 +54,18 @@ static Part *sel_part(void) {
     return g_bld.sel >= 0 && g_bld.sel < bp->nparts ? &bp->parts[g_bld.sel] : NULL;
 }
 
-static int stripe_now(const Part *p) { return p && p->paint ? paint_stripe(p->paint) : s_stripe; }
+// PAT_SPLIT.. have a row of their own under DONE.
+#define PAT_BTNS (PAINT_PATTERNS - PAT_SPLIT)   // 4 = SPLIT, CHECKER, SIDES, PATCHES
+
+static void pattern_rect(int k, float *x, float *y) {
+    *x = bl_left_x() + 2.0f + (float)k * 32.0f;
+    *y = 172.0f;
+}
+
+static int pattern_now(const Part *p) { return p && p->paint ? paint_pattern(p->paint) : s_pat; }
+
+// The pattern the part would get: the chosen one if its kind can wear it, else solid.
+static int pattern_for(const Part *p, int pat) { return paint_pattern_for_kind(g_parts[p->def].kind, pat) ? pat : PAT_SOLID; }
 
 static void apply(uint8_t v) {
     Craft *bp = &g_game.blueprint;
@@ -83,13 +95,20 @@ void bld_paint_update(void) {
     if (!p) return;
     for (int k = 0; k <= PAINT_COLORS; k++) {
         swatch_rect(k, &x, &y);
-        if (ui_tap(x, y, 30.0f, 28.0f)) apply((uint8_t)(k ? k | (stripe_now(p) ? PAINT_STRIPE : 0) : 0));
+        if (ui_tap(x, y, 30.0f, 28.0f)) apply(k ? paint_make(k, pattern_for(p, pattern_now(p))) : 0);
     }
     for (int k = 0; k < 2; k++) {
         mode_rect(k, &x, &y, &w, &h);
         if (!ui_tap(x, y, w, h)) continue;
-        s_stripe = k;
-        if (p->paint) apply((uint8_t)(paint_color(p->paint) | (k ? PAINT_STRIPE : 0)));
+        s_pat = k;
+        if (p->paint) apply(paint_make(paint_color(p->paint), k));
+    }
+    for (int k = 0; k < PAT_BTNS; k++) {
+        int pat = PAT_SPLIT + k;
+        pattern_rect(k, &x, &y);
+        if (!ui_tap(x, y, 30.0f, 28.0f) || !paint_pattern_for_kind(g_parts[p->def].kind, pat)) continue;
+        s_pat = pat;
+        if (p->paint) apply(paint_make(paint_color(p->paint), pat));
     }
 }
 
@@ -110,7 +129,7 @@ void bld_paint_draw_panel(void) {
     if (!p) font_draw(mid, 19.0f, 1.0f, UI_TEXT, FONT_CENTER, "TAP A PART");
     else if (!p->paint) font_draw(mid, 19.0f, 1.0f, UI_TEXT, FONT_CENTER, "NOT PAINTED");
     else font_drawf(mid, 19.0f, 1.0f, UI_TEXT, FONT_CENTER, "%s %s", paint_name(paint_color(p->paint)),
-                    paint_stripe(p->paint) ? "STRIPE" : "SOLID");
+                    paint_pattern_name(paint_pattern(p->paint)));
     for (int k = 0; k <= PAINT_COLORS; k++) {
         int c[3], on = p && paint_color(p->paint) == k;
         swatch_rect(k, &x, &y);
@@ -126,8 +145,33 @@ void bld_paint_draw_panel(void) {
     }
     for (int k = 0; k < 3; k++) {
         static const char *const lab[3] = { "SOLID", "STRIPE", "DONE" };
-        int flags = k == 2 ? 0 : !p ? UI_DISABLED : stripe_now(p) == k ? UI_ON : 0;
+        int flags = k == 2 ? 0 : !p ? UI_DISABLED : pattern_now(p) == k ? UI_ON : 0;
         mode_rect(k, &x, &y, &w, &h);
         bld_icon_button(x, y, w, h, -1, lab[k], flags);
+    }
+    // The patterns (tanks and shells): each button is the pattern drawn small, in the part's colour.
+    {
+        int col = p && p->paint ? paint_color(p->paint) : 1, dark[3], hull[3];
+        paint_rgb((uint8_t)col, 0.0f, hull);
+        paint_dark_rgb(dark);
+        font_draw(mid, 164.0f, 1.0f, UI_DIM, FONT_CENTER, "TANK / SHELL");
+        for (int k = 0; k < PAT_BTNS; k++) {
+            PaintRect r[PAINT_RECTS_MAX];
+            int pat = PAT_SPLIT + k, n = paint_pattern_rects(pat, r), can = p && paint_pattern_for_kind(g_parts[p->def].kind, pat);
+            pattern_rect(k, &x, &y);
+            draw_panel(x, y, 30.0f, 28.0f, can ? UI_PANEL_FILL : RGB(24, 27, 33), UI_PANEL_EDGE);
+            for (int i = 0; i < n; i++) {
+                const int *c = r[i].slot == PAINT_SLOT_COLOR ? hull : dark;
+                uint32_t fill = r[i].slot == PAINT_SLOT_BARE ? RGB(210, 214, 220)
+                                                             : RGB((uint32_t)c[0], (uint32_t)c[1], (uint32_t)c[2]);
+                if (!can) fill = RGB(((fill & 255) >> 2) + 20, (((fill >> 8) & 255) >> 2) + 20, (((fill >> 16) & 255) >> 2) + 22);
+                draw_rect(x + 4.0f + r[i].u0 * 22.0f, y + 3.0f + r[i].v0 * 22.0f, (r[i].u1 - r[i].u0) * 22.0f,
+                          (r[i].v1 - r[i].v0) * 22.0f, fill);
+            }
+            if (can && pattern_now(p) == pat) {
+                draw_rect_outline(x - 1.0f, y - 1.0f, 32.0f, 30.0f, 2.0f, UI_ACCENT);
+                draw_rect_outline(x + 1.0f, y + 1.0f, 28.0f, 26.0f, 1.0f, RGB(10, 12, 16));
+            }
+        }
     }
 }

@@ -10,9 +10,10 @@
 #include "../platform/timing.h"
 #include "../core/limits.h"
 
-static const char *s_names[SHEET_COUNT] = { "parts", "fx", "ui", "font" };
+static const char *s_names[SHEET_COUNT] = { "parts", "fx", "ui", "font", "pmask" };
 static C2D_SpriteSheet s_sheets[SHEET_COUNT];
 static C2D_SpriteSheet s_parts_hi[SPR_PARTS_HI_SHEETS], s_fx_hi;   // same art, twice the pixels
+static C2D_SpriteSheet s_mask_hi[SPR_MASK_HI_SHEETS];                // the paint masks, twice the pixels
 static C3D_RenderTarget *s_top, *s_bot;
 static u32 s_clear_top = 0xFF000000, s_clear_bot = 0xFF000000;
 
@@ -72,6 +73,11 @@ bool gfx_init(void)
         snprintf(path, sizeof path, "romfs:/gfx/partsh%d.t3x", i);
         s_parts_hi[i] = load_sharp(path, g_spr_parts_hi[i + 1] - g_spr_parts_hi[i]);
     }
+    for (int i = 0; i < SPR_MASK_HI_SHEETS; i++) {
+        char path[64];
+        snprintf(path, sizeof path, "romfs:/gfx/pmaskh%d.t3x", i);
+        s_mask_hi[i] = load_sharp(path, g_spr_mask_hi[i + 1] - g_spr_mask_hi[i]);
+    }
     {
         int n = 0;
         for (int i = 0; i < SPR_FX_COUNT; i++) n += g_spr_fx_hi[i] >= 0;
@@ -92,6 +98,10 @@ void gfx_exit(void)
         if (s_parts_hi[i]) C2D_SpriteSheetFree(s_parts_hi[i]);
         s_parts_hi[i] = NULL;
     }
+    for (int i = 0; i < SPR_MASK_HI_SHEETS; i++) {
+        if (s_mask_hi[i]) C2D_SpriteSheetFree(s_mask_hi[i]);
+        s_mask_hi[i] = NULL;
+    }
     if (s_fx_hi) C2D_SpriteSheetFree(s_fx_hi);
     s_fx_hi = NULL;
     C2D_Fini();
@@ -110,6 +120,14 @@ bool gfx_sharp_image(SheetId id, int idx, C2D_Image *out)
             if (idx < g_spr_parts_hi[k + 1]) {
                 if (!s_parts_hi[k]) return false;
                 *out = C2D_SpriteSheetGetImage(s_parts_hi[k], (size_t)(idx - g_spr_parts_hi[k]));
+                return true;
+            }
+    }
+    if (id == SHEET_PMASK && idx >= 0 && idx < SPR_MASK_COUNT) {
+        for (int k = 0; k < SPR_MASK_HI_SHEETS; k++)
+            if (idx < g_spr_mask_hi[k + 1]) {
+                if (!s_mask_hi[k]) return false;
+                *out = C2D_SpriteSheetGetImage(s_mask_hi[k], (size_t)(idx - g_spr_mask_hi[k]));
                 return true;
             }
     }
@@ -162,7 +180,24 @@ void gfx_frame_begin(void)
 
 void gfx_begin_top(void) { C2D_SceneBegin(s_top); }
 void gfx_begin_bottom(void) { C2D_SceneBegin(s_bot); }
-void gfx_frame_end(void) { C3D_FrameEnd(0); }
+// GPU command buffer words used by the biggest frame so far (a full buffer crashes; draw_reserve
+// stops draws short of it). Logged when a frame sets a new record 5 % of the buffer above the last log.
+static void cmdbuf_peak_poll(void)
+{
+    static unsigned s_peak, s_logged;
+    unsigned used = (unsigned)gpuCmdBufOffset, size = (unsigned)gpuCmdBufSize;
+    if (used > s_peak) s_peak = used;
+    if (s_peak >= s_logged + size / 20) {
+        s_logged = s_peak;
+        log_printf("limit: gpu command buffer peak %u of %u words", s_peak, size);
+    }
+}
+
+void gfx_frame_end(void)
+{
+    cmdbuf_peak_poll();
+    C3D_FrameEnd(0);
+}
 
 C3D_RenderTarget *gfx_target_top(void) { return s_top; }
 C3D_RenderTarget *gfx_target_bottom(void) { return s_bot; }

@@ -1,0 +1,10 @@
+showFps 0
+fpsMode 60
+invertRotate 0
+debugMenu 0
+soundVol 10
+musicVol 0
+noShake 0
+leftHand 0
+bigText 0
+dimPanels 0

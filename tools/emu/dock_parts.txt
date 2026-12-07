@@ -5,7 +5,7 @@ cmd scene builder
 wait 20
 cmd bp_clear
 wait 4
-touch 115 11
+touch 91 11
 wait 6
 shot dp_coupling_1
 drag 66 190 66 120 12

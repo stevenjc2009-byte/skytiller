@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include "mapview_int.h"
+#include "mapview_btns.h"
 #include "flight.h"
 #include "flight_ap.h"
 #include "netgame.h"
@@ -12,6 +13,7 @@
 #include "netteam.h"
 #include "../core/uiopt.h"
 #include "../gfx/draw.h"
+#include "../gfx/sprites.h"
 #include "../platform/input.h"
 #include "../ui/ui.h"
 
@@ -19,14 +21,8 @@
 #define TAP_MOVE 5            // px a finger may wander and still tap
 
 enum { OWN_NONE, OWN_POPUP, OWN_LIST, OWN_BUTTON, OWN_GIZMO, OWN_MAP, OWN_PLAN };
-enum { B_CRAFTS, B_BODIES, B_FOCUS, B_AUTO, B_CLOSE, B_PREV, B_NEXT, B_DOCK, B_DEL, B_WARP, B_LAND, B_TEAM, B_MARK, B_COUNT };
-static const float k_btn[B_COUNT][4] = {
-    { 4, 218, 48, 20 }, { 54, 218, 48, 20 }, { 104, 218, 76, 20 }, { 182, 218, 86, 20 }, { 270, 218, 46, 20 },
-    { 4, 194, 52, 20 }, { 58, 194, 52, 20 }, { 270, 194, 46, 20 }, { 4, 194, 106, 20 }, { 114, 194, 152, 20 },
-    { 230, 170, 86, 20 },
-    { 270, 28, 46, 22 }, { 270, 54, 46, 22 },
-};
 static int s_own, s_lx, s_ly, s_moved, s_pick;
+static int s_zhold, s_zdir;   // frames a finger has been on a ZOOM button, and which one
 
 // k_btn is the right-handed layout; LEFT-HANDED mirrors it. All x uses go through here.
 static float btn_x(int b) { return uiopt_mx(k_btn[b][0], k_btn[b][2]); }
@@ -55,6 +51,8 @@ static int shown(const World *w, int b) {
                !mv_gizmo_over(w, btn_x(B_LAND), k_btn[B_LAND][1], btn_x1(B_LAND), MV_BAR_Y);
     if (b == B_TEAM || b == B_MARK)   // multiplayer only
         return netgame_joined() && !mv_gizmo_over(w, btn_x(b), k_btn[b][1], btn_x1(b), k_btn[b][1] + k_btn[b][3]);
+    if (b == B_ZOUT || b == B_ZIN)
+        return !mv_gizmo_over(w, btn_x(b), k_btn[b][1], btn_x1(b), k_btn[b][1] + k_btn[b][3]);
     return 1;
 }
 
@@ -116,8 +114,22 @@ static void buttons(World *w) {
     if (tap(w, B_WARP)) netteam_warp();
     if (tap(w, B_LAND)) mv_nav_land_tap();
     if (tap(w, B_TEAM)) { mv_mark_arm(0); netteam_show(NTM_MAIN); }
-    if (tap(w, B_MARK)) { mv_list_set(MV_LIST_NONE); mv_mark_arm(!mv_mark_armed()); }
+    if (tap(w, B_MARK)) { mv_list_set(MV_LIST_NONE); mv_mark_press(); }
     if (tap(w, B_CLOSE)) flight_act_map();
+}
+
+// A finger on a ZOOM button zooms: a step at once, then steadily (the same zoom and limits as L / R).
+static void zoom_buttons(World *w, float dt) {
+    int tx = input_touch_x(), ty = input_touch_y(), dir = 0;
+    if (s_own == OWN_BUTTON && (input_touch_down() || input_touch_held())) {
+        if (in_btn(w, B_ZIN, tx, ty)) dir = 1;
+        else if (in_btn(w, B_ZOUT, tx, ty)) dir = -1;
+    }
+    if (dir != s_zdir) s_zhold = 0;
+    s_zdir = dir;
+    if (dir == 0) return;
+    s_zhold++;
+    mv_zoom(w, mvz_factor(s_zhold, dt, dir));
 }
 
 // B backs out of one thing: MARK, the warp, the DOCK panel, the pop-up, the list, the handles, NAVIGATE TO.
@@ -138,6 +150,7 @@ void mv_panel_update(World *w, float dt) {
     int tx = input_touch_x(), ty = input_touch_y();
     mv_nav_update(w);
     mv_node_update(w);
+    mv_mark_update();
     if (netteam_page()) {   // the TEAM page has the whole screen
         s_own = OWN_NONE;
         if (input_pressed(KEY_B)) netteam_show(NTM_CLOSED);
@@ -171,6 +184,7 @@ void mv_panel_update(World *w, float dt) {
         mv_plan_select(s_pick);
     }
     buttons(w);
+    zoom_buttons(w, dt);
     if (!input_touch_held()) s_own = OWN_NONE;
 }
 
@@ -187,7 +201,13 @@ void mv_panel_block(const World *w) {
         mv_label_block(btn_x(B_LAND), k_btn[B_LAND][1], btn_x1(B_LAND), MV_BAR_Y);
     for (int b = B_TEAM; b <= B_MARK; b++)
         if (shown(w, b)) mv_label_block(btn_x(b), k_btn[b][1], btn_x1(b), k_btn[b][1] + k_btn[b][3]);
+    for (int b = B_ZOUT; b <= B_ZIN; b++)
+        if (shown(w, b)) mv_label_block(btn_x(b), k_btn[b][1], btn_x1(b), k_btn[b][1] + k_btn[b][3]);
     mv_mark_block();
+}
+
+static void icon_button(const World *w, int b, int icon) {
+    if (shown(w, b)) ui_button(btn_x(b), k_btn[b][1], k_btn[b][2], k_btn[b][3], icon, NULL, 0);
 }
 
 static void button(const World *w, int b, const char *lab, int flags) {
@@ -214,5 +234,7 @@ void mv_panel_draw(const World *w) {
     button(w, B_DOCK, "DOCK", flight_ap_dock() ? UI_ON : 0);
     button(w, B_LAND, flight_ap_land() ? "LANDING" : "LAND HERE", flight_ap_land() ? UI_ON : 0);
     button(w, B_TEAM, "TEAM", 0);
-    button(w, B_MARK, "MARK", mv_mark_armed() ? UI_ON : 0);
+    button(w, B_MARK, "MARK", mv_mark_lit() ? UI_ON : 0);
+    icon_button(w, B_ZOUT, SPR_UI_ZOOM_OUT);
+    icon_button(w, B_ZIN, SPR_UI_ZOOM_IN);
 }

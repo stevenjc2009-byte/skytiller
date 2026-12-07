@@ -33,6 +33,7 @@ static int s_job, s_seq, s_busy, s_doneSeq;   // s_busy / s_doneSeq: written by 
 static int s_want, s_wantJob;                 // main: job waited for (seq), job to post
 static int s_rc, s_readCode;                  // job result; scan: some code was read
 static Craft s_in, s_out;                     // encode input, scan output
+static BpqrFit s_fit;                         // why the last encode made no code
 static QrCode s_code;                         // the last code made (share; qr_inject)
 static int s_codeOk, s_injectHold, s_fresh;   // fresh: s_cam not read yet
 static uint8_t s_cam[QRCAM_W * QRCAM_H];      // newest picture (main thread)
@@ -55,6 +56,7 @@ static void run_job(int job) {
         if (bpqr_make_code(&s_in, NULL, 13, &s_code) == 0) s_rc = 3;
         else if (bpqr_make_code(&s_in, NULL, 23, &s_code) == 0) s_rc = 2;
         if (s_rc > 0 && 236 / (s_code.size + 8) > s_rc) s_rc = 236 / (s_code.size + 8);   // small codes fill the screen too
+        if (s_rc == 0) bpqr_fit(&s_in, NULL, 23, &s_fit);
     } else if (job == JOB_SCAN) {
         int len = 0;
         s_readCode = qr_scan_work_size(QRCAM_W, QRCAM_H) <= WORK_BYTES &&
@@ -127,6 +129,9 @@ static void finish_job(void) {
     if (job == JOB_ENCODE && g_bqr.view == QV_SHARE) {
         g_bqr.making = 0;
         g_bqr.ms = s_rc;
+        g_bqr.failWhy = s_rc > 0 ? 0 : s_fit.reason;
+        g_bqr.failChars = s_fit.chars;
+        g_bqr.failMax = s_fit.maxChars;
         s_codeOk = s_rc > 0;
         if (s_codeOk) {
             g_bqr.ver = s_code.ver;
@@ -135,6 +140,8 @@ static void finish_job(void) {
         }
         log_printf("qr: share %s v%d ecl %d, %d px a module", s_codeOk ? "ok" : "FAILED", s_code.ver,
                    s_code.ecl, s_rc);
+        if (!s_codeOk) log_printf("qr: share refused, reason %d: %d bytes, %d characters, one code holds %d", s_fit.reason,
+                                  s_fit.bytes, s_fit.chars, s_fit.maxChars);
     } else if (job == JOB_SCAN && g_bqr.view == QV_SCAN) {
         if (s_rc == 0) {
             g_bqr.found = s_out;
@@ -248,7 +255,7 @@ static int tap_modal(int k) {
 }
 
 static void update_pick(void) {
-    if (input_pressed(KEY_B) || tap_modal(6)) {
+    if (input_pressed(KEY_B) || tap_modal(BLD_MODAL_NO)) {
         bld_qr_close();
         return;
     }
@@ -283,10 +290,10 @@ int bld_qr_update(float dt) {
     if (g_bqr.noteT > 0.0f) g_bqr.noteT -= dt;
     switch (g_bqr.view) {
     case QV_SHARE:
-        if (input_pressed(KEY_B) || tap_modal(6)) bld_qr_close();
+        if (input_pressed(KEY_B) || tap_modal(BLD_MODAL_NO)) bld_qr_close();
         break;
     case QV_SCAN:
-        if (input_pressed(KEY_B) || tap_modal(6)) {
+        if (input_pressed(KEY_B) || tap_modal(BLD_MODAL_NO)) {
             bld_qr_close();
             break;
         }
@@ -299,8 +306,8 @@ int bld_qr_update(float dt) {
         break;
     case QV_PICK: update_pick(); break;
     case QV_CONFIRM:
-        if (input_pressed(KEY_A) || tap_modal(7)) import_to(g_bqr.pendSlot);
-        else if (input_pressed(KEY_B) || tap_modal(6)) g_bqr.view = QV_PICK;
+        if (input_pressed(KEY_A) || tap_modal(BLD_MODAL_YES)) import_to(g_bqr.pendSlot);
+        else if (input_pressed(KEY_B) || tap_modal(BLD_MODAL_NO)) g_bqr.view = QV_PICK;
         break;
     default: break;
     }

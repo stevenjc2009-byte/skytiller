@@ -7,6 +7,7 @@
 #include "res_int.h"
 #include "bodies.h"
 #include "simint.h"
+#include "heat.h"
 
 int res_in_pool(const Part *p, PartContent pc) {
     if (!part_alive(p) || part_content(p->def) != pc) return 0;
@@ -38,6 +39,7 @@ void res_pool_get(const Craft *c, PartContent pc, double *amt, double *cap) {
 double res_pool_add(Craft *c, PartContent pc, double delta) {
     double amt, cap, nw, held = 0.0, room = 0.0, put, after = 0.0;
     int i;
+    if (isnan(delta)) return 0.0;   // a NaN change would poison every part and the carry for good
     res_pool_get(c, pc, &amt, &cap);
     if (cap <= 0.0) { c->resCarry[pc] = 0.0; return 0.0; }
     nw = amt + delta;
@@ -158,6 +160,7 @@ int res_toggle(Craft *c, PartKind kind, char *why, int whyLen) {
         int power;
         res_pool_get(c, PC_EC, &ec, &ecMax);
         power = ec > 1e-6 || c->ecIn > 0.0f;
+        if (heat_equip_hot(c, kind)) return refuse("TOO HOT", why, whyLen, 0);   // let it cool first (heat.h)
         if (kind == PK_DRILL) {
             if (!(c->grounded || c->parked)) return refuse("DRILL NEEDS TO BE LANDED", why, whyLen, 0);
             if (res_ore_richness(c->soi) <= 0.0f) return refuse("NO ORE HERE", why, whyLen, 0);
@@ -211,7 +214,7 @@ const char *res_why(const Craft *c, PartKind kind) {
     static const char *const txt[] = { NULL, "NO POWER", "NOT LANDED", "NO ORE HERE",
                                        "ORE BINS FULL", "NO ORE BINS", "NO ORE", "TANKS FULL",
                                        "NO FUEL", "OPENING", "BATTERIES FULL", "NO GAS",
-                                       "BIT ABOVE GROUND" };
+                                       "BIT ABOVE GROUND", "TOO HOT" };
     int sh, code;
     if (kind == PK_DRILL) sh = RES_WHY_DRILL_SHIFT;
     else if (kind == PK_CONVERTER) sh = RES_WHY_CONV_SHIFT;

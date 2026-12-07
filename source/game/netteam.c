@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "netteam_int.h"
+#include "netteam_geom.h"
+#include "netteam_type.h"
 #include "builder.h"
 #include "flight.h"
 #include "flight_fmt.h"
@@ -62,8 +64,7 @@ static void race_news(NetSync *s, int me) {
     char b[40];
     int who, go;
     const World *w = &g_game.world;
-    if (g_nt.raceOf != s) {            // a session just joined: what it already had is no news
-        g_nt.raceOf = s;
+    if (ng_session_is_new(&g_nt.raceOf, netgame_serial())) {   // a session just joined: what it already had is no news
         g_nt.race = *q;
         g_nt.wentStart = q->start;
         return;
@@ -73,7 +74,7 @@ static void race_news(NetSync *s, int me) {
     go = q->state == NET_RACE_RUN && g_nt.wentStart != q->start && w->time >= q->start;
     if (go) {
         g_nt.wentStart = q->start;
-        netteam_tell("GO", UI_GOOD);
+        if (!q->late) netteam_tell("GO", UI_GOOD);      // found running on joining: nothing to start
     }
     g_nt.race = *q;
 }
@@ -82,26 +83,37 @@ void netteam_frame(void) {
     NetSync *s = netgame_sync();
     const Scene *sc = scene_current();
     NetStatus st;
+    const char *names[NET_PLAYERS + 1];
     char b[40];
     int from, what;
     if (g_nt.page && (!s || sc != g_nt.scene)) g_nt.page = NTM_CLOSED;
     g_nt.scene = sc;
     if (!s) {
-        g_nt.raceOf = NULL;
+        g_nt.raceOf = 0;
         g_nt.lineUntil = 0.0;
+        g_nt.askShown = ng_ask_frame(&g_nt.ask, 0, 0, 0);   // no session: no WARP TOGETHER question left over
         return;
     }
-    if (!netgame_joined()) return;
+    if (!netgame_joined()) {
+        g_nt.askShown = ng_ask_frame(&g_nt.ask, 0, 0, 0);   // link lost / syncing: the question is not about now
+        return;
+    }
     netgame_status(&st);
     race_news(s, st.player);
+    if (g_game.world.dbgCheat && ng_race_cheats(g_game.world.dbgCheat, netsync_race(s), st.player) == 0) {
+        g_game.world.dbgCheat = 0;      // FUEL / HEAT switched on before the race end with my race starting
+        netteam_tell("CHEATS OFF FOR THE RACE", UI_BAD);
+    }
     while (netsync_said(s, &from, &what)) {
         snprintf(b, sizeof b, "%s: %s", netplay_name(from), ng_say_words(what));
         netteam_tell(b, nethud_color(from));
     }
+    nt_names(names);
+    while (ntt_news(s, names, b, sizeof b, &from)) netteam_tell(b, nethud_color(from));   // typed messages (cleaned)
     if (netsync_hand_failed(s)) netteam_tell("COULD NOT HAND OVER - YOU STILL FLY", UI_BAD);
     from = 0;
     what = at_scene("flight") && flight_active_ok() && netplay_riding() < 0 ? netsync_warp_asked(s, &from) : 0;
-    g_nt.askShown = ng_ask_step(&g_nt.ask, what, from);
+    g_nt.askShown = ng_ask_frame(&g_nt.ask, 1, what, from);
 }
 
 // ---- actions ----
@@ -190,7 +202,10 @@ int netteam_ask_draw(float x, float y, float w, float h) {
     netteam_ask_label(b, sizeof b);
     snprintf(c, sizeof c, "%s ASKS - TAP FOR YES", netplay_name(g_nt.ask.player));
     ui_button(yes_x(x), y, w - NO_W - 4.0f, h, -1, NULL, UI_ON);
-    font_draw(mid, y + 5.0f, 1.0f, UI_ACCENT, FONT_CENTER | FONT_BIG, b);
+    {   // the big label is 12 px a letter: WARP TOGETHER 1000x and up is wider than the YES button, so those go small
+        int big = ntg_ask_big((int)strlen(b), w - NO_W - 4.0f);
+        font_draw(mid, y + (big ? 5.0f : 10.0f), 1.0f, UI_ACCENT, FONT_CENTER | (big ? FONT_BIG : 0), b);
+    }
     font_draw(mid, y + 27.0f, 1.0f, nethud_color(g_nt.ask.player), FONT_CENTER, c);
     ui_button(no_x(x, w), y, NO_W, h, -1, "NO", 0);
     return 1;

@@ -168,7 +168,7 @@ TEST(netsync_race_leaving) {
     nt_run(n, 20.0);
     CHECK(netsync_race(n->s[0])->left == 4 && netsync_race(n->s[3])->state == NET_RACE_RUN);
     n->cut[3] = 1;
-    nt_run(n, 80.0);
+    nt_run(n, 100.0);   // RL_LIVE_MS before the relay drops him, then the minute
     CHECK(netsync_race(n->s[0])->left == 12 && netsync_race(n->s[0])->state == NET_RACE_RUN);
     CHECK(netsync_race_op(n->s[1], NET_RACE_OP_LEAVE, 0));
     CHECK(nt_until(n, 4.0, over));

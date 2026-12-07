@@ -29,6 +29,7 @@
 #include "demo.h"
 #include "flight.h"
 #include "flight_fmt.h"
+#include "mapview_int.h"
 #include "scene.h"
 #include "../platform/autotest.h"
 #include "../platform/log.h"
@@ -263,6 +264,13 @@ static bool flight_cmd(const char *t) {
         return true;
     }
     if (strcmp(t, "fstate") == 0) { cmd_state(); return true; }
+    if (strcmp(t, "mapstate") == 0) {   // the map view: open, craft held (uid), selected, zoom, offset
+        const World *w = &g_game.world;
+        log_printf("mapstate: open=%d follow=%d followUid=%d sel=%d scale=%.6g pan=%.1f,%.1f", g_map.open, g_map.follow,
+                   g_map.follow >= 0 ? w->crafts[g_map.follow].uid : 0, g_map.sel, (double)g_map.scale, g_map.pan.x,
+                   g_map.pan.y);
+        return true;
+    }
     if (strncmp(t, "autosave ", 9) == 0) { flight_autosave_interval(atof(t + 9)); return true; }   // game seconds, 0 = default
     if (strcmp(t, "goals") == 0) {   // log the goal list: one line, per body the ticked kinds
         const World *w = &g_game.world;

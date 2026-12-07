@@ -14,7 +14,7 @@
 #include "sim/simint.h"
 #include "sim/terrain.h"
 
-// Console k is gone for 30 s in flight: the other gets its crafts, then it gets them back and flies on.
+// Console k is gone for NT_DROP_S + 20 s in flight (20 s past the relay dropping it): the other gets its crafts, then it gets them back and flies on.
 static void drop_flight(int k, int freeze, int lat, int jit, int loss, unsigned seed) {
     static Craft bp;
     NtSim *n = nt_new(lat, jit, loss, seed + 71u + (unsigned)(k * 2 + freeze));
@@ -31,7 +31,7 @@ static void drop_flight(int k, int freeze, int lat, int jit, int loss, unsigned 
     alt = (double)n->w[k]->crafts[i].altitude;
     if (freeze) n->frozen[k] = 1;            // the lid is closed: the world there stands still
     n->cut[k] = 1;
-    nt_run(n, 30.0);
+    nt_run(n, NT_DROP_S + 20.0);
     held = nt_count(n->w[1 - k], 0);
     CHECK_MSG(held == 2, "the other holds %d crafts", held);
     n->frozen[k] = 0;

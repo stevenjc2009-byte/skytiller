@@ -4,8 +4,13 @@
 #include <math.h>
 #include "mapview_int.h"
 #include "../gfx/draw.h"
+#include "../sim/bodies.h"
+#include "../sim/terrain.h"
 
-typedef struct { MvWin v; uint32_t col; int dash; } LineCtx;
+// ground: 0 = a plain circle (cut in mv_walk); 1 = the real ground of `body` (hills, sea), cut here.
+typedef struct { MvWin v; uint32_t col; int dash; int ground, body; double R; } LineCtx;
+
+#define MV_TERRAIN_PX 140.0   // from this body radius in px the map draws the real ground (mapview_body.c)
 
 static const MvWin k_screen = { 0.0, 0.0, 1.0, (double)MV_W, (double)MV_H };
 
@@ -14,7 +19,7 @@ static void put(const MvWin *v, double x1, double y1, double x2, double y2, uint
         draw_line((float)x1, (float)y1, (float)x2, (float)y2, 1.0f, col);
 }
 
-static void emit(void *user, double x1, double y1, double x2, double y2, double c1, double c2) {
+static void emit_piece(void *user, double x1, double y1, double x2, double y2, double c1, double c2) {
     const LineCtx *k = (const LineCtx *)user;
     double r, unit, dx = x2 - x1, dy = y2 - y1, t, a;
     int i;
@@ -47,6 +52,25 @@ static void emit(void *user, double x1, double y1, double x2, double y2, double 
     }
 }
 
+static double ground_h(void *u, double ang) { return terrain_surface(*(const int *)u, ang); }
+
+// Zoomed in far enough to see the ground's hills, the line stops where it meets the ground itself.
+static void emit(void *user, double x1, double y1, double x2, double y2, double c1, double c2) {
+    const LineCtx *k = (const LineCtx *)user;
+    double t[2 * MVC_MAXP], band = 3.0 * g_bodies[k->body].terrainAmp + 3000.0;
+    Vec2d a, b;
+    int n, i, body = k->body;
+    if (!k->ground) { emit_piece(user, x1, y1, x2, y2, c1, c2); return; }
+    a = v2d((x1 - k->v.ox) / k->v.sc, (k->v.oy - y1) / k->v.sc);
+    b = v2d((x2 - k->v.ox) / k->v.sc, (k->v.oy - y2) / k->v.sc);
+    n = mvc_cut_surf(a, b, k->R, band, ground_h, &body, t);
+    for (i = 0; i < n; i++) {
+        double t0 = t[2 * i], t1 = t[2 * i + 1];
+        emit_piece(user, x1 + (x2 - x1) * t0, y1 + (y2 - y1) * t0, x1 + (x2 - x1) * t1, y1 + (y2 - y1) * t1,
+                   c1 + (c2 - c1) * t0, c1 + (c2 - c1) * t1);
+    }
+}
+
 void mv_win(const MvFrame *f, Vec2d centre, MvWin *v) {
     double sc = (double)f->sc;
     v->ox = (double)f->cam.cx + (centre.x - f->cam.pos.x) * sc;
@@ -64,12 +88,15 @@ void mv_conic(const MvFrame *f, Vec2d centre, const MvPath *p, const Orbit *cur,
     mv_win(f, centre, &k.v);
     k.col = col;
     k.dash = dash;
+    k.body = cur->body;
+    k.R = minR;
+    k.ground = minR * k.v.sc > MV_TERRAIN_PX && cur->body >= 0 && cur->body < BODY_COUNT && g_bodies[cur->body].hasSurface;
     if (slack > 0.0 && mvg_bound(cur) && mvg_bound(&p->o) && isfinite(p->o.ra) &&
         (p->c1 - p->c0) * sqrt(orbit__alpha(&p->o)) > SKY_TAU - 1e-9) {   // closed: the whole of cur
         q.c1 = SKY_PI / sqrt(orbit__alpha(cur));
         q.c0 = -q.c1;
     }
-    mv_walk(&q, cur, slack, &k.v, minR, emit, &k);
+    mv_walk(&q, cur, slack, &k.v, k.ground ? 0.0 : minR, emit, &k);
 }
 
 void mv_ring(double cx, double cy, double r, uint32_t col) {

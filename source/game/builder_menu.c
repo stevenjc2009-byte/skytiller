@@ -2,12 +2,15 @@
 // (top-right button / START) and the save / load / clear / overwrite dialogs. Split out of
 // builder.c on 2026-12-02 to keep it under 400 lines.
 #include "builder.h"
+#include "builder_site.h"
 #include "game.h"
 #include "netteam.h"
 #include "scene.h"
+#include "../core/siteui.h"
 #include "../core/uiopt.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
+#include "../sim/part_flip.h"
 #include "../sim/terrain.h"
 #include "../ui/ui.h"
 
@@ -25,7 +28,7 @@ void bld_bar_rect(int k, float *x, float *y, float *w, float *h) {
     *y = (float)BL_BAR_Y + 1.0f;
 }
 void bld_strip_rect(int k, float *x, float *y, float *w, float *h) {   // the strip under the part list
-    // SYM OFF, SYM ON, FLIP (text + 6 px); stage mode: +, -
+    // SYM, MARKS, FLIP (text + 6 px); stage mode: +, -
     static const float k_x[5] = { 2.0f, 52.0f, 96.0f, 2.0f, 67.0f }, k_w[5] = { 48.0f, 42.0f, 34.0f, 63.0f, 63.0f };
     *w = k_w[k];
     *h = (float)BL_BAR_H - 2.0f;
@@ -43,29 +46,32 @@ void bld_zoom_rect(int k, float *x, float *y, float *w, float *h) {   // view: 0
     *y = (float)BL_VIEW_Y + 2.0f;
 }
 void bld_modal_rect(int k, float *x, float *y, float *w, float *h) {
-    // k 0..5 = slots (2 columns), 6 = close/no, 7 = yes
+    // k 0..8 = slots (3 x 3 grid, core/saveslots.c), then BLD_MODAL_NO = close/no, BLD_MODAL_YES = yes
     if (k < BLD_SLOTS) {
-        *w = 112.0f; *h = 30.0f;
-        *x = 44.0f + (float)(k % 2) * 120.0f;
-        *y = 70.0f + (float)(k / 2) * 34.0f;
+        SlotRect r;
+        saveslots_bld_rect(k, &r);
+        *x = r.x; *y = r.y; *w = r.w; *h = r.h;
     } else {
         *w = 70.0f; *h = 26.0f;
-        *x = k == 6 ? 206.0f : 44.0f;   // aligned to the slot grid edges (44..276)
+        *x = k == BLD_MODAL_NO ? 206.0f : 44.0f;   // aligned to the slot grid edges (44..276)
         *y = 174.0f;
     }
 }
-void bld_menu_rect(int k, float *x, float *y, float *w, float *h) {   // menu rows BMI_*
-    *w = 150.0f;
-    *h = 22.0f;
-    *x = 85.0f;
-    *y = 28.0f + (float)k * 25.0f;
+// Menu rows BMI_*: 8 alone (the old geometry), 9 in a session (TEAM too) at a tighter pitch, rows never smaller
+// (core/siteui.c siteui_menu_rect, tested to fit the panel).
+int bld_menu_visible(int k) { return k != BMI_TEAM || g_game.online; }
+int bld_menu_rows(void) { return g_game.online ? BMI_COUNT : BMI_COUNT - 1; }
+void bld_menu_rect(int k, float *x, float *y, float *w, float *h) {
+    SuRect r;
+    siteui_menu_rect(k, bld_menu_rows(), &r);
+    *x = r.x; *y = r.y; *w = r.w; *h = r.h;
 }
 int bld_menu_enabled(int k) {
     const Craft *bp = &g_game.blueprint;
     if (k == BMI_CLEAR) return bp->nparts > 0;
     if (k == BMI_FLIP)
         return g_bld.sel >= 0 && g_bld.sel < bp->nparts &&
-               !(g_parts[bp->parts[g_bld.sel].def].nodes & NODE_RADIAL);
+               part_flip_ok(bp->parts[g_bld.sel].def);   // plain stack parts only (part_flip.h)
     return 1;
 }
 
@@ -91,7 +97,7 @@ static void update_menu(void) {
         return;
     }
     for (int k = 1; k < BMI_COUNT; k++) {
-        if (!bld_menu_enabled(k) || !tap_rect(bld_menu_rect, k)) continue;
+        if (!bld_menu_visible(k) || !bld_menu_enabled(k) || !tap_rect(bld_menu_rect, k)) continue;
         log_printf("builder: menu item %d", k);
         switch (k) {
         case BMI_SAVE: bld_open_modal(BM_SAVE); break;
@@ -99,12 +105,8 @@ static void update_menu(void) {
         case BMI_CLEAR: bld_open_modal(BM_CLEAR); break;
         case BMI_AUTO: g_bld.modal = BM_NONE; bld_autostage(); break;
         case BMI_FLIP: g_bld.modal = BM_NONE; bld_flip_selected(); break;
+        case BMI_SITE: bld_site_open(); break;   // CHANGE LAUNCH SITE (alone and online)
         case BMI_TEAM:
-            if (!g_game.online) {   // BMI_PAD: the next pad, the menu stays open
-                g_game.launchPad = (g_game.launchPad + 1) % TERRAIN_MAX_PADS;
-                log_printf("builder: launch pad %d", g_game.launchPad + 1);
-                break;
-            }
             netteam_show(NTM_MAIN);
             g_bld.modal = netteam_page() ? BM_TEAM : BM_NONE;
             break;
@@ -123,33 +125,37 @@ void bld_update_modal(void) {
         update_menu();
         return;
     }
+    if (g_bld.modal == BM_SITE) {
+        bld_site_update();
+        return;
+    }
     if (g_bld.modal == BM_TEAM) {
         if (input_pressed(KEY_B)) netteam_show(NTM_CLOSED);
         if (netteam_page()) netteam_update();
         if (!netteam_page()) g_bld.modal = BM_NONE;
         return;
     }
-    if (input_pressed(KEY_B) || tap_rect(bld_modal_rect, 6)) {
+    if (input_pressed(KEY_B) || tap_rect(bld_modal_rect, BLD_MODAL_NO)) {
         // NO goes back to the list
         g_bld.modal = g_bld.modal == BM_OVERWRITE ? BM_SAVE : g_bld.modal == BM_REPLACE ? BM_LOAD : BM_NONE;
         return;
     }
     if (g_bld.modal == BM_OVERWRITE) {
-        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, 7)) {
+        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, BLD_MODAL_YES)) {
             bld_save_slot(g_bld.pendSlot);
             g_bld.modal = BM_NONE;
         }
         return;
     }
     if (g_bld.modal == BM_REPLACE) {
-        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, 7)) {
+        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, BLD_MODAL_YES)) {
             bld_load_slot(g_bld.pendSlot);
             g_bld.modal = BM_NONE;
         }
         return;
     }
     if (g_bld.modal == BM_CLEAR) {
-        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, 7)) {
+        if (input_pressed(KEY_A) || tap_rect(bld_modal_rect, BLD_MODAL_YES)) {
             bld_clear();
             g_bld.modal = BM_NONE;
         }

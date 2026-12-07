@@ -1,4 +1,5 @@
-// groundtex.c - draws the ground texture as upright strips of one tile. See groundtex.h.
+// groundtex.c - draws the ground texture: per layer, one upright rectangle per terrain span.
+// See groundtex.h. The maths (which rectangles, which texture coordinates) is gt_plan().
 #include "groundtex.h"
 
 #include <3ds.h>
@@ -8,17 +9,20 @@
 #include "../gfx/draw.h"
 #include "../platform/log.h"
 
-#define GT_PATH "romfs:/gfx/ground.t3x"
+#define GT_PATH "romfs:/gfx/ground.t3x"          // the rocks' atlas
+#define GT_TILE_PATH "romfs:/gfx/gt_%s.t3x"      // one tiling picture per kind
 
 static C2D_SpriteSheet s_sheet;
 static int s_tried;
+static C2D_SpriteSheet s_tile[GT_KINDS];
+static int s_tile_tried;
 
 static C2D_SpriteSheet sheet(void) {
     if (!s_tried) {
         s_tried = 1;
         s_sheet = C2D_SpriteSheetLoad(GT_PATH);
         if (!s_sheet || C2D_SpriteSheetCount(s_sheet) == 0) {
-            log_printf("groundtex: %s missing or bad - plain ground", GT_PATH);
+            log_printf("groundtex: %s missing or bad - no rocks", GT_PATH);
             s_sheet = NULL;
         } else {
             for (size_t i = 0; i < C2D_SpriteSheetCount(s_sheet); i++)
@@ -29,64 +33,68 @@ static C2D_SpriteSheet sheet(void) {
     return s_sheet;
 }
 
-// Texels (u0..u0+GT_COL, v0..v1) of the tile on a w x h px rectangle hanging down from its top
-// middle (x, y), turned by `rot`, at depth z.
-static void strip(C2D_Image img, int u0, int v0, int v1, float x, float y, float w, float h, float rot, float a,
-                  float z) {
+// The tiling picture of a kind: smooth sampling, repeating (it is a texture of its own, not part
+// of an atlas, so the GPU may wrap it).
+static int tile(int kind, C2D_Image *img) {
+    if (!s_tile_tried) {
+        s_tile_tried = 1;
+        for (int k = 0; k < GT_KINDS; k++) {
+            char path[64];
+            const char *name = "";
+            for (int i = 0; i < g_gt_kind_rows; i++)
+                if (g_gt_kinds[i].kind == k) { name = g_gt_kinds[i].file; break; }
+            snprintf(path, sizeof path, GT_TILE_PATH, name);
+            s_tile[k] = C2D_SpriteSheetLoad(path);
+            if (!s_tile[k] || C2D_SpriteSheetCount(s_tile[k]) == 0) {
+                log_printf("groundtex: %s missing or bad - no ground texture of kind %d", path, k);
+                s_tile[k] = NULL;
+                continue;
+            }
+            C2D_Image im = C2D_SpriteSheetGetImage(s_tile[k], 0);
+            C3D_TexSetFilter(im.tex, GPU_LINEAR, GPU_LINEAR);
+            C3D_TexSetWrap(im.tex, GPU_REPEAT, GPU_REPEAT);
+        }
+    }
+    if (kind < 0 || kind >= GT_KINDS || !s_tile[kind]) return 0;
+    *img = C2D_SpriteSheetGetImage(s_tile[kind], 0);
+    return 1;
+}
+
+// One rectangle of the plan: its own cut of the tile (coordinates past 1 repeat), lit at its two
+// edges, fading out at the bottom if it was cut short.
+static void rect(C2D_Image img, const GtRect *r, float a, float z) {
     Tex3DS_SubTexture cut = *img.subtex;
-    float l = cut.left, r = cut.right, t = cut.top, b = cut.bottom, N = (float)GT_N;
-    if (!draw_reserve(1)) return;
-    cut.width = GT_COL;
-    cut.height = (u16)(v1 - v0);
-    cut.left = l + (r - l) * (float)u0 / N;
-    cut.right = l + (r - l) * (float)(u0 + GT_COL) / N;
-    cut.top = t + (b - t) * (float)v0 / N;
-    cut.bottom = t + (b - t) * (float)v1 / N;
-    img.subtex = &cut;
-    C2D_DrawParams p = { .pos = { x, y, w, h }, .center = { w * 0.5f, 0.0f }, .depth = z, .angle = rot };
+    float l = cut.left, rr = cut.right, t = cut.top, b = cut.bottom;
     C2D_ImageTint tint;
-    C2D_PlainImageTint(&tint, RGBA(255, 255, 255, (u32)(a * 255.0f)), 1.0f);
+    u32 cl = RGBA(255, 255, 255, (u32)(r->al * a * 255.0f)), cr = RGBA(255, 255, 255, (u32)(r->ar * a * 255.0f));
+    if (!draw_reserve(1)) return;
+    cut.width = GT_TILE;
+    cut.height = GT_TILE;
+    cut.left = l + (rr - l) * r->u0;
+    cut.right = l + (rr - l) * r->u1;
+    cut.top = t + (b - t) * r->v0;       // t > b: the picture is stored upside down, so top > bottom
+    cut.bottom = t + (b - t) * r->v1;
+    img.subtex = &cut;
+    C2D_SetImageTint(&tint, C2D_TopLeft, cl, 1.0f);
+    C2D_SetImageTint(&tint, C2D_TopRight, cr, 1.0f);
+    C2D_SetImageTint(&tint, C2D_BotLeft, r->fade ? (cl & 0x00FFFFFFu) : cl, 1.0f);
+    C2D_SetImageTint(&tint, C2D_BotRight, r->fade ? (cr & 0x00FFFFFFu) : cr, 1.0f);
+    C2D_DrawParams p = { .pos = { r->x, r->y, r->w, r->h }, .center = { r->w * 0.5f, 0.0f }, .depth = z,
+                         .angle = r->rot };
     C2D_DrawImage(img, &p, &tint);
 }
 
-static void level(const PdView *v, C2D_Image img, double R, Vec2d rel, double texel, float alpha, double ang0,
+static void layer(const PdView *v, C2D_Image img, double R, Vec2d rel, GtLayer ly, float alpha, double ang0,
                   double step, const float *gr, int n, const float *lit) {
-    int cols = gt_columns(R, texel), per = GT_N / GT_COL;
-    double dA = SKY_TAU / (double)cols, scale = (double)v->cam->scale, px = texel * scale;
-    long long k0 = (long long)floor(ang0 / dA), k1 = (long long)ceil((ang0 + step * (double)(n - 1)) / dA);
+    static GtRect plan[GT_MAX_RECTS];
+    int cnt = gt_plan(v, R, rel, ly.m, ang0, step, gr, n, lit, plan, GT_MAX_RECTS);
     float z = draw_under_depth();
-    // A column wins only over what is above depth z: where two overlap the first one drawn stays.
+    if (cnt == 0) return;
+    // A rectangle wins only over what is above depth z: where two of this layer overlap the first
+    // one drawn stays (the second layer, at a lower z, goes over the first).
     C2D_Flush();
     C3D_DepthTest(true, GPU_LESS, GPU_WRITE_ALL);
-    if (k1 - k0 > 400) k1 = k0 + 400;   // never: 8 px columns give 60 on a screen
-    for (long long k = k0; k < k1; k++) {
-        double a0 = (double)k * dA, am = a0 + 0.5 * dA, ca = cos(am), sa = sin(am);
-        double row = floor((R + gt_low(gr, n, (a0 - ang0) / step, (a0 + dA - ang0) / step)) / texel), r = row * texel;
-        int li = (int)clampd((am - ang0) / step, 0.0, (double)(n - 1)), u = (int)(((k % per) + per) % per) * GT_COL;
-        int left = GT_N * 2, vrow = (int)fmod(row, (double)GT_N);   // row numbers fall going down
-        float al = alpha * (0.30f + 0.70f * lit[li]);
-        float ux = (float)(ca * v->cs - sa * v->sn), uy = -(float)(ca * v->sn + sa * v->cs);   // "up" on screen
-        float rot = atan2f(ux, -uy);
-        Vec2f d = pd_proj(v, v2d(rel.x + r * ca, rel.y + r * sa));
-        vrow = vrow ? GT_N - vrow : 0;
-        while (left > 0 && r > texel * 4.0) {
-            int cnt = GT_N - vrow, most = (int)(r * 0.12 / texel);   // short pieces where the sides close in
-            if (most < 4) most = 4;
-            if (cnt > left) cnt = left;
-            if (cnt > most) cnt = most;
-            float h = (float)((double)cnt * px), w = gt_strip_w(dA, r, scale);
-            float x1 = d.x - ux * h, y1 = d.y - uy * h;
-            float minx = fminf(d.x, x1) - w, maxx = fmaxf(d.x, x1) + w;
-            float miny = fminf(d.y, y1) - w, maxy = fmaxf(d.y, y1) + w;
-            if (maxx > 0.0f && minx < v->sw && maxy > 0.0f && miny < v->sh)
-                strip(img, u, vrow, vrow + cnt, d.x, d.y, w, h + GT_OVER, rot, al, z);
-            else if (miny > v->sh && uy < -0.3f) break;   // below the screen already
-            d = v2f(x1, y1);
-            r -= (double)cnt * texel;
-            left -= cnt;
-            vrow = (vrow + cnt) % GT_N;
-        }
-    }
+    for (int i = 0; i < cnt; i++) rect(img, &plan[i], alpha * ly.w, z);
     C2D_Flush();
     C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);   // citro2d's own setting
 }
@@ -100,13 +108,11 @@ int groundtex_image(int i, C2D_Image *img) {
 
 void groundtex_draw(const PdView *v, int body, Vec2d rel, double ang0, double step, const float *gr, int n,
                     const float *lit) {
-    double R = g_bodies[body].radius, texel;
-    float fine, a = gt_alpha((float)R * v->cam->scale);
-    C2D_SpriteSheet s = sheet();
-    size_t kind = (size_t)gt_kind(body);
-    if (!s || a < 0.01f || n < 2 || kind >= C2D_SpriteSheetCount(s)) return;
-    C2D_Image img = C2D_SpriteSheetGetImage(s, kind);
-    gt_level(v->cam->scale, &texel, &fine);
-    if (fine > 0.01f) level(v, img, R, rel, texel, a * fine, ang0, step, gr, n, lit);
-    if (fine < 0.99f) level(v, img, R, rel, texel * 2.0, a * (1.0f - fine), ang0, step, gr, n, lit);
+    double R = g_bodies[body].radius;
+    float a = gt_alpha((float)R * v->cam->scale);
+    GtLayer ly[2];
+    C2D_Image img;
+    if (a < 0.01f || n < 2 || !tile(gt_kind(body), &img)) return;
+    int nl = gt_layers(v->cam->scale, ly);
+    for (int i = 0; i < nl; i++) layer(v, img, R, rel, ly[i], a, ang0, step, gr, n, lit);
 }

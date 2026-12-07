@@ -183,7 +183,9 @@ int orbit_from_state(Orbit *o, int body, double gm, Vec2d r, Vec2d v, double t) 
         o->argp = o->e > 0.0 ? atan2(ev.y, ev.x) : 0.0;
         nu = wrap_angle((double)o->dir * (atan2(r.y, r.x) - o->argp));
         o->rp = o->p / (1.0 + o->e);
-        al = (1.0 - o->e) * (1.0 + o->e) / o->p;
+        // vis-viva, not (1-e)(1+e)/p: for a nearly vertical path p << r and e rounds to 1, which
+        // left al with a relative error of 1e-16 / (1-e) (a 1e-2 wrong position at h/hc ~ 1e-6)
+        al = 2.0 / rm - v2 / gm;
         if (al * o->rp > 1e-3) {
             double E = 2.0 * atan2(sqrt(1.0 - o->e) * sin(0.5 * nu), sqrt(1.0 + o->e) * cos(0.5 * nu));
             chi = E / sqrt(al);

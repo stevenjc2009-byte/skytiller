@@ -1,6 +1,7 @@
 // qr_grid.c - QR decoder, sampling stage: from three finder centres estimate the version,
 // find the bottom-right alignment pattern, fit a perspective transform (homography) from
-// module coordinates to the picture, sample every module (3x3 majority) and decode the grid.
+// module coordinates to the picture, sample every module (grey value at its centre, sharpened against
+// its neighbours; the old 3x3 vote is the last try) and decode the grid.
 #include <math.h>
 #include <string.h>
 #include "qr_int.h"
@@ -86,7 +87,9 @@ static int find_alignment(const QrBin *b, double px, double py, float ms, double
 }
 
 // Sample every module of a size x size grid through H; 3x3 points a module, majority dark.
-static void sample(const QrBin *b, const double *H, int size, float ms, QrCode *q) {
+// (Kept as the second try: the points sit ms * 0.34 px apart, which at 3 px a module reaches the module's
+// edge on a blurred picture; the soft sampler below keeps them inside the module in module units.)
+static void sample_binary(const QrBin *b, const double *H, int size, float ms, QrCode *q) {
     int d = (int)(ms * 0.34f);   // 3x3 points spread over the middle of the module
     q->size = size;
     for (int y = 0; y < size; y++)
@@ -98,6 +101,52 @@ static void sample(const QrBin *b, const double *H, int size, float ms, QrCode *
             for (int j = -1; j <= 1; j++)
                 for (int i = -1; i <= 1; i++) n += dark(b, iu + i * d, iv + j * d);
             q->m[y * size + x] = n >= 5;
+        }
+}
+
+static float grey_at(const QrBin *b, int x, int y) {   // edge pixels repeat
+    x = x < 0 ? 0 : x >= b->w ? b->w - 1 : x;
+    y = y < 0 ? 0 : y >= b->h ? b->h - 1 : y;
+    return (float)b->grey[y * b->w + x];
+}
+
+// Bilinear grey at the picture point (u,v) (pixel ix covers u in [ix, ix+1)).
+static float grey_soft(const QrBin *b, double u, double v) {
+    double gx = u - 0.5, gy = v - 0.5;
+    int ix = (int)floor(gx), iy = (int)floor(gy);
+    float fx = (float)(gx - ix), fy = (float)(gy - iy);
+    float top = grey_at(b, ix, iy) * (1.0f - fx) + grey_at(b, ix + 1, iy) * fx;
+    float bot = grey_at(b, ix, iy + 1) * (1.0f - fx) + grey_at(b, ix + 1, iy + 1) * fx;
+    return top * (1.0f - fy) + bot * fy;
+}
+
+// Soft sampler: the grey value at every module centre (taken through H, read between pixels), then each module
+// is sharpened against its four neighbours (blur smears a module into the next: sharp 0.5 undoes about one pixel
+// of it) and compared with the binariser's local threshold plus `bias` grey levels. Needs b->grey / b->thr.
+static void sample_soft(const QrBin *b, const double *H, int size, float sharp, float bias, QrCode *q) {
+    static uint8_t g[QR_MAX_SIZE * QR_MAX_SIZE], t[QR_MAX_SIZE * QR_MAX_SIZE];
+    int bh = (b->h + b->blk - 1) / b->blk;
+    q->size = size;
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            double u, v;
+            homog_map(H, x + 0.5, y + 0.5, &u, &v);
+            float s = grey_soft(b, u, v);
+            int bx = (int)floor(u) / b->blk, by = (int)floor(v) / b->blk;
+            bx = bx < 0 ? 0 : bx >= b->bw ? b->bw - 1 : bx;
+            by = by < 0 ? 0 : by >= bh ? bh - 1 : by;
+            g[y * size + x] = (uint8_t)(s < 0.0f ? 0.0f : s > 255.0f ? 255.0f : s + 0.5f);
+            t[y * size + x] = b->thr[by * b->bw + bx];
+        }
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            int n = 0, sum = 0, c = g[y * size + x];
+            if (x > 0) { sum += g[y * size + x - 1]; n++; }
+            if (x < size - 1) { sum += g[y * size + x + 1]; n++; }
+            if (y > 0) { sum += g[(y - 1) * size + x]; n++; }
+            if (y < size - 1) { sum += g[(y + 1) * size + x]; n++; }
+            float v = (float)c + sharp * ((float)c - (float)sum / (float)n);
+            q->m[y * size + x] = v < (float)t[y * size + x] + bias;
         }
 }
 
@@ -118,8 +167,17 @@ static int try_version(const QrBin *b, const QrFinder *tl, const QrFinder *tr, c
         dst[3][1] = ay;
     }
     if (!homog_solve(src, dst, H)) return -1;
-    sample(b, H, size, ms, q);
-    return qr_decode_grid(q, out, cap, outLen);
+    // Soft sampling first, then the old point vote. Passes: sharpening strength and threshold shift (grey levels).
+    static const struct { float sharp, bias; } soft[5] = { { 0.6f, 0.0f }, { 0.3f, 0.0f }, { 0.6f, -12.0f },
+                                                         { 0.6f, 12.0f }, { 1.0f, 0.0f } };
+    int r = -1, nsoft = b->grey && b->thr ? 5 : 0;
+    for (int pass = 0; pass <= nsoft; pass++) {
+        if (pass < nsoft) sample_soft(b, H, size, soft[pass].sharp, soft[pass].bias, q);
+        else sample_binary(b, H, size, ms, q);
+        r = qr_decode_grid(q, out, cap, outLen);
+        if (r != -1) return r;   // decoded, or the version information says the size guess was wrong
+    }
+    return r;
 }
 
 // Try one version with the alignment pattern (else the parallelogram corner). 0 = decoded;

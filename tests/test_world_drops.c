@@ -116,6 +116,11 @@ TEST(world_clear_debris_removes_only_debris) {
     c = w.crafts[a];
     for (i = 0; i < 6; i++) {
         c.kind = i < 4 ? CRAFT_DEBRIS : CRAFT_ROCKET;
+        if (i < 4) {   // junk has nobody aboard (a crewed craft is never swept, whatever its kind)
+            int k;
+            c.crew = 0;
+            for (k = 0; k < c.nparts; k++) c.parts[k].seated = 0;
+        }
         c.pos = v2d_add(w.crafts[a].pos, v2d(10.0 * (i + 1), 0.0));
         CHECK(world_add_craft(&w, &c) >= 0);
     }

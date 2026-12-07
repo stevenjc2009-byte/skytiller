@@ -21,8 +21,6 @@
 #define LEG_TIP 0.08f               // foot contact point below the part top (stowed)
 #define LEG_SWING 2.5307274f        // full swing from straight up (rad, 145 deg)
 #define LEG_REACH 0.35f             // a leg gets this share longer as it swings out (stowed it looks the same)
-#define LEG_TRIM_MAX 0.2f           // legs on uneven ground (legs.c): a leg may get this share of its length longer ...
-#define LEG_TRIM_MIN (-0.3f)        // ... or this much shorter
 
 // Part.attach values
 enum { ATT_ROOT = 0, ATT_TOP, ATT_BOTTOM, ATT_SIDE_L, ATT_SIDE_R };
@@ -161,9 +159,11 @@ typedef struct {
     int evaPart;                // part index of that ladder
     float evaS;                 // position along the ladder axis from its centre (m)
     float evaLock;              // s left before a ladder can be grabbed again after letting go
+    double evaGraceT;           // world time until which the drop from a landed ship's hatch does no crash damage
+                                // (eva.c sets it, collide.c ends it at the first ground contact). Never saved
+    int evaStand;               // 1 while he stands on the roof of a landed ship (eva_climb_update): counts as grounded. Never saved
     // the sea (collide_water.c). Transient, never saved: the next physics step sets it again.
     int floating;               // afloat on the sea, not touching the ground (grounded is set too)
-    int legLean;                // legs.c: SAS leans this way (+1 CCW) to put a hanging foot down. Not saved
     // reaction wheels may tip a ship landed on a tiny moon (collide.c GRIP_G). Not saved
     int handTurn;               // rotInput comes from the player's own stick (flight.c), not an autopilot
     int tipping;                // physics.c: his wheels are turning it there, so its feet let go
@@ -205,6 +205,10 @@ typedef struct {
     int driveTouch;             // motor tyre contacts with the ground in the last step. Not saved
     float driveM;               // m driven on body driveBody, for its DRIVE goal. Saved (v8)
     int driveBody;              // body driveM was driven on. Saved (v8)
+    // KEEP mark (debris_class.h): = uid while the player has marked this craft KEEP (space station, satellite), else 0.
+    // It holds the uid, not a 1, so a piece copied off a kept craft (world_split: piece = src) is not kept: it gets a
+    // new uid in world_add_craft. Use craft_kept(). Saved (v9) as a 0/1 flag
+    int keepUid;
 } Craft;
 
 // What a part's `fuel` field holds (each part stores at most one resource):
@@ -218,11 +222,12 @@ float part_capacity(int def);
 float part_start_fill(int def);
 
 // Per-part size and fill (part_size.c). part_w / part_h: the part's own rectangle (Part.sizeW /
-// sizeH, else the catalogue w x h). Tanks scale capacity and dry mass with volume (w*w*h), shell
-// halves scale dry mass with area.
+// sizeH, else the catalogue w x h; only shell halves have their own). Shell halves scale dry mass
+// with area; a tank is always its catalogue size, capacity and mass.
 float part_w(const Part *p);
 float part_h(const Part *p);
-int part_resizable(int def);          // tanks and fairing shell halves
+int part_resizable(int def);          // fairing shell halves only (tanks have a fixed size)
+void part_size_normalise(Part *p);    // drops a size a tank must not have (old saves / blueprints / 0.3.0 players)
 int part_fillable(int def);           // tanks whose start fill the builder sets
 float part_cap(const Part *p);        // part_capacity scaled by the part's own size
 float part_dry(const Part *p);        // dry mass scaled by the part's own size
@@ -274,8 +279,8 @@ float part_mass(const Part *p);
 // Local position of a leg's foot (uses anim). For non-leg parts: bottom centre.
 Vec2f part_leg_foot(const Part *p);
 Vec2f part_leg_hinge(const Part *p);   // legs: the pivot the one-piece leg swings about
-float part_leg_trim(const Part *p);    // legs: how much longer the leg is than normal (share of its length)
-float part_leg_stretch(const Part *p); // legs: drawn and reaching length / folded length (deploy and trim)
+float part_leg_trim(const Part *p);    // legs: always 0 (the leg length is fixed since 2026-12-07; Part.aux of old saves is ignored)
+float part_leg_stretch(const Part *p); // legs: drawn and reaching length / folded length (the swing out)
 // Seats in command pods of the craft.
 int craft_seats(const Craft *c);
 // Recompute PS_SHIELDED from the intact fairings and engine shrouds (called by craft_recompute).

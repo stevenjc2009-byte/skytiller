@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "../sim/bodies.h"
+#include "../sim/heat.h"
 
 static void add(FlightSnd *o, int id, float gain) {
     if (gain > o->gain[id]) o->gain[id] = gain;
@@ -28,11 +29,11 @@ static void events(const World *w, const FlightEar *ear, FlightSnd *o) {
         float g = gain_at(w, ear, body, e->pos, e->t);
         switch (e->type) {
         case EV_EXPLODE:
+        case EV_BURNUP:   // a part burning up is a blast too (event_is_blast)
             booms++;
             if (e->size >= FSND_BIG) big = 1;
             if (g > loud) loud = g;
             break;
-        case EV_BURNUP:
         case EV_SHATTER: add(o, SND_BOOM_SMALL, 0.6f * g); break;
         case EV_SEPARATE: add(o, SND_DECOUPLE, g); break;
         case EV_CHUTE_OPEN: add(o, SND_CHUTE, g); break;

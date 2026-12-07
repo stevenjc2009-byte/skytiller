@@ -7,7 +7,7 @@
 #include "../sim/craft.h"
 
 // ---- bottom-screen layout (pixels, 320x240) ----
-// Bottom = building only: picker column (2 rows of 4 category tabs over the part
+// Bottom = building only: picker column (2 rows of category tabs, 5 or 6 a row, over the part
 // grid, or the stage list in STAGES mode) on the left, the build view on the right
 // over the full height (menu + zoom buttons in its top-right corner, STAGES + GO in
 // its bottom-right corner), "+" / "-" stage buttons bottom-left in STAGES mode.
@@ -16,10 +16,8 @@
 // normal layout, bl_left_x() / bl_view_x() give where they are now.
 #define BL_TAB_Y 0
 #define BL_TAB_H 22
-#define BL_TAB_COLS 4                 // 8 categories: 2 rows of 4
-#define BL_TAB_ROWS ((CAT_COUNT + BL_TAB_COLS - 1) / BL_TAB_COLS)
+#define BL_TAB_ROWS 2                 // always two rows: 10 visible tabs = 5 columns of 26 px, 11 (debug menu on) = 6 columns of 22 px
 #define BL_LEFT_W 132                 // part picker column (tabs + grid)
-#define BL_TAB_W (BL_LEFT_W / BL_TAB_COLS)
 #define BL_GRID_X 0
 #define BL_GRID_Y (BL_TAB_Y + BL_TAB_ROWS * BL_TAB_H + 2)
 #define BL_GRID_W BL_LEFT_W
@@ -53,10 +51,23 @@ int bl_stage_drag_target(float y, float scroll, int n);
 // Largest stage-list scroll for n rows (0 when they all fit).
 float bl_stage_max_scroll(int n);
 
+// Tab columns per row (5 up to 10 visible tabs, 6 for 11 / 12) and the tab width that gives (132 / columns).
+// Both follow the debug-menu gate (bl_set_legacy), so the tab rows never grow a third row.
+int bl_tab_cols(void);
+int bl_tab_w(void);
 // Category tab c's rectangle (screen px).
 void bl_tab_rect(int c, float *x, float *y, float *w, float *h);
-// Category tab under (x,y), or -1.
+// Category tab under (x,y), or -1 (a hidden LEGACY tab never hits).
 int bl_tab_hit(float x, float y);
+
+// LEGACY (retired parts) is a category the builder only lists while the debug menu is on. The
+// builder passes g_game.settings.debugMenu in every frame; the gate is read each time, never
+// cached, so switching the menu off at once hides the tab and its parts. Default: off.
+void bl_set_legacy(int on);
+int bl_legacy_on(void);
+// 1 when category c has a tab / parts the player may see now (every category but LEGACY, which needs
+// bl_set_legacy(1)).
+int bl_cat_visible(int c);
 
 // Parts of category `cat` the builder offers, sorted by size class (then kind, then mass).
 // Returns count.

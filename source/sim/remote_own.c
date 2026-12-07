@@ -5,6 +5,7 @@
 #include "remote.h"
 #include "world_int.h"
 #include "dock.h"
+#include "debris_class.h"
 #include "simint.h"
 
 int world_count_mine(const World *w) {
@@ -33,7 +34,7 @@ static void clear_net(Craft *c) {
     c->netV0 = c->netV1 = v2d(0.0, 0.0);
 }
 
-// The farthest debris of mine goes; never a ship or an astronaut.
+// The farthest debris of mine goes; never a ship or an astronaut, a KEEP-marked craft or one with crew aboard.
 static int drop_my_debris(World *w) {
     const Craft *a = (w->active >= 0 && w->active < WORLD_MAX_CRAFTS) ? &w->crafts[w->active] : NULL;
     double best = -1.0;
@@ -41,7 +42,7 @@ static int drop_my_debris(World *w) {
     for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
         const Craft *c = &w->crafts[i];
         double d;
-        if (!c->alive || c->remote || i == w->active || c->kind != CRAFT_DEBRIS || c->needSplit) continue;
+        if (!c->alive || c->remote || i == w->active || c->kind != CRAFT_DEBRIS || c->needSplit || craft_kept(c) || c->crew > 0) continue;
         d = a ? v2d_len(v2d_sub(c->pos, a->pos)) : 0.0;
         if (d > best) { best = d; pick = i; }
     }

@@ -8,6 +8,28 @@ static const char *const k_say[NET_SAY_COUNT] = { "WAIT", "READY", "LAUNCHING", 
 static const char *const k_goal[NET_RACE_KINDS] = { "REACH ORBIT", "ORBIT THE MOON", "LAND ON THE MOON", "LAND ON MARS" };
 
 const char *ng_say_words(int what) { return what >= 0 && what < NET_SAY_COUNT ? k_say[what] : "?"; }
+int ng_say_clean(char *out, size_t cap, const char *in, int maxLen) {
+    size_t n = 0;
+    int space = 1;                                  // 1 at the start: leading spaces are dropped
+    if (!out || cap == 0) return 0;
+    out[0] = 0;
+    if (!in) return 0;
+    if (maxLen < 0 || (size_t)maxLen > cap - 1) maxLen = (int)(cap - 1);
+    for (; *in && (int)n < maxLen; in++) {
+        unsigned char ch = (unsigned char)*in;
+        if (ch < 32 || ch > 126) continue;
+        if (ch >= 'a' && ch <= 'z') ch = (unsigned char)(ch - 32);
+        if (ch == ' ') {
+            if (space) continue;
+            space = 1;
+        } else space = 0;
+        out[n++] = (char)ch;
+    }
+    while (n > 0 && out[n - 1] == ' ') n--;         // the cap may have ended on a space
+    out[n] = 0;
+    return (int)n;
+}
+
 const char *ng_race_goal(int kind) { return kind >= 0 && kind < NET_RACE_KINDS ? k_goal[kind] : "?"; }
 
 void ng_race_clock(char *out, size_t cap, double secs) {
@@ -55,7 +77,12 @@ int ng_race_news(const NetRace *was, const NetRace *is, int me, const char *cons
         return 1;
     }
     if (is->state == NET_RACE_RUN && again) {
+        if (is->late) return 0;                                              // found running when I joined: not a start I can get ready for
         snprintf(out, cap, "RACE: %s - GET READY", ng_race_goal(is->kind));
+        return 1;
+    }
+    if (is->state == NET_RACE_NONE && was->state == NET_RACE_RUN) {          // gone while it ran (the relay started again: a race is not saved)
+        snprintf(out, cap, "THE RACE WAS STOPPED");
         return 1;
     }
     if (is->state != NET_RACE_RUN && is->state != NET_RACE_DONE) {
@@ -101,3 +128,20 @@ int ng_ask_step(NgAsk *a, int level, int player) {
 }
 
 void ng_ask_hide(NgAsk *a) { a->hidden = 1; }
+
+int ng_ask_frame(NgAsk *a, int joined, int level, int player) {
+    return joined ? ng_ask_step(a, level, player) : ng_ask_step(a, 0, 0);
+}
+
+int ng_race_mine(const NetRace *q, int me) {
+    return q->state == NET_RACE_RUN && me >= 1 && me <= NET_PLAYERS && in(q->joined, me) && !in(q->left, me) &&
+           q->finish[me] <= 0.0;
+}
+
+int ng_race_cheats(int cheats, const NetRace *q, int me) { return ng_race_mine(q, me) ? 0 : cheats; }
+
+int ng_session_is_new(uint32_t *seen, uint32_t serial) {
+    if (*seen == serial) return 0;
+    *seen = serial;
+    return serial != 0;
+}

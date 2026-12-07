@@ -37,6 +37,10 @@ int ap_start_dock(Autopilot *ap, const World *w, int target) {
         ap_abort(ap, "NO ROCKET");
         return 0;
     }
+    if ((why = ap_turned_why(&w->crafts[w->active], 0)) != NULL) {
+        ap_abort(ap, why);
+        return 0;
+    }
     if ((why = dockap_why_a(w, w->active)) != NULL || (why = dockap_why_b(w, w->active, target)) != NULL) {
         ap_abort(ap, why);
         return 0;

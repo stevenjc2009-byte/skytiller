@@ -14,6 +14,7 @@
 #include "flight_fmt.h"
 #include "flight_log.h"
 #include "flight_shake.h"
+#include "hud_xfer.h"
 #include "debugmenu.h"
 #include "scene.h"
 #include "tutorial.h"
@@ -29,6 +30,7 @@
 #include "../render/fx.h"
 #include "../sim/bodies.h"
 #include "../sim/drive.h"
+#include "../sim/heat.h"
 #include "../ui/ui.h"
 
 #pragma weak mapview_update
@@ -72,6 +74,8 @@ int flight_active_ok(void) {
 void flight_reset_state(void) {
     World *w = &g_game.world;
     flight_ap_stop(0);
+    flight_map_close();   // mapview's own state too; its index checks hold for a world just loaded
+    hud_xfer_close();
     memset(&g_fl, 0, sizeof g_fl);
     flight_shake_reset();
     camera_init(&g_fl.cam, TOP_W * 0.5f, TOP_H * 0.5f);
@@ -229,7 +233,7 @@ static void flight_events(World *w) {
             float z = 60.0f / (w->crafts[w->active].halfExtent + 10.0f);
             if (g_fl.zoomTarget > z) g_fl.zoomTarget = clampf(z, FLIGHT_ZOOM_MIN, FLIGHT_ZOOM_MAX);
         }
-        if (e->type == EV_EXPLODE) flight_view_crash(e);
+        if (event_is_blast(e->type)) flight_view_crash(e);   // impact or a part burning up: shake the view
         if (!flight_event_text(w, e, -1, buf, (int)sizeof buf)) continue;
         if (e->type == EV_EXPLODE || e->type == EV_BURNUP || e->type == EV_CHUTE_RIP || e->type == EV_SHATTER) col = UI_BAD;
         if (e->type == EV_LANDED || e->type == EV_FLAG || e->type == EV_GOAL) col = UI_GOOD;

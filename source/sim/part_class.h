@@ -22,10 +22,13 @@ typedef struct {
 } PartJoints;
 void part_joints(int def, PartJoints *j);
 
-// Size line for the part card: "SIZE 1 (1.2 m)", "TOP SIZE 0 / BOTTOM SIZE 1", "SIDE MOUNT"; a
-// resized tank (p != NULL) shows its width and length: "SIZE 2 (2 x 5.5 m)", "1.7 x 4.2 m". Returns the text length.
+// Size line for the part card: "(1.2 METERS)", "TOP SIZE 0 / BOTTOM SIZE 1", "SIDE MOUNT"; a
+// resized tank or fairing half (p != NULL) shows its width and length: "SIZE 2 (2 x 5.5 m)", "1.7 x 4.2 m".
+// Returns the text length.
 int part_size_label(int def, const Part *p, char *out, int len);
-// Short tag for a part-list row: "S1", "S0-1" (top-bottom), "SIDE".
+// The part's type for the card's orange line: "FUEL TANK", "COMMAND POD", "ENGINE"...
+const char *part_type_name(int def);
+// Short tag for a part-list row: "S1", "S1-2" (top-bottom, adapters), "SIDE"; a pod shows the size it sits on.
 int part_size_badge(int def, char *out, int len);
 // Sort rank for the part list: 0..3 the part's main class, PSZ_SIDE for side mounts.
 int part_size_rank(int def);

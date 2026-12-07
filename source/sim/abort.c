@@ -72,7 +72,7 @@ const char *abort_why(const Craft *c) {
 int abort_fire(World *w, int ci) {
     uint8_t in[CRAFT_MAX_PARTS];
     int map[CRAFT_MAX_PARTS], i, s, pod, n, pc;
-    double dv, side, rot;
+    double dv, side, rot, nose;
     Vec2d up;
     Craft *c;
     Part *p;
@@ -81,6 +81,7 @@ int abort_fire(World *w, int ci) {
     if (abort_why(c)) return -1;
     s = find_sep(c, in);
     pod = the_pod(c);
+    nose = c->parts[pod].inv ? -1.0 : 1.0;   // a pod in the turned half of a docked craft has its nose at -y
     n = c->nparts;
     p = &c->parts[s];
     if (g_parts[p->def].kind == PK_DECOUPLER) {
@@ -108,7 +109,7 @@ int abort_fire(World *w, int ci) {
     side = cos(rot) * up.x + sin(rot) * up.y >= -0.02 ? ABORT_SIDE : -ABORT_SIDE;   // to the higher side
     dv = c->mass > 0.0f ? ABORT_IMPULSE / (double)c->mass : 0.0;
     if (dv > ABORT_KICK) dv = ABORT_KICK;
-    c->vel = v2d_add(c->vel, v2d_rot(v2d(dv * sin(side), dv * cos(side)), rot));
+    c->vel = v2d_add(c->vel, v2d_rot(v2d(dv * sin(side), nose * dv * cos(side)), rot));
     c->grounded = 0;
     for (;;) {   // stages whose parts left with the rest of the rocket are skipped
         int mx = craft_max_stage(c), has = 0;
@@ -154,7 +155,7 @@ void abort_drop_spent(World *w, int ci) {
     p = &c->parts[r];
     par = p->parent;
     // away from the pod; one on the nose or the tail also goes to a side, out of the pod's way
-    if (p->attach == ATT_TOP || p->attach == ATT_BOTTOM) axis = v2d(0.6, p->attach == ATT_TOP ? 0.8 : -0.8);
+    if (p->attach == ATT_TOP || p->attach == ATT_BOTTOM) axis = v2d(0.6, (p->attach == ATT_TOP ? 0.8 : -0.8) * (p->inv ? -1.0 : 1.0));   // turned part: 'top' lies at -y
     else axis = v2d(p->x >= c->parts[par].x ? 1.0 : -1.0, 0.0);
     if (r != i) p->state |= PS_ACTIVE;   // the side separator has fired
     p->parent = -1;

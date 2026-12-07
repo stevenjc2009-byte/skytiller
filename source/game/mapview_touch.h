@@ -103,7 +103,9 @@ static inline Vec2f mvg_popup_at(float px, float py, float w, float h, float sw,
 #define MV_SCALE_TOP 16.0
 #define MV_GROUND_PX 100.0    // furthest the surface may be over the view centre (px)
 
-static inline double mv_scale_clamp(double s) { return clampd(s, MV_SCALE_MIN, MV_SCALE_TOP); }
+// A scale that is not a number (0/0 from a pinch with no spread) is the widest view, not a NaN that the
+// comparisons in clampd() let through to every later multiply.
+static inline double mv_scale_clamp(double s) { return s == s ? clampd(s, MV_SCALE_MIN, MV_SCALE_TOP) : MV_SCALE_MIN; }
 
 // View centre `rel` (from a body's centre, radius R) moved straight out until the surface is
 // at most MV_GROUND_PX px above it. From the middle of the body it goes toward `to`.

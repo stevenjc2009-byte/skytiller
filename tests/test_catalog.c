@@ -21,6 +21,7 @@ TEST(catalog_old_ids_keep_their_numbers) {
     CHECK(P_LEGS == 35);
     CHECK(P_ASTRONAUT == 36);
     CHECK(P_SOLAR_TILE == 37);     // first appended id
+    CHECK(P_SOLAR_DRUM == 38);     // legacy (2026-12-07) but never renumbered: old saves/QRs/net use the id
     CHECK(P_SRB_L == 70);
     CHECK(P_FAIRING_SHELL == 71 && P_FUEL_LINE == 72);   // 2026-12-02: SFS-style fairing shell half
     CHECK(P_ION_ENGINE == 73 && P_GAS_TANK == 74);   // FEAT-4, appended

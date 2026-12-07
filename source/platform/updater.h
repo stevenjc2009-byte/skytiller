@@ -34,6 +34,7 @@ bool updater_busy(void);                // thread still using Wi-Fi
 const UpdInfo *updater_info(void);      // valid once FOUND
 float updater_progress(void);           // 0..1 while LOADING
 const char *updater_error(void);        // capitals, at most 46 letters a line; "" = none
+const char *updater_error_code(void);   // "E56 H0" = libcurl code + HTTP status of the failure; "" = none
 void updater_restart(void);             // ask main to leave and start the new version
 bool updater_restart_wanted(void);
 void updater_set_base(const char *base);  // tests only: another release address ("http://..." allowed)

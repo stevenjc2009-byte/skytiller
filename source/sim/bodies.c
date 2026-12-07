@@ -4,6 +4,8 @@
 // have an SOI smaller than the body itself). The SOI literals below were
 // computed from that formula (tests/test_bodies.c re-checks them).
 #include "bodies.h"
+#include <stdint.h>
+#include <string.h>
 
 #define GMOF(g, r) ((g) * (r) * (r))
 
@@ -129,8 +131,17 @@ static double mean_motion(int id) {
     return s_meanMotion[id];
 }
 
+// One answer per body, kept while t is bit-for-bit the same (a frame asks for all 18 positions at one
+// t several times). The value stored is what the walk below returns, so a hit is identical to a miss.
+static struct { uint64_t tbits; Vec2d p; int ok; } s_posCache[BODY_COUNT];
+
 Vec2d body_pos(int id, double t) {
     Vec2d p = v2d(0.0, 0.0);
+    uint64_t tb;
+    int id0 = id;
+    if (id0 <= 0 || id0 >= BODY_COUNT) return p;
+    memcpy(&tb, &t, sizeof tb);
+    if (s_posCache[id0].ok && s_posCache[id0].tbits == tb) return s_posCache[id0].p;
     while (id > 0 && id < BODY_COUNT) {
         const Body *b = &g_bodies[id];
         double ang = b->phase0 + mean_motion(id) * t;
@@ -138,6 +149,9 @@ Vec2d body_pos(int id, double t) {
         p.y += b->orbitRadius * sin(ang);
         id = b->parent;
     }
+    s_posCache[id0].tbits = tb;
+    s_posCache[id0].p = p;
+    s_posCache[id0].ok = 1;
     return p;
 }
 

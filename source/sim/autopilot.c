@@ -41,6 +41,7 @@ static int needs_launch(const World *w, const Craft *c) {
 
 int ap_start(Autopilot *ap, const World *w, int target) {
     const Craft *c;
+    const char *why;
     memset(ap, 0, sizeof *ap);
     ap->target = ap->legTarget = target;
     ap->tStart = ap->tLast = w->time;
@@ -53,6 +54,7 @@ int ap_start(Autopilot *ap, const World *w, int target) {
         return 0;
     }
     c = &w->crafts[w->active];
+    if ((why = ap_turned_why(c, 0)) != NULL) { ap_abort(ap, why); return 0; }
     ap->craftUid = c->uid;
     ap->lastSoi = c->soi;
     ap->tStage = -1e9;

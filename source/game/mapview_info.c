@@ -36,7 +36,7 @@ static void draw_header(const World *w, const Craft *c, int have, const Orbit *o
     font_draw(12.0f, 22.0f, 1.0f, UI_TEXT, 0, mv_upper(b));
     font_draw(12.0f, 34.0f, 1.0f, UI_DIM, 0, g_map.sel == w->active ? "YOUR CRAFT" : g_map.sel == mv_home_craft(w) ? "YOU ARE ON BOARD" : "ANOTHER CRAFT");
     if (w->warpIndex > 0) {
-        snprintf(b, sizeof b, mv_warp_active() ? "WARP x%g  B: STOP" : "WARP x%g", (double)world_warp_levels[w->warpIndex]);
+        snprintf(b, sizeof b, mv_warp_active() ? "WARP x%g B: STOP" : "WARP x%g", (double)world_warp_levels[w->warpIndex]);
         font_draw(12.0f, 46.0f, 1.0f, UI_ACCENT, 0, b);
     }
 }

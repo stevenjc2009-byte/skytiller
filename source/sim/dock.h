@@ -47,8 +47,14 @@ int dock_keep_physics(const World *w, int i);
 int dock_merge(World *w, int a, int pa, int b, int pb);
 // Undock port `port` of craft ci (-1 = the first docked port): the pair lets go, the craft
 // splits in two (world_split) and the halves drift apart at DOCK_PUSH. Returns the index of
-// the craft the far half became, or -1 if nothing was docked / nothing came apart.
+// the craft the far half became, -1 if nothing was docked / nothing came apart, DOCK_NO_ROOM if the
+// world has no slot for the far half (nothing is changed then: the pair stays docked).
 int world_undock(World *w, int ci, int port);
+#define DOCK_NO_ROOM (-2)
+// Repair the dock links of a craft that was loaded from a save: a link must join two docking ports
+// that point at each other (never itself). A bad link is cleared; the craft is then marked for a
+// split, because it may have been held together by that link alone. Returns the links cleared.
+int dock_fix_links(Craft *c);
 
 // ---- crew per pod (dock_crew.c) ----
 // Make the pods' Part.seated add up to c->crew (fill free seats in part order, trim from

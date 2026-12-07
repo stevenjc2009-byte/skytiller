@@ -17,6 +17,7 @@
 #define OFF_DRIFT 0.05          // ms a sample: lets the offset follow a slow drift of the two crystals
 #define HORIZON_S 4.0           // real seconds of warp checked ahead for events
 #define WARP_TX_MS 250
+#define WARP_RECON_MS 1500      // a CLOCK this long after my WARP that does not show it: the relay never took it, send it again
 #define STOP_NEAR 0.5           // s before an event the wish for warp is dropped
 #define OFF_JUMP_MS 2000.0
 
@@ -69,6 +70,7 @@ void ns_on_clock(NetSync *s, const uint8_t *d, size_t n) {
     s->warpNow = lvl;
     s->heldBy = held;
     for (p = 1; p <= NET_PLAYERS; p++) s->who[p].want = want[p];
+    s->clockRx = s->now;
     ns_clock_seen(s, ms, t, 0);
 }
 
@@ -206,6 +208,12 @@ void ns_warp_tx(NetSync *s) {
         }
     } else if (w) can = (uint8_t)world_clamp_warp(w, world_warp_count - 1);
     changed = !s->warpSent || want != s->sentWant || can != s->sentCan || scene != s->sentScene || stop != s->sentStop;
+    // WARP is sent on change only. The relay drops one over its rate limit without a word, and CLOCK says what it holds for each
+    // player (255 = not flying): when that is not what I sent, a CLOCK taken well after the send proves it never got there.
+    if (!changed && s->warpSent && s->player >= 1 && s->player <= NET_PLAYERS && (int32_t)(s->clockRx - s->warpMs) >= WARP_RECON_MS) {
+        uint8_t shows = s->sentScene == NET_SCENE_FLY ? (uint8_t)(s->sentWant < world_warp_count ? s->sentWant : world_warp_count - 1) : 255;
+        changed = s->who[s->player].want != shows;
+    }
     if (!changed) return;
     nw_init(&o, b, sizeof b);
     nw_u8(&o, want);

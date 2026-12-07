@@ -16,6 +16,7 @@
 #include "../render/fx.h"
 #include "../sim/blueprint.h"
 #include "../sim/goals.h"
+#include "../sim/launchsite.h"
 #include "../sim/terrain.h"
 #include "../ui/ui.h"
 
@@ -25,7 +26,7 @@ static const NetSync *s_sync;  // the session g_game.world belongs to
 static int s_hadPlayer;        // that session has joined once
 static int s_stepped;          // the scene stepped the world this step
 static int s_inForce;          // warp level in force this step
-static int s_lost, s_refused;  // notices already shown
+static int s_lost, s_refused, s_dead;  // notices already shown (s_dead: the relay refused us mid-session)
 static int s_rideUid;          // craft the IS FLYING NOW notice was shown for
 static void plan_stops(const World *w);
 
@@ -40,8 +41,8 @@ static int in_flight(void) {
 
 static void new_session(const NetSync *s) {
     s_sync = s;
-    s_hadPlayer = s_lost = s_refused = s_rideUid = 0;
-    terrain_set_pads(TERRAIN_MAX_PADS);
+    s_hadPlayer = s_lost = s_refused = s_dead = s_rideUid = 0;
+    terrain_set_sites(1);   // the strip of launch sites
     fx_clear();
 }
 
@@ -53,7 +54,7 @@ static void restore(void) {
     else memset(&g_plan, 0, sizeof g_plan);
     free(s_plan);
     s_plan = NULL;
-    terrain_set_pads(g_game.world.pad ? TERRAIN_MAX_PADS : 1);   // the single player flight's own ground
+    launchsite_set_ground(&g_game.world, 0);   // the single player flight's own ground
     fx_clear();
     log_printf("netplay: session over, single player flight back (active=%d t=%.1f)", g_game.flightActive, g_game.world.time);
 }
@@ -211,8 +212,8 @@ int netplay_hold(World *w, Craft *c, float before) {
 static Craft s_c;   // too big for the stack
 
 static int spawn_on_pad(void) {
-    if (!netgame_joined()) return 0;
-    blueprint_spawn(&g_game.blueprint, &s_c, g_game.world.time, 0, netgame_pad());
+    if (!npl_on_site(netgame_joined(), netgame_berth())) return 0;   // no launch site yet = nowhere to put it
+    blueprint_spawn(&g_game.blueprint, &s_c, g_game.world.time, 0, netgame_berth());
     return 1;
 }
 
@@ -229,7 +230,7 @@ int netplay_launch(char *msg, int n) {
     World *w = &g_game.world;
     int idx;
     if (!spawn_on_pad()) {
-        snprintf(msg, (size_t)n, "NOT CONNECTED YET");
+        snprintf(msg, (size_t)n, netgame_joined() ? "NO LAUNCH SITE" : "NOT CONNECTED YET");
         return -1;
     }
     if (npl_pad_state(w, &s_c) == NPL_PAD_TAKEN) idx = -2;
@@ -245,7 +246,7 @@ int netplay_launch(char *msg, int n) {
     }
     g_game.flightActive = 1;
     g_game.launched = g_game.blueprint;
-    log_printf("netplay: launch '%s' pad=%d slot=%d parts=%d", g_game.bpName, netgame_pad(), idx, s_c.nparts);
+    log_printf("netplay: launch '%s' berth=%d slot=%d parts=%d", g_game.bpName, netgame_berth(), idx, s_c.nparts);
     return 0;
 }
 
@@ -302,7 +303,14 @@ void netplay_notices(void) {
     NetStatus st;
     if (!g_game.online) return;
     netgame_status(&st);
-    if (w->net.player && st.state != NS_ON && !s_lost) {
+    if (w->net.player && npl_link(st.state) == NPL_LINK_REFUSED && !s_dead) {
+        // the relay answered a re-join with a refusal (another version after a restart, full, another code):
+        // the session never retries after that, so "TRYING" would be a lie
+        const char *why = netgame_problem();
+        s_dead = s_lost = 1;
+        flight_msg(why && why[0] ? why : "REFUSED BY THE GAME", UI_BAD);
+        log_printf("netplay: refused mid-session: %s", why ? why : "");
+    } else if (w->net.player && npl_link(st.state) == NPL_LINK_LOST && !s_lost) {
         s_lost = 1;
         flight_msg("CONNECTION LOST - TRYING", UI_BAD);
         log_printf("netplay: connection lost");

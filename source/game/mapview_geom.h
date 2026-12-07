@@ -12,6 +12,7 @@
 #include <math.h>
 #include "../core/vec.h"
 #include "../sim/orbit.h"
+#include "mapview_clip.h"
 
 double orbit__alpha(const Orbit *o);                        // sim/orbit.c
 double orbit__tau(const Orbit *o, double t);
@@ -87,7 +88,7 @@ static inline int mvg_path_time(MvPath *p, const Orbit *o, double t0, double t1,
 typedef struct {
     const Orbit *o;
     MvWin v;
-    double minR2;             // pieces under the ground are skipped
+    double minR;              // ground radius: the part under it is cut off (0 = draw everything)
     MvEmit emit;
     void *user;
 } MvWalk;
@@ -95,6 +96,21 @@ typedef struct {
 static inline int mvg_box_off(const MvWin *v, double x1, double y1, double x2, double y2, double m) {
     return (x1 < -m && x2 < -m) || (x1 > v->w + m && x2 > v->w + m) ||
            (y1 < -m && y2 < -m) || (y1 > v->h + m && y2 > v->h + m);
+}
+
+// Emit the straight piece a..b (body-relative, chi ca..cb) with the part under the ground (radius
+// minR, 0 = none) cut off: it ends exactly on the surface, never inside the planet.
+static inline void mvg_emit_cut(const MvWin *v, double minR, MvEmit emit, void *user, Vec2d a, Vec2d b,
+                                double ca, double cb) {
+    double t[4] = { 0.0, 1.0, 0.0, 0.0 };
+    int n = minR > 0.0 ? mvc_cut_segment(a, b, minR, t) : 1, i;
+    for (i = 0; i < n; i++) {
+        double t0 = t[2 * i], t1 = t[2 * i + 1];
+        Vec2d p = t0 <= 0.0 ? a : mvc_clamp_point(v2d(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0), minR);
+        Vec2d q = t1 >= 1.0 ? b : mvc_clamp_point(v2d(a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1), minR);
+        emit(user, v->ox + p.x * v->sc, v->oy - p.y * v->sc, v->ox + q.x * v->sc, v->oy - q.y * v->sc,
+             ca + (cb - ca) * t0, ca + (cb - ca) * t1);
+    }
 }
 
 static inline void mvg_split(const MvWalk *k, double ca, Vec2d a, double cb, Vec2d b, int depth) {
@@ -107,8 +123,7 @@ static inline void mvg_split(const MvWalk *k, double ca, Vec2d a, double cb, Vec
     dev = l > 1e-9 ? fabs(dx * my - dy * mx) / l : hypot(mx, my);
     if (dev < MVG_DEV || depth <= 0) {
         if (mvg_box_off(&k->v, x1, y1, x2, y2, 2.0)) return;
-        if (v2d_len2(a) < k->minR2 && v2d_len2(b) < k->minR2) return;
-        k->emit(k->user, x1, y1, x2, y2, ca, cb);
+        mvg_emit_cut(&k->v, k->minR, k->emit, k->user, a, b, ca, cb);
         return;
     }
     if (mvg_box_off(&k->v, x1, y1, x2, y2, 2.0 * dev + 2.0)) return;
@@ -129,7 +144,7 @@ static inline void mv_walk(const MvPath *p, const Orbit *cur, double slack, cons
     while ((p->n - 1) % (2 * st) == 0 && (double)(p->n - 1) >= want * 2.0 * (double)st) st *= 2;
     k.o = cur;
     k.v = *v;
-    k.minR2 = minR * minR;
+    k.minR = minR;
     k.emit = emit;
     k.user = user;
     h = (p->c1 - p->c0) / (double)(p->n - 1);
@@ -146,7 +161,7 @@ static inline void mv_walk(const MvPath *p, const Orbit *cur, double slack, cons
         off = slack * (fabs(a.x) + fabs(a.y) + fabs(b.x) + fabs(b.y)) * v->sc;
         if (mvg_box_off(v, x1, y1, x2, y2, 1.5 * sag + off + 2.0)) continue;
         if (sag < MVG_DEV && off < MVG_DEV) {
-            if (!(v2d_len2(a) < k.minR2 && v2d_len2(b) < k.minR2)) emit(user, x1, y1, x2, y2, ca, cb);
+            mvg_emit_cut(v, minR, emit, user, a, b, ca, cb);
             continue;
         }
         mvg_split(&k, ca, mvg_at(cur, ca), cb, mvg_at(cur, cb), MVG_DEPTH);

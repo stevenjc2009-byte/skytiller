@@ -3,6 +3,7 @@
 #include <string.h>
 #include "net/net_sync_int.h"
 #include "sim/remote.h"
+#include "sim/launchsite.h"
 
 #define HELLO_MS 1000
 
@@ -148,7 +149,7 @@ static void on_welcome(NetSync *s, const uint8_t *d, size_t n) {
     pad = nr_u8(&r);
     t = nr_f64(&r);
     relayMs = nr_u32(&r);
-    if (r.err || player < 1 || player > NET_PLAYERS || token == 0) { s->bad++; return; }
+    if (r.err || player < 1 || player > NET_PLAYERS || token == 0 || t < 0.0 || t > 1e15) { s->bad++; return; }
     netlink_set_token(s->link, token);
     s->keepOld = s->everOn && s->w && t < s->lastT - 0.5;   // its clock went back: it crashed and has an old save
     s->lastT = t;
@@ -158,6 +159,9 @@ static void on_welcome(NetSync *s, const uint8_t *d, size_t n) {
     s->state = NS_ON;
     memset(&s->race, 0, sizeof s->race);                    // the relay tells it again, if there is one
     memset(s->mark, 0, sizeof s->mark);
+    memset(s->site, 0, sizeof s->site);                     // the relay tells the table in its burst
+    s->siteSeen = 0;
+    memset(&s->siteDenied, 0, sizeof s->siteDenied);
     s->heldBy = 0;
     s->share = WORLD_MAX_CRAFTS;
     s->everOn = 1;
@@ -178,6 +182,17 @@ static void on_players(NetSync *s, const uint8_t *d, size_t n) {
     int k, cnt;
     nr_init(&r, d, n);
     cnt = nr_u8(&r);
+    for (k = 0; k < cnt && !r.err; k++) {            // look it through first: a message bad half way changes nothing
+        char nm[NET_NAME_LEN];
+        uint8_t id = nr_u8(&r), pad;
+        nr_str(&r, nm, sizeof nm);
+        nr_u8(&r);
+        nr_u8(&r);
+        pad = nr_u8(&r);
+        if (r.err || id < 1 || id > NET_PLAYERS || pad >= NET_PLAYERS) { s->bad++; return; }
+    }
+    nr_init(&r, d, n);
+    cnt = nr_u8(&r);
     for (k = 1; k <= NET_PLAYERS; k++) s->who[k].connected = 0;
     for (k = 0; k < cnt && !r.err; k++) {
         char nm[NET_NAME_LEN];
@@ -193,6 +208,8 @@ static void on_players(NetSync *s, const uint8_t *d, size_t n) {
         s->who[id].pad = pad;
         if (!con) s->who[id].want = 255;
     }
+    for (k = 1; k <= NET_PLAYERS; k++)               // the mark of a player who left goes with him
+        if (!s->who[k].connected) s->mark[k].on = 0;
     set_cap(s);
 }
 
@@ -213,6 +230,11 @@ void ns_dispatch(NetSync *s, uint8_t type, const uint8_t *d, size_t n) {
     case NM_CLOCK: ns_on_clock(s, d, n); break;
     case NM_SAY: ns_say_rx(s, d, n); break;
     case NM_MARK: ns_mark_rx(s, d, n); break;
+    case NM_MARKCLR: ns_markclr_rx(s, d, n); break;
+    case NM_SITES: ns_sites_rx(s, d, n); break;
+    case NM_SITE_DENIED: ns_site_denied_rx(s, d, n); break;
+    case NM_SAYTEXT: ns_saytext_rx(s, d, n); break;
+    case NM_KEEP: if (s->w) ns_keep_rx(s, d, n); break;   // in the menus: dropped, the asker presses again
     case NM_RACE: ns_race_rx(s, d, n); break;
     case NM_SYNCED:
         s->syncing = 0;
@@ -278,6 +300,20 @@ void netsync_post(NetSync *s, uint32_t nowMs, NetSend send, void *user) {
     netlink_flush(s->link, nowMs, NS_DGRAMS, send, user);
 }
 
+void netsync_before_block(NetSync *s, uint32_t nowMs, NetSend send, void *user) {
+    uint8_t b[4] = { (uint8_t)nowMs, (uint8_t)(nowMs >> 8), (uint8_t)(nowMs >> 16), (uint8_t)(nowMs >> 24) };
+    if (s->state != NS_ON) return;
+    s->now = nowMs;
+    s->pingMs = nowMs;
+    netlink_put(s->link, NM_PING, b, 4, 0);
+    netlink_flush(s->link, nowMs, NS_DGRAMS, send, user);
+}
+
+void netsync_after_block(NetSync *s, uint32_t nowMs) {
+    s->now = nowMs;
+    if (s->state == NS_ON) netlink_touch(s->link, nowMs);
+}
+
 void netsync_scene(NetSync *s, uint8_t scene) { s->scene = scene; }
 
 void netsync_leave(NetSync *s, NetSend send, void *user) {
@@ -300,6 +336,8 @@ void netsync_status(const NetSync *s, NetStatus *o) {
     o->refuseVer = s->refuseVer;
     o->player = s->player;
     o->pad = s->pad;
+    o->berth = netsync_site_berth(s);
+    o->site = netsync_site(s, &o->slot);
     o->rttMs = s->rttMin ? s->rttMin : netlink_rtt(s->link);
     o->warpNow = s->warpNow;
     if (s->state == NS_ON && s->warpNow < s->want)
@@ -328,13 +366,33 @@ int netsync_fly(NetSync *s, int idx) {
     return 1;
 }
 
+// Is craft `o` standing where a fresh craft `c` would: within PAD_CLEAR + o's half size (round), and not across to
+// the next berth. Berths are LAUNCHSITE_PITCH apart; an upright craft is at most LAUNCHSITE_CRAFT_WIDTH across, so
+// along the ground only half that (of o's half size) counts. A tall rocket on the next berth has a big half size
+// but is no nearer: the plain 40 m + half size circle read PAD BLOCKED for it from 60 m of half size up.
+int netsync_pad_near(const World *w, const Craft *o, const Craft *c) {
+    double room = PAD_CLEAR + (double)o->halfExtent, half = o->halfExtent, side, lat;
+    Vec2d d, up;
+    if (!o->alive) return 0;
+    d = v2d_sub(o->pos, c->pos);
+    if (v2d_len(d) > room) return 0;
+    if (c->soi < 0 || c->soi >= BODY_COUNT) return 1;  // no ground to measure along: the plain circle
+    up = v2d_sub(c->pos, body_pos(c->soi, w->time));   // straight up from the ground under the pad
+    if (v2d_len2(up) < 1.0) return 1;
+    up = v2d_norm(up);
+    lat = fabs(v2d_cross(up, d));
+    side = half < LAUNCHSITE_CRAFT_WIDTH * 0.5 ? half : LAUNCHSITE_CRAFT_WIDTH * 0.5;
+    return lat <= PAD_CLEAR + side;
+}
+
 // The pad must be free: my own crafts on it are recovered, another player's (or one with his parts) is not.
+// The rule is netsync_pad_near, the same function the game asks first (game/netplay_logic.c), so the two can not differ.
 static int pad_clear(World *w, const Craft *c) {
     int i, k, pass;
     for (pass = 0; pass < 2; pass++)
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
             Craft *o = &w->crafts[i];
-            if (!o->alive || v2d_len(v2d_sub(o->pos, c->pos)) > PAD_CLEAR) continue;
+            if (!netsync_pad_near(w, o, c)) continue;
             if (pass) { if (!o->remote) o->alive = 0; continue; }
             if (o->remote && o->kind != CRAFT_DEBRIS) return 0;
             for (k = 0; k < o->nparts && !o->remote; k++)

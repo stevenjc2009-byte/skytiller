@@ -1,0 +1,46 @@
+# The map keeps what it was left on: with FOCUS CRAFT on and zoomed in, close and open again = the
+# same craft in the middle at the same zoom. Close without FOCUS CRAFT = the usual fitted view.
+# Look for the "mapstate:" lines: follow/followUid/scale/pan must match between mk_zoomed and mk_reopened.
+cmd demo twostage
+wait 20
+cmd orbit Earth 80000
+wait 40
+press SELECT
+wait 20
+cmd mapstate
+shot mk_open_fit
+# FOCUS CRAFT button (104..180, 218..238)
+touch 140 228 3
+wait 10
+cmd mapstate
+shot mk_focused
+hold R 25
+release ALL
+wait 10
+cmd mapstate
+shot mk_zoomed
+press SELECT
+wait 20
+cmd mapstate
+press SELECT
+wait 20
+cmd mapstate
+shot mk_reopened
+# a second round trip keeps it again
+press SELECT
+wait 20
+press SELECT
+wait 20
+cmd mapstate
+shot mk_reopened2
+# let go of the craft (FOCUS CRAFT again with it centred), close, reopen: back to the fitted view
+touch 140 228 3
+wait 10
+cmd mapstate
+press SELECT
+wait 20
+press SELECT
+wait 20
+cmd mapstate
+shot mk_unfollowed_reopen
+quit

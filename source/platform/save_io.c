@@ -62,29 +62,48 @@ bool write_atomic(const char *path, const void *data, size_t size, char *err, si
     }
     // The 3DS FS cannot rename over an existing file: keep the old one as
     // .bak until the new one is in place.
-    remove(bak);
-    bool had_old = rename(path, bak) == 0;
+    // A .bak is the last good copy when path is missing (a save cut off between the two renames) or
+    // empty (read_with_bak reads it past an empty path): only a path with data may replace it.
+    struct stat st;
+    bool has_old = stat(path, &st) == 0 && st.st_size > 0;
+    bool had_old = false;
+    if (has_old) {
+        remove(bak);
+        had_old = rename(path, bak) == 0;
+    } else {
+        remove(path);   // absent or empty: nothing to keep, but rename() cannot replace the empty file
+    }
     if (rename(tmp, path) != 0) {
         if (had_old) rename(bak, path);
         remove(tmp);
         snprintf(err, errn, "rename to %.70s failed", path);
         return false;
     }
-    if (had_old) remove(bak);
+    remove(bak);   // the new file is in place: any older copy is stale
     return true;
 }
 
+static bool exists(const char *path)
+{
+    struct stat st;
+    return stat(path, &st) == 0;
+}
+
+// True only when the file, its .bak and its .tmp are all gone and at least one of them was there. A file that
+// would not go is a failure however many of the others did (checked by looking, not by errno).
 bool remove_all(const char *path, char *err, size_t errn)
 {
-    char alt[260];
-    bool ok = remove(path) == 0;   // only a .bak / .tmp may be left after a cut-off save
-    snprintf(alt, sizeof alt, "%s.bak", path);
-    ok |= remove(alt) == 0;
-    snprintf(alt, sizeof alt, "%s.tmp", path);
-    ok |= remove(alt) == 0;
+    char alt[2][260];
+    bool removed = remove(path) == 0;   // only a .bak / .tmp may be left after a cut-off save
+    snprintf(alt[0], sizeof alt[0], "%s.bak", path);
+    removed |= remove(alt[0]) == 0;
+    snprintf(alt[1], sizeof alt[1], "%s.tmp", path);
+    removed |= remove(alt[1]) == 0;
+    bool left = exists(path) || exists(alt[0]) || exists(alt[1]);
     err[0] = 0;
-    if (!ok) snprintf(err, errn, "nothing to remove at %.70s", path);
-    return ok;
+    if (left) snprintf(err, errn, "could not remove %.70s", path);
+    else if (!removed) snprintf(err, errn, "nothing to remove at %.70s", path);
+    return removed && !left;
 }
 
 

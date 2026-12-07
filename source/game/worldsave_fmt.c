@@ -9,6 +9,8 @@
 #include "worldsave_fmt.h"
 #include "worldsave_int.h"
 #include "../sim/bodies.h"
+#include "../sim/dock.h"
+#include "../sim/eva.h"
 #include "../sim/resources.h"
 #include "../sim/paint.h"
 
@@ -133,6 +135,9 @@ static int craft_finite(const Craft *c) {
         !isfinite(c->altitude)) return 0;
     if (!isfinite(c->rcsX) || !isfinite(c->rcsY) || !isfinite(c->ecIn) || !isfinite(c->ecOut))
         return 0;
+    // Finite is not sane: wrap_angle() steps 2 pi at a time, so a heading near 1e17 never reaches its range and world_step hangs.
+    // A flight wraps rot every step and spins at a few rad/s at most; these bounds are far outside anything it writes.
+    if (fabs(c->rot) > 1e4 || fabs(c->angv) > 1e4) return 0;
     if (!rec_finite(&c->rec)) return 0;   // v7
     for (int i = 0; i < CRAFT_SHIPS; i++)
         if (!rec_finite(&c->ships[i].rec)) return 0;
@@ -149,6 +154,8 @@ static int craft_ok(const Craft *c) {
     if (c->nparts < 0 || c->nparts > CRAFT_MAX_PARTS) return 0;
     if (c->alive && (c->soi < 0 || c->soi >= BODY_COUNT)) return 0;
     if (c->sasMode < 0 || c->sasMode >= SAS_MODE_COUNT) return 0;
+    if (c->alive && (unsigned)c->kind > (unsigned)CRAFT_ASTRONAUT) return 0;   // the three kinds the sim knows
+    if (c->alive && (c->orbit.body < 0 || c->orbit.body >= BODY_COUNT)) return 0;   // indexes g_bodies / body_pos when it rides rails
     for (int i = 0; i < c->nparts; i++) {
         if (c->parts[i].def >= P_COUNT) return 0;
         if (c->parts[i].parent < -1 || c->parts[i].parent >= c->nparts) return 0;
@@ -192,6 +199,10 @@ static int unpack(const unsigned char *d, size_t size, World *w, Craft *bp) {
     return s.n == s.cap ? WSF_OK : WSF_RANGE;   // bytes left over: not what this version wrote
 }
 
+int wsfmt_valid(const World *w, const Craft *bp) {
+    return w && bp && world_ok(w) && craft_ok(bp) && craft_finite(bp);
+}
+
 int wsfmt_decode(const void *data, size_t size, World *w, Craft *bp, char bpName[WSFMT_NAME_LEN]) {
     const unsigned char *d = (const unsigned char *)data;
     if (!w || !bp) return WSF_ARGS;
@@ -206,6 +217,18 @@ int wsfmt_decode(const void *data, size_t size, World *w, Craft *bp, char bpName
     if (r == WSF_OK && (!world_ok(tw) || !craft_ok(tb) || !craft_finite(tb))) r = WSF_RANGE;
     if (r != WSF_OK) { free(tw); free(tb); return r; }
     wsio_upgrade(tb, tw, (int)ws_get32(d + 4));
+    {   // repairs no format change needs (craft_ok only judges): dock links that do not join two ports, an astronaut's walk input / hatch grace
+        int i;
+        for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+            if (!tw->crafts[i].alive) continue;
+            dock_fix_links(&tw->crafts[i]);
+            eva_fix_loaded(&tw->crafts[i], tw->time);
+        }
+        dock_fix_links(tb);
+    }
+    // The upgrade rebuilds mass / inertia / size from the parts (craft_recompute): a part stamped 1e20 m out passed the checks above,
+    // then came out with inertia = inf. Look again at what is about to be handed over.
+    if (!world_ok(tw) || !craft_ok(tb) || !craft_finite(tb)) { free(tw); free(tb); return WSF_RANGE; }
     memcpy(w, tw, sizeof *w);
     memcpy(bp, tb, sizeof *bp);
     if (bpName) {

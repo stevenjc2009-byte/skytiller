@@ -16,6 +16,7 @@ typedef enum {
     SHEET_FX,      // romfs:/gfx/fx.t3x
     SHEET_UI,      // romfs:/gfx/ui.t3x
     SHEET_FONT,    // romfs:/gfx/font.t3x
+    SHEET_PMASK,   // romfs:/gfx/pmask.t3x: paint masks, one per part sprite with a hull (sprites.h g_spr_mask)
     SHEET_COUNT
 } SheetId;
 

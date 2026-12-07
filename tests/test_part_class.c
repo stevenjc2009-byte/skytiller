@@ -99,9 +99,9 @@ TEST(partclass_names_use_size_wording) {
 TEST(partclass_labels) {
     char s[40];
     label_of(P_TANK_2x4, NULL, s);
-    CHECK_MSG(strcmp(s, "SIZE 2 (2 m)") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "(2 METERS)") == 0, "%s", s);
     label_of(P_TANK_1x2, NULL, s);
-    CHECK_MSG(strcmp(s, "SIZE 1 (1.2 m)") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "(1.2 METERS)") == 0, "%s", s);
     label_of(P_ADAPTER_21, NULL, s);
     CHECK_MSG(strcmp(s, "TOP SIZE 1 / BOTTOM SIZE 2") == 0, "%s", s);
     label_of(P_ADAPTER_10, NULL, s);
@@ -123,7 +123,7 @@ TEST(partclass_labels) {
     CHECK_MSG(strcmp(s, "SIZE 2 (2 x 5.5 m)") == 0, "%s", s);
     p.sizeH = 0.0f;       // not resized: the catalogue line
     label_of(P_TANK_2x4, &p, s);
-    CHECK_MSG(strcmp(s, "SIZE 2 (2 m)") == 0, "%s", s);
+    CHECK_MSG(strcmp(s, "(2 METERS)") == 0, "%s", s);
     for (int i = 0; i < P_COUNT; i++) {   // the part card shows 26 characters
         label_of(i, NULL, s);
         CHECK_MSG(strlen(s) <= 26, "%s: %s", g_parts[i].name, s);
@@ -131,6 +131,14 @@ TEST(partclass_labels) {
     char b[8];
     part_size_badge(P_ADAPTER_10, b, (int)sizeof b);
     CHECK_MSG(strcmp(b, "S0-1") == 0, "%s", b);
+    part_size_badge(P_POD1, b, (int)sizeof b);   // a pod shows the size it sits on, not S0-1
+    CHECK_MSG(strcmp(b, "S1") == 0, "%s", b);
+    label_of(P_POD1, NULL, s);                   // the card keeps both joints
+    CHECK_MSG(strcmp(s, "TOP SIZE 0 / BOTTOM SIZE 1") == 0, "%s", s);
+    CHECK(strcmp(part_type_name(P_TANK_2x4), "FUEL TANK") == 0);
+    CHECK(strcmp(part_type_name(P_POD1), "COMMAND POD") == 0);
+    for (int i = 0; i < P_COUNT; i++)   // every part has a type, short enough for the card line
+        CHECK_MSG(strcmp(part_type_name(i), "PART") != 0 && strlen(part_type_name(i)) <= 16, "%s", g_parts[i].name);
     part_size_badge(P_LIGHT_S, b, (int)sizeof b);
     CHECK(strcmp(b, "SIDE") == 0);
 }
@@ -154,6 +162,7 @@ TEST(partclass_adapter_name_matches_badge) {
 TEST(partclass_list_sorted_by_class) {
     int total = 0, built = 0;
     for (int i = 0; i < P_COUNT; i++) built += part_buildable(i) ? 1 : 0;
+    bl_set_legacy(1);   // lane-b2: the LEGACY tab lists its parts only while the debug menu is on
     for (int c = 0; c < CAT_COUNT; c++) {
         int ids[P_COUNT];
         int n = bl_cat_parts(c, ids, P_COUNT);
@@ -162,6 +171,7 @@ TEST(partclass_list_sorted_by_class) {
             CHECK_MSG(part_size_rank(ids[k - 1]) <= part_size_rank(ids[k]), "cat %d: %s then %s", c,
                       g_parts[ids[k - 1]].name, g_parts[ids[k]].name);
     }
+    bl_set_legacy(0);
     CHECK(total == built);
     // saved designs store ids: sorting is display only, the table itself is untouched
     CHECK(P_TANK_3x8 == 13 && P_ENG_GOLIATH == 18 && P_ADAPTER_32 == 24);
@@ -241,4 +251,34 @@ TEST(delete_with_symmetry_removes_both_sides) {
     lamps = 0;
     for (int i = 0; i < bp.nparts; i++) lamps += bp.parts[i].def == P_LIGHT_S;
     CHECK(lamps == 0 && bp.nparts == 2);
+}
+
+// part_size_normalise cuts a stored size to what the builder can make; a catalogue size (0) and an
+// in-range size are left alone, and a part that cannot be resized is not touched.
+TEST(partclass_size_normalise_clamps_a_tank) {
+    Part p;
+    memset(&p, 0, sizeof p);
+    p.def = P_TANK_2x4;
+    p.sizeW = 9.0f;
+    p.sizeH = 40.0f;
+    part_size_normalise(&p);
+    CHECK_NEAR(p.sizeW, 3.0, 1e-6);
+    CHECK_NEAR(p.sizeH, TANK_LEN_MAX, 1e-6);
+    p.sizeW = 0.1f;
+    p.sizeH = 0.1f;
+    part_size_normalise(&p);
+    CHECK_NEAR(p.sizeW, 0.6, 1e-6);
+    CHECK_NEAR(p.sizeH, TANK_LEN_MIN, 1e-6);
+    p.sizeW = 1.2f;
+    p.sizeH = 6.5f;
+    part_size_normalise(&p);
+    CHECK(p.sizeW == 1.2f && p.sizeH == 6.5f);
+    p.sizeW = 0.0f;
+    p.sizeH = 0.0f;
+    part_size_normalise(&p);
+    CHECK(p.sizeW == 0.0f && p.sizeH == 0.0f);   // 0 = catalogue, stays 0
+    p.def = P_POD1;
+    p.sizeW = 9.0f;
+    part_size_normalise(&p);
+    CHECK(p.sizeW == 9.0f);
 }

@@ -115,10 +115,28 @@ Swept trapezoid.
 |---|---|
 | Parachute canister | Mortar lid with a lifting lug, retaining strap, thin orange band. |
 | Radial parachute | Saddle mount, lid seam. |
-| Heat shield | Mottled brown-grey ablator with block lines, lighter carrier ring with bolts (after Apollo's Avcoat shield). |
 | Landing leg | Housing with a hinge clevis and damper. The strut is an outer tube plus a polished piston rod. Dished foot pad with a ball joint (after the Apollo LM and Falcon 9 legs). |
 | Astronaut | EVA suit: backpack, chest control box, gold visor, joint bearings. |
 | Flag | Pole with a top crossbar that holds the cloth out (there is no air), showing our own emblem. |
+
+## Flame
+
+The FLAME tab of the builder (the heat shields and the radiator).
+
+| Part | Details |
+|---|---|
+| Heat shield | Mottled brown-grey ablator with block lines, lighter carrier ring with bolts (after Apollo's Avcoat shield). |
+| Radiator | Side-mounted panel: copper coolant header down the hull side, white-coated fins with a dark gap between each, three feed pipes, orange hot outer edge. |
+
+## Rover
+
+The ROVER tab of the builder. The wheels (Dolly Wheel, Rover Wheel) have no notes here.
+
+| Part | Details |
+|---|---|
+| Rover Frame | Bolted end rings with welds, two dark battery bays with a yellow charge strip and cooling slots, orange chassis stripe. |
+| Rover Cab | Open cab: rounded hull, wide window with a seat back and a helmet in it, roll-bar posts, one hatch line, orange accent. |
+| Light Bar | Dark housing on a saddle mount, four lenses in a row down the outer face, cooling ribs behind them. |
 
 ## Sources (looked at, not copied)
 

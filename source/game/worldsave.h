@@ -6,16 +6,20 @@
 
 #include <stddef.h>
 #include "game.h"
+#include "../core/saveslots.h"
 #include "../platform/save.h"
 
-#define WORLDSAVE_SLOTS 3   // the manual slots 1..3 (SAVE, the new-flight slot search)
+// The manual slots 1..9 (SAVE, the new-flight slot search): index 0..8, files slot0.sav..slot8.sav.
+// Tripled from 3 on 2026-12-07: slot0..2.sav, auto.sav and quick.sav keep their names and the format
+// is unchanged, so saves made by the 3-slot game still load (core/saveslots.h).
+#define WORLDSAVE_SLOTS SAVESLOTS_WORLD
 // Two more files, never one of the manual slots: the timed / SOI autosave and the QUICKSAVE.
 // They are saved without touching worldSlot / savedTime (an autosave is not the player's SAVE)
 // and a flight loaded from one has no manual slot until the next SAVE picks a free one.
-#define WORLDSAVE_AUTO 3
-#define WORLDSAVE_QUICK 4
-#define WORLDSAVE_FILES 5   // every slot file the saves list shows: slots 1..3, AUTO, QUICK
-// "1".."3", "AUTO", "QUICK" - the label of a slot in the saves list and messages.
+#define WORLDSAVE_AUTO WORLDSAVE_SLOTS
+#define WORLDSAVE_QUICK (WORLDSAVE_SLOTS + 1)
+#define WORLDSAVE_FILES (WORLDSAVE_SLOTS + 2)   // every slot file the saves list shows: slots 1..9, AUTO, QUICK
+// "1".."9", "AUTO", "QUICK" - the label of a slot in the saves list and messages.
 const char *worldsave_slot_label(int slot);
 
 int worldsave_save(int slot);            // g_game.world + blueprint -> slot (0..WORLDSAVE_FILES-1); 0 ok

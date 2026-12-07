@@ -5,6 +5,7 @@
 #include "mapview.h"
 #include "mapview_fmt.h"
 #include "mapview_geom.h"
+#include "mapview_label.h"
 #include "mapview_touch.h"
 #include "../gfx/font.h"
 #include "../render/camera.h"
@@ -148,6 +149,9 @@ void mv_draw_flags(const MvFrame *f);
 // ---- mapview_mark.c: "look here" (multiplayer)
 int mv_mark_armed(void);                       // the next tap on the map places a mark
 void mv_mark_arm(int on);
+void mv_mark_update(void);                     // every frame: has my mark gone, is there a new one
+int mv_mark_lit(void);                         // the MARK button is lit: armed, or my mark is on the map
+void mv_mark_press(void);                      // the MARK button: takes my mark away, else arms / disarms
 void mv_mark_place(const World *w, int x, int y);
 void mv_mark_block(void);                      // labels keep off the hint
 void mv_mark_draw(const MvFrame *f);           // everybody's marks, and the hint while armed
@@ -158,6 +162,8 @@ void mv_mark_draw(const MvFrame *f);           // everybody's marks, and the hin
 int mv_label(float x, float y, uint32_t col, int flags, const char *s);
 // Name of a ship at p whose icon reaches up px: the first free place round it.
 int mv_label_ship(Vec2f p, float up, uint32_t col, const char *s);
+// Several at once, placed by priority (mapview_label.h MvLabelReq): own ship, other players, debris.
+void mv_label_ships(MvLabelReq *r, int n, const uint32_t *col, const char *const *s);
 void mv_label_reset(void);
 void mv_label_block(float x0, float y0, float x1, float y1);   // keep labels out of a box
 const char *mv_upper(const char *name);   // name in capitals ('_' a space), static buffer

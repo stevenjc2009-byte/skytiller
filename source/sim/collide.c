@@ -14,6 +14,14 @@
 #define HARD_ZETA 0.5
 #define FOOT_W 45.0      // stiff feet: at rest they sink < 2 cm on every body (W=10 sank 10 cm on Earth)
 #define FOOT_ZETA 2.0    // overdamped: legs soak up a touchdown without hopping
+// The foot / tyre damper is explicit: one foot changes the craft's speed into the ground by 2*Z*W*h of it
+// per sub-step (h <= CONTACT_H), and every foot on the ground adds its own. Above 2 in all the speed comes
+// back reversed and bigger (a bounce with e > 1), so the damper of each foot is scaled by how many feet the
+// craft has: their sum never exceeds FOOT_GAIN (1.5), however many wheels and legs there are.
+#define FOOT_GAIN 1.5
+// Tyres on a tiny moon (below GRIP_G) hold on like feet do, and grip as if they carried this much gravity
+// (m/s^2) when the real one is less: drive, brakes and the rolling limit follow the load, which is ~0 there.
+#define TRACTION_G 0.5
 // Feet on a tiny moon hold on to the ground: below GRIP_G (collide.h) a foot within GRIP_REACH resists
 // being lifted, or the craft would tip over long before gravity could pull it back. Engines, RCS and the
 // player's own wheel input let go.
@@ -59,6 +67,8 @@ typedef struct {
     Vec2d r, v;
     double cs, sn, angv, gRef; // gRef: ground radius under the com
     int checkImpacts, grip;
+    int tiny;                  // the SOI body's gravity is under GRIP_G
+    double dscale;             // damper scale of every foot / tyre (FOOT_GAIN)
     ContactOut *out;
     Hard hard[CRAFT_MAX_PARTS];
     int nhard;
@@ -125,11 +135,11 @@ static Vec2f tyre_point(const CCtx *x, const Part *p) {
 // One contact point (k: 0-3 corner, 4 leg foot, 5 tyre). Returns 1 if the part was hit over its
 // tolerance (break_hardest deals with it).
 static int contact_point(CCtx *x, int pi, Vec2f lp, int k) {
-    const int foot = k >= 4, grip = k == 4 && x->grip;
+    const int foot = k >= 4, grip = foot && x->grip;
     const double skid = k == 5 ? 0.0 : CRASH_TANG;   // a tyre rolls: its speed along the ground is no hit
     Part *p = &x->c->parts[pi];
     Vec2d d, q, n, vp, f;
-    double pen = point_pen(x, lp, &d, &q, &n), vn, vt, rn, meff, W, Z, fn, ft, flim, vin, tol, s;
+    double pen = point_pen(x, lp, &d, &q, &n), vn, vt, rn, meff, W, Z, fn, fnT, ft, flim, vin, tol, s;
     if (pen <= (grip ? -GRIP_REACH : 0.0)) return 0;
     vp = v2d(x->v.x - x->angv * d.y, x->v.y + x->angv * d.x);
     vn = v2d_dot(vp, n);
@@ -149,10 +159,13 @@ static int contact_point(CCtx *x, int pi, Vec2f lp, int k) {
     meff = 1.0 / (1.0 / (double)x->c->mass + rn * rn / (double)x->c->inertia);
     W = foot ? FOOT_W : HARD_W;
     Z = foot ? FOOT_ZETA : HARD_ZETA;
+    if (foot) Z *= x->dscale;   // see FOOT_GAIN
     if (pen > 0.0) fn = meff * (W * W * pen - 2.0 * Z * W * vn);
     else fn = vn > 0.0 ? -2.0 * meff * Z * W * vn : 0.0;   // a lifting foot: only held back
     if (fn < 0.0) fn = grip ? (fn < -meff * GRIP_A ? -meff * GRIP_A : fn) : 0.0;
-    flim = (k == 5 ? wheel_mu(x->c, p, FRIC_MU, vt) : FRIC_MU) * fabs(fn);
+    fnT = fabs(fn);   // the load the tyre grips with
+    if (k == 5 && x->tiny && pen > 0.0 && fnT < meff * TRACTION_G) fnT = meff * TRACTION_G;
+    flim = (k == 5 ? wheel_mu(x->c, p, FRIC_MU, vt) : FRIC_MU) * fnT;
     if (x->c->kind == CRAFT_ASTRONAUT && x->c->evaWalkDir != 0) flim = 0.0;
     {   // friction acts along the tangent: its own effective mass (lever differs from the normal's)
         double rt = v2d_cross(d, v2d_perp(n));
@@ -161,8 +174,8 @@ static int contact_point(CCtx *x, int pi, Vec2f lp, int k) {
     }
     if (k == 5 && pen > 0.0 && drive_motor(p)) {   // a motor wheel pushes along the ground (drive.c)
         double push = drive_push(x->c, p, -vt);       // "right" of the ground is -perp(n)
-        if (push != 0.0) ft = clampd(ft - clampd(push, -DRIVE_GRIP * fabs(fn), DRIVE_GRIP * fabs(fn)),
-                                     -FRIC_MU * fabs(fn), FRIC_MU * fabs(fn));
+        if (push != 0.0) ft = clampd(ft - clampd(push, -DRIVE_GRIP * fnT, DRIVE_GRIP * fnT),
+                                     -FRIC_MU * fnT, FRIC_MU * fnT);
         x->c->driveTouch++;
     }
     f = v2d_add(v2d_scale(n, fn), v2d_scale(v2d_perp(n), ft));
@@ -337,9 +350,31 @@ void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double ang
     x.sn = sin(rot);
     x.angv = angv;
     x.gRef = gRef;
+    {   // Over the sea gRef is the water surface: parts under it are far above the seabed, but the
+        // cull in point_pen would never skip them. Cull against the seabed under the com instead
+        // (the same test: the ground is nowhere steeper than ~0.4 m per m, so a part this far above
+        // it cannot touch it). Only ever lowers gRef.
+        double sea = terrain_sea_level(x.body);
+        if (sea > TERRAIN_NO_SEA && gRef <= g_bodies[x.body].radius + sea + 1.0) {
+            double bed = g_bodies[x.body].radius + terrain_height(x.body, atan2(r.y, r.x));
+            if (bed < x.gRef) x.gRef = bed;
+        }
+    }
+    if (c->kind == CRAFT_ASTRONAUT && w->time < c->evaGraceT) checkImpacts = 0;   // the hatch drop (eva.c)
     x.checkImpacts = checkImpacts;
     x.out = out;
-    x.grip = g_bodies[c->soi].gm / v2d_dot(r, r) < GRIP_G && c->thrustNow <= 0.0f && !c->tipping;
+    x.tiny = g_bodies[c->soi].gm / v2d_dot(r, r) < GRIP_G;
+    x.grip = x.tiny && c->thrustNow <= 0.0f && !c->tipping;
+    {   // feet and tyres that can touch: each one's damper is a share of FOOT_GAIN
+        double one = 2.0 * FOOT_ZETA * FOOT_W * CONTACT_H;
+        int nfoot = 0;
+        for (i = 0; i < c->nparts; i++) {
+            const Part *p = &c->parts[i];
+            if (!part_alive(p)) continue;
+            if (g_parts[p->def].kind == PK_WHEEL || (g_parts[p->def].kind == PK_LEGS && p->anim > 0.01f)) nfoot++;
+        }
+        x.dscale = (double)nfoot * one > FOOT_GAIN ? FOOT_GAIN / ((double)nfoot * one) : 1.0;
+    }
     x.nhard = 0;
     x.vmax2 = 0.0;
     for (i = 0; i < c->nparts; i++) {
@@ -376,5 +411,7 @@ void collide_contacts(World *w, int ci, Vec2d r, Vec2d v, double rot, double ang
             out->impT *= lim / k;
         }
     }
+    // the grace ends once he has landed and slowed down: the first touch is still a fast one (eva.c)
+    if (c->kind == CRAFT_ASTRONAUT && out->contacts > 0 && v2d_len(v) < 2.0) c->evaGraceT = 0.0;
     collide_water(w, ci, r, v, rot, angv, checkImpacts, out);
 }

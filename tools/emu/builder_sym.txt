@@ -15,17 +15,20 @@ cmd bp_where -1.25 -3
 # SYM OFF button in the strip under the part list
 touch 22 226
 wait 4
-# AERO tab (row 2, first), then drag the Fin cell into the view next to the tank's right side
-touch 16 33
+# AERO tab (row 1, fifth), scroll the grid two rows (the Fin cell is on row 5), then drag the Fin cell into the
+# view next to the tank's right side
+touch 117 11
 wait 4
-drag 66 149 243 141 20
+drag 66 190 66 120 12
+wait 8
+drag 22 148 243 141 20
 wait 6
 shot bld_sym_off
 cmd bp_stats
-# SYM ON button, second fin dragged to the left side -> twin appears on the right
-touch 66 226
+# SYM toggle again (button 0), second fin dragged to the left side -> twin appears on the right
+touch 22 226
 wait 4
-drag 66 149 211 85 20
+drag 22 148 211 85 20
 wait 6
 shot bld_sym_on
 cmd bp_stats

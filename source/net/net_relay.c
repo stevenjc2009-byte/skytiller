@@ -122,6 +122,7 @@ void relay_take(NetRelay *r, uint64_t addr, const void *data, size_t n, uint32_t
             rl_dispatch(r, id, type, d, len, nowMs);
         return;
     }
+    if (rl_lock_check(r, addr, nowMs)) return;                      // locked out for wrong join codes: silence
     if (!rl_allow(r, addr, nowMs)) return;
     // token 0: only a HELLO means anything, one per datagram; the scratch link just parses it
     netlink_reset(r->scratch, 0, nowMs);
@@ -138,7 +139,7 @@ void relay_step(NetRelay *r, uint32_t nowMs) {
     for (i = 1; i <= NET_PLAYERS; i++) {
         RlSlot *s = &r->slot[i];
         if (!s->connected) continue;
-        if (nowMs - s->lastRx >= (s->established && s->scene < NET_SCENE_FLY ? RL_IDLE_MS : NET_TIMEOUT_MS)) { rl_disconnect(r, i, "timeout", nowMs); continue; }
+        if (nowMs - s->lastRx >= (s->established && s->scene < NET_SCENE_FLY ? RL_IDLE_MS : RL_LIVE_MS)) { rl_disconnect(r, i, "timeout", nowMs); continue; }
         if (s->established) {
             if (s->burstOn) rl_pump_burst(r, s);
             else rl_pump_late(r, i, nowMs);

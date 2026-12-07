@@ -28,15 +28,21 @@ static float s_t;
 int tutorial_launch(void) {
     static Craft edited;   // the builder's design stays as the player left it
     char msg[48], name[sizeof g_game.bpName];
-    int rc, pad;
+    int rc, pad, site, slot;
     if (g_game.online) return -1;
     edited = g_game.blueprint;
     memcpy(name, g_game.bpName, sizeof name);
     rc = tutor_rocket(&g_game.blueprint);
     pad = g_game.launchPad;
-    g_game.launchPad = 0;   // the tutorial always starts on pad 1
+    site = g_game.launchSite;
+    slot = g_game.launchSlot;
+    g_game.launchPad = 0;   // the tutorial always starts on pad 1 (site 1)
+    g_game.launchSite = 1;
+    g_game.launchSlot = 0;
     if (rc == 0) rc = game_launch(msg, (int)sizeof msg);
     g_game.launchPad = pad;
+    g_game.launchSite = site;
+    g_game.launchSlot = slot;
     g_game.blueprint = edited;
     memcpy(g_game.bpName, name, sizeof name);
     if (rc != 0) return rc;

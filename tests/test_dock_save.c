@@ -11,6 +11,7 @@
 #include "../source/game/worldsave_fmt.h"
 #include "sim/bodies.h"
 #include "sim/dock.h"
+#include "sim/part_flip.h"
 
 static void port_ship(Craft *bp, int podDef) {
     int pod;
@@ -88,6 +89,12 @@ TEST(dock_save_v4_file_still_loads) {
     CHECK(wsfmt_decode(buf, (size_t)len, &got, &gbp, name) == WSF_OK);
     wsfix_fill_v3(&want, &wbp);
     want.goals[BODY_EARTH] = 0x03;   // what the v4 writer was given
+    // The v4 writer's stack-part flips were left-right mirrors; since the vertical flip (world save v10) the loader
+    // clears them, so the expectation gets the same clearing (side / shell flips stay).
+    if (flip_legacy_clear(FLIPSRC_WORLD, buf[4])) {
+        for (i = 0; i < WORLD_MAX_CRAFTS; i++) flip_clear_stack(&want.crafts[i]);
+        flip_clear_stack(&wbp);
+    }
     CHECK(memcmp(&want, &got, sizeof want) == 0);
     CHECK(memcmp(&wbp, &gbp, sizeof wbp) == 0);
     for (i = 0; i < WORLD_MAX_CRAFTS; i++)

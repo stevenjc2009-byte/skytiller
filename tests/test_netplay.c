@@ -106,10 +106,11 @@ TEST(netplay_pad) {
     w.crafts[1].alive = 1;
     npl_pad_clear(&w, &c);
     CHECK(!w.crafts[0].alive && !w.crafts[1].alive && w.crafts[3].alive);
-    // a long craft standing close by: its half size counts
+    // a long craft standing close by: its half size counts (along the ground at most half the 60 m craft width of
+    // it: a tall rocket 90 m along is on the next berth, see test_siteui.c)
     w.crafts[2] = c;
     w.crafts[2].halfExtent = 60.0f;
-    w.crafts[2].pos = v2d_add(c.pos, v2d(90.0, 0.0));
+    w.crafts[2].pos = v2d_add(c.pos, v2d(60.0, 0.0));
     CHECK(npl_pad_state(&w, &c) == NPL_PAD_MINE);
     w.crafts[2].halfExtent = 10.0f;
     CHECK(npl_pad_state(&w, &c) == NPL_PAD_FREE);

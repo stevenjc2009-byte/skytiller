@@ -1,0 +1,10 @@
+showFps 1
+fpsMode 30
+invertRotate 1
+debugMenu 1
+soundVol 4
+musicVol 7
+noShake 1
+leftHand 1
+bigText 1
+dimPanels 1

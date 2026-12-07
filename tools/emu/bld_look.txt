@@ -21,10 +21,10 @@ shot bld_look_main
 touch 16 11
 wait 4
 shot bld_look_tab0
-touch 16 33
+touch 117 11
 wait 4
 shot bld_look_tab4
-touch 100 33
+touch 65 33
 wait 4
 shot bld_look_tab6
 cmd bp_select 0 -4.7

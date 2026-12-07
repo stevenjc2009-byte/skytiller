@@ -143,10 +143,10 @@ static double rails_cross_soi(World *w, int i, double t0) {
             ts = tev + 0.01;
         if (ts < 0.0 || ts >= tEnd || (tdip >= t0 && tdip < ts)) break;
         w->time = ts;
-        if (!c->remote) heat_cool_rails(w, i, ts - t0);
         orbit_state_at(&c->orbit, ts, &r, &v);
         c->pos = v2d_add(body_pos(c->soi, ts), r);
         c->vel = v2d_add(body_vel(c->soi, ts), v);
+        if (!c->remote) heat_cool_rails(w, i, ts - t0);   // after the move: pos and body_pos are both at ts
         check_soi(w, i);   // rebuilds the orbit around the new body, epoch ts
         w->time = tEnd;
         t0 = ts;
@@ -169,10 +169,10 @@ void world_move_rails(World *w, int i, double t0) {
         te = orbit_time_to_radius(&c->orbit, t0, world_safe_radius(c->soi), 0);
         if (te >= t0 && te < tq) { tq = te; dipped = 1; }
     }
-    if (!c->remote) heat_cool_rails(w, i, tq - t0);
     orbit_state_at(&c->orbit, tq, &r, &v);
     c->pos = v2d_add(body_pos(c->soi, w->time), r);
     c->vel = v2d_add(body_vel(c->soi, w->time), v);
+    if (!c->remote) heat_cool_rails(w, i, tq - t0);   // after the move: pos and body_pos are both at w->time
     if (!c->remote) res_idle_span(w, i, t0, tq);    // power, refinery, fuel cells over the warp step
     if (c->needSplit) {   // the Sun's heat burned parts off on the way: warp ends for the flown craft
         c->onRails = 0;

@@ -3,10 +3,33 @@
 #include "simint.h"
 #include "remote.h"
 #include "world_int.h"
+#include "debris_class.h"
+
+// Debris that world_evict_slot may take (pass 0): not the active craft, not another player's, not waiting to be
+// split, not marked KEEP and with nobody aboard. A craft with crew is never swept or evicted (crew rule).
+static int free_debris(const World *w, int i) {
+    const Craft *c = &w->crafts[i];
+    return i != w->active && c->alive && !c->remote && !c->needSplit && c->kind == CRAFT_DEBRIS && !craft_kept(c) &&
+           c->crew <= 0;
+}
+
+int world_room(const World *w, int skip) {
+    int i, freeSlots = 0, debris = 0, head;
+    for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
+        if (!w->crafts[i].alive && i != w->active) freeSlots++;
+        else if (i != skip && free_debris(w, i)) debris++;
+    }
+    if (w->net.cap > 0) {   // my share: past it every add evicts one of mine
+        head = w->net.cap - world_count_mine(w);
+        if (head < 0) head = 0;
+        if (head < freeSlots) freeSlots = head;
+    }
+    return freeSlots + debris;
+}
 
 // World full: free one slot so a separating lander or an astronaut is never refused.
-// First choice the debris farthest from the active craft; if there is none, the farthest
-// unmanned rocket (no crew aboard; never an astronaut). Never the craft being split
+// First choice the debris farthest from the active craft (not KEEP, no crew aboard); if there is none, the
+// farthest unmanned rocket (no crew aboard; never an astronaut, never KEEP). Never the craft being split
 // (needSplit is held set by world_split) or one still waiting to be split.
 int world_evict_slot(World *w) {
     const Craft *a = (w->active >= 0 && w->active < WORLD_MAX_CRAFTS) ? &w->crafts[w->active] : NULL;
@@ -16,7 +39,7 @@ int world_evict_slot(World *w) {
         for (i = 0; i < WORLD_MAX_CRAFTS; i++) {
             const Craft *c = &w->crafts[i];
             double d;
-            if (i == w->active || !c->alive || c->remote || c->needSplit) continue;   // never another player's
+            if (i == w->active || !c->alive || c->remote || c->needSplit || c->crew > 0 || craft_kept(c)) continue;   // never another player's
             if (pass == 0 ? c->kind != CRAFT_DEBRIS : (c->kind != CRAFT_ROCKET || c->crew > 0))
                 continue;
             d = a ? v2d_len(v2d_sub(c->pos, a->pos)) : 0.0;

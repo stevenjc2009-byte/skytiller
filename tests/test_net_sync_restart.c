@@ -54,7 +54,7 @@ TEST(netsync_restart_not_after_a_mere_absence) {
     nt_orbit(n, 0, &bp, BODY_EARTH, 0.6, 3e5);
     nt_run(n, 6.0);
     n->cut[0] = 1;
-    nt_run(n, 14.0);
+    nt_run(n, NT_DROP_S + 4.0);
     k = world_find_uid(n->w[1], u);
     CHECK(k >= 0 && !n->w[1]->crafts[k].remote);
     if (k >= 0) n->w[1]->crafts[k].alive = 0;

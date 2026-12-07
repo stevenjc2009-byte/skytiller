@@ -23,6 +23,7 @@ typedef struct {
     int pumped;                     // flight has pumped at least once
     int recover;                    // local play: 0 fine, 1 leaving, 2 scanning, 3 joining
     char fail[48];                  // why the last start failed (shown while no session runs)
+    uint32_t serial;                // counts sessions (fresh_sync): never 0, never the same twice, unlike an address
 } NgState;
 
 extern NgState g_ng;

@@ -1,4 +1,4 @@
-// builder_io.c - design slots (GAME_CRAFT_DIR/slotN.txt, 6 slots, auto names
+// builder_io.c - design slots (GAME_CRAFT_DIR/slotN.txt, 9 slots, auto names
 // "CRAFT N") and the builder's autotest commands:
 //   bp_pick DEF      pick a part (name, sprite name or index)
 //   bp_drop X Y      move the ghost to local (X,Y) metres and attach it there
@@ -51,6 +51,10 @@ void bld_refresh_slot(int k) {
             FILE *f = fopen(path, "r");
             if (!f) {
                 snprintf(tmpPath, sizeof tmpPath, "%s.tmp", path);
+                f = fopen(tmpPath, "r");
+            }
+            if (!f) {
+                snprintf(tmpPath, sizeof tmpPath, "%s.bak", path);
                 f = fopen(tmpPath, "r");
             }
             g_bld.slotName[k][0] = 0;
@@ -281,7 +285,7 @@ static bool bld_cmd(const char *text) {
         g_bld.hover = d;
         g_bld.ghostOn = 0;
         bld_select(-1);   // as a real grid tap: the picked part's card shows, not the old selection
-        if (d >= 0) g_bld.cat = (int)g_parts[d].cat;
+        if (d >= 0 && bl_cat_visible((int)g_parts[d].cat)) g_bld.cat = (int)g_parts[d].cat;   // never a hidden tab
         log_printf("bp_pick %s -> %d", text + 8, d);
         return true;
     }
@@ -324,7 +328,7 @@ static bool bld_cmd(const char *text) {
     }
     if (strncmp(text, "bp_cat ", 7) == 0) {
         int c = atoi(text + 7);
-        if (c >= 0 && c < CAT_COUNT) { g_bld.cat = c; g_bld.scroll = 0.0f; }
+        if (bl_cat_visible(c)) { g_bld.cat = c; g_bld.scroll = 0.0f; }
         return true;
     }
     if (strcmp(text, "bp_undo") == 0) { bld_undo(); return true; }

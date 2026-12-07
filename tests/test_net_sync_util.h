@@ -3,6 +3,7 @@
 #define SKY_TEST_NET_SYNC_UTIL_H
 
 #include "net/net_relay.h"
+#include "net/net_relay_int.h"
 #include "net/net_sync.h"
 #include "sim/world.h"
 
@@ -18,7 +19,9 @@ struct NtSim {
     NetSync *s[NT_MAX];
     World *w[NT_MAX];
     int cut[NT_MAX];                // 1 = no datagram gets through for console k
+    int cutUp[NT_MAX];              // 1 = console k can hear the relay but nothing it sends gets through
     int frozen[NT_MAX];             // 1 = console k does not run at all
+    int bump[NT_MAX];               // console k's source address (a new socket / NAT port): every +1 is a new one, the old gets nothing
     double ms;                 // real time
     int latMin, jitter, loss;  // ms one way, ms, percent
     unsigned rng;
@@ -36,6 +39,7 @@ struct NtSim {
     int oldLen, oldOn;         // ... kept while oldOn is 0; 1 = it arrives again right after every other one
 };
 
+#define NT_DROP_S (RL_LIVE_MS / 1000.0)   // seconds of silence in flight before the relay drops a console and hands its crafts over
 #define NT_SEEDS 6      // the bad-line tests run over this many seeds
 NtSim *nt_new(int latMin, int jitter, int lossPercent, unsigned seed);
 NtSim *nt_newk(int consoles, int latMin, int jitter, int lossPercent, unsigned seed);

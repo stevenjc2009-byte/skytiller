@@ -89,11 +89,13 @@ static void update_buttons(void) {
     float x, y, w, h;
     if (!g_bld.stageMode && !bld_paint_mode()) {
         for (int c = 0; c < CAT_COUNT; c++) {
+            if (!bl_cat_visible(c)) continue;   // LEGACY has no tab unless the debug menu is on
             bl_tab_rect(c, &x, &y, &w, &h);
             if (ui_tap(x, y, w, h)) {
                 g_bld.cat = c;
                 g_bld.scroll = 0.0f;
                 g_bld.hover = -1;
+                if (c == CAT_LEGACY) bld_legacy_popup_open();
             }
         }
     }
@@ -115,9 +117,9 @@ static void update_buttons(void) {
         if (tap_rect(bld_strip_rect, 3)) bld_stage_add();
         if (tap_rect(bld_strip_rect, 4) && g_bld.selStage >= 0) bld_stage_del();
     }
-    if (!g_bld.stageMode) {   // the strip under the part list: symmetry OFF / ON, FLIP
-        if (tap_rect(bld_strip_rect, 0)) bld_set_sym(0);
-        if (tap_rect(bld_strip_rect, 1)) bld_set_sym(1);
+    if (!g_bld.stageMode) {   // the strip under the part list: SYM and MARKS toggles, FLIP
+        if (tap_rect(bld_strip_rect, 0)) bld_toggle_sym();
+        if (tap_rect(bld_strip_rect, 1)) g_bld.marks = !g_bld.marks;
         if (bld_menu_enabled(BMI_FLIP) && tap_rect(bld_strip_rect, 2)) bld_flip_selected();
     }
     if (tap_rect(bld_bar_rect, 3)) bld_undo();
@@ -295,6 +297,7 @@ static void builder_enter(void *arg) {
         once = 1;
         memset(&g_bld, 0, sizeof g_bld);
         g_bld.sym = 1;
+        g_bld.marks = 1;
         bld_reset_view();
         bld_register_cmds();
         bld_scan_slots();   // the only full scan: saves refresh their own slot
@@ -304,6 +307,8 @@ static void builder_enter(void *arg) {
     g_bld.modal = BM_NONE;
     g_bld.carrying = g_bld.carryWhole = g_bld.overDel = 0;
     g_bld.partTouch = -1;
+    g_bld.viewTouch = g_bld.sizeTouch = g_bld.tagTouch = 0;   // a touch that began before the scene was left is over
+    g_bld.dragFromGrid = g_bld.gridMode = g_bld.moved = 0;
     g_bld.stageMode = 0;
     bld_paint_set(0);
     g_bld.selStage = -1;
@@ -321,6 +326,7 @@ static void builder_enter(void *arg) {
 #endif
     if (restore && g_game.blueprint.nparts == 0 && bld_autosave_load())
         bld_toast("RESTORED YOUR LAST DESIGN", 0);
+    bld_legacy_gate();            // before the first picker draw: the debug menu may have changed since
     bld_undo_enter();         // a design other than the one left behind starts a new history
     g_bld.manualStages = 0;   // re-derived for whatever design is here now (a loaded flight)
     if (g_game.blueprint.nparts > 0) {
@@ -344,10 +350,19 @@ static void builder_leave(void) {
     bld_autosave_save();
 }
 
+static void builder_draw_bottom(void) {
+    bld_legacy_gate();
+    bld_qr_draw_bottom();
+    bld_legacy_popup_draw();
+}
+
 static void builder_update(float dt) {
     ui_update();
+    bld_legacy_gate();
     if (g_bld.msgT > 0.0f) g_bld.msgT -= dt;
     if (bld_confirm_update()) return;   // "REPLACE CURRENT FLIGHT?" is up (builder_confirm.c)
+    if (bld_legacy_popup_update()) return;   // the LEGACY tab warning is up (builder_legacy.c)
+    bld_fit_fairings();
     if (bld_qr_update(dt)) return;      // a QR view is up (builder_qr.c)
     if (g_bld.goT > 0.0f) {             // GO pressed: the no-stage warning shows, then launch
         bld_go_update(dt);
@@ -372,5 +387,5 @@ const Scene scene_builder = {
     .leave = builder_leave,
     .update = builder_update,
     .draw_top = bld_qr_draw_top,              // bld_draw_top unless a QR view is up
-    .draw_bottom = bld_qr_draw_bottom,        // bld_confirm_draw_bottom + the QR views
+    .draw_bottom = builder_draw_bottom,       // bld_qr_draw_bottom (confirm dialog + QR views) + the LEGACY warning
 };

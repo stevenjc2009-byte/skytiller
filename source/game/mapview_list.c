@@ -4,13 +4,16 @@
 // and open NAVIGATE TO.
 #include <3ds.h>
 #include <stdio.h>
+#include "mapview_act.h"
 #include "mapview_int.h"
+#include "mapview_rules.h"
 #include "nethud_map.h"
 #include "worldsave_fmt.h"
 #include "../core/uiopt.h"
 #include "../gfx/draw.h"
 #include "../platform/input.h"
 #include "../sim/bodies.h"
+#include "../sim/debris_class.h"
 #include "../ui/ui.h"
 
 #define ROWS 6                // rows shown
@@ -23,11 +26,11 @@
 #define PY_B (MV_BAR_Y - 2.0f - s_h)   // body list: as tall as it needs
 #define ROW0 (PY_C + 18.0f)
 
-static const float k_cb[3][4] = { { 8, 196, 50, 18 }, { 60, 196, 54, 18 }, { 116, 196, 48, 18 } };
+static const float k_cb[3][4] = { { 8, 194, 50, 22 }, { 60, 194, 54, 22 }, { 116, 194, 48, 22 } };
 static const char *const k_cbLab[3] = { "PREV", "NEAREST", "NEXT" };
-static int s_which, s_top, s_lastSel = -1;
+static int s_which;
+static MvaList s_L = { 0, -1, 0, 0, 0, 0 };      // CRAFTS list: top row, last selection scrolled to, finger
 static int s_rank, s_rankSel = -1;           // NEAREST: rank picked last and the craft it gave
-static int s_lDrag, s_lMoved, s_ly, s_lyLast; // finger on the craft list
 static float s_h;                            // height of the body list
 
 // LEFT-HANDED: the whole panel moves to the other side (rows and buttons keep their order).
@@ -44,9 +47,9 @@ int mv_list_which(void) { return s_which; }
 
 void mv_list_set(int which) {
     s_which = which;
-    s_lastSel = -1;
+    s_L.lastSel = -1;
     s_rankSel = -1;
-    s_lDrag = 0;
+    s_L.drag = 0;
 }
 
 static int in4(const float *r, int x, int y) {
@@ -82,11 +85,6 @@ static int pos_of(const int *idx, int n, int sel) {
     return -1;
 }
 
-static void clamp_top(int n) {
-    if (s_top > n - ROWS) s_top = n - ROWS;
-    if (s_top < 0) s_top = 0;
-}
-
 // Select a craft from the list; a view following a craft follows the new one.
 static void pick(World *w, int i) {
     if (!mv_craft_ok(w, i)) return;
@@ -112,35 +110,26 @@ static int nearest(const World *w, const int *idx, int n, int rank) {
     return k ? ord[rank % k] : -1;
 }
 
-static void crafts_update(World *w) {
+// own = a finger that started on this list. The scroll upkeep (mva_keep) runs every frame the list is open:
+// a list that shrank, or opened with the selected craft below the rows, is put right before it is drawn.
+static void crafts_update(World *w, int own) {
     MapState *m = &g_map;
     int idx[WORLD_MAX_CRAFTS], n = craft_rows(w, idx), cur = pos_of(idx, n, m->sel), tx = input_touch_x(),
-        ty = input_touch_y();
+        ty = input_touch_y(), pos;
     const float list[4] = { LX + off(), ROW0, LW + 6.0f, RH * (float)ROWS };
-    if (n > 0 && ui_tap(k_cb[0][0] + off(), k_cb[0][1], k_cb[0][2], k_cb[0][3])) pick(w, idx[cur < 0 ? 0 : (cur + n - 1) % n]);
-    if (n > 0 && ui_tap(k_cb[2][0] + off(), k_cb[2][1], k_cb[2][2], k_cb[2][3])) pick(w, idx[(cur + 1) % n]);
-    if (ui_tap(k_cb[1][0] + off(), k_cb[1][1], k_cb[1][2], k_cb[1][3])) {
-        int rank = m->sel == s_rankSel ? s_rank + 1 : 0, i = nearest(w, idx, n, rank);
-        if (i >= 0) { pick(w, i); s_rank = rank; s_rankSel = m->sel; }
+    if (own) {
+        if (n > 0 && ui_tap(k_cb[0][0] + off(), k_cb[0][1], k_cb[0][2], k_cb[0][3])) pick(w, idx[cur < 0 ? 0 : (cur + n - 1) % n]);
+        if (n > 0 && ui_tap(k_cb[2][0] + off(), k_cb[2][1], k_cb[2][2], k_cb[2][3])) pick(w, idx[(cur + 1) % n]);
+        if (ui_tap(k_cb[1][0] + off(), k_cb[1][1], k_cb[1][2], k_cb[1][3])) {
+            int rank = m->sel == s_rankSel ? s_rank + 1 : 0, i = nearest(w, idx, n, rank);
+            if (i >= 0) { pick(w, i); s_rank = rank; s_rankSel = m->sel; }
+        }
     }
     // the list: a drag scrolls it a row at a time, a tap picks the row
-    if (input_touch_down() && in4(list, tx, ty)) { s_lDrag = 1; s_lMoved = 0; s_ly = s_lyLast = ty; }
-    else if (s_lDrag && input_touch_held()) {
-        int rows = (ty - s_ly) / (int)RH;
-        s_lyLast = ty;
-        if (rows != 0) { s_top -= rows; s_ly += rows * (int)RH; s_lMoved = 1; clamp_top(n); }
-    } else if (s_lDrag && !input_touch_held()) {
-        int r = (int)(((float)s_lyLast - ROW0) / RH);
-        if (!s_lMoved && r >= 0 && r < ROWS && s_top + r < n) pick(w, idx[s_top + r]);
-        s_lDrag = 0;
-    }
-    cur = pos_of(idx, n, m->sel);
-    if (m->sel != s_lastSel && cur >= 0) {   // a new selection is scrolled into view
-        if (cur < s_top) s_top = cur;
-        if (cur >= s_top + ROWS) s_top = cur - ROWS + 1;
-        s_lastSel = m->sel;
-    }
-    clamp_top(n);
+    pos = mva_touch(&s_L, n, ROWS, RH, ROW0, own, input_touch_down() && in4(list, tx, ty), input_touch_down(),
+                    input_touch_held(), ty);
+    if (pos >= 0) pick(w, idx[pos]);
+    mva_keep(&s_L, n, ROWS, pos_of(idx, n, m->sel), m->sel);
 }
 
 static void bodies_update(void) {
@@ -156,9 +145,10 @@ static void bodies_update(void) {
 }
 
 void mv_list_update(World *w, int own) {
-    if (!own || s_which == MV_LIST_NONE) { s_lDrag = 0; return; }
-    if (s_which == MV_LIST_CRAFTS) crafts_update(w);
-    else bodies_update();
+    if (s_which == MV_LIST_NONE) { s_L.drag = 0; return; }
+    if (s_which == MV_LIST_CRAFTS) crafts_update(w, own);
+    else if (own) bodies_update();
+    else s_L.drag = 0;
 }
 
 static void bodies_draw(void) {
@@ -182,8 +172,8 @@ static void crafts_draw(const World *w) {
     char b[24];
     uint32_t rowCol, ownCol;
     float lx = LX + off();
-    for (r = 0; r < ROWS && s_top + r < n; r++) {
-        int i = idx[s_top + r], isSel = i == m->sel;
+    for (r = 0; r < ROWS && s_L.top + r < n; r++) {
+        int i = idx[s_L.top + r], isSel = i == m->sel;
         const Craft *c = &w->crafts[i];
         float y = ROW0 + RH * (float)r;
         if (isSel) draw_rect(lx, y, LW, RH - 1.0f, RGBA(255, 168, 64, 55));
@@ -192,9 +182,9 @@ static void crafts_draw(const World *w) {
         {
             char nm[16];
             wsfmt_display_name(nm, (int)sizeof nm, c->name, "CRAFT");
-            snprintf(b, sizeof b, "%.13s", nm);   // leaves room for the distance
+            snprintf(b, sizeof b, craft_kept(c) ? "*%.12s" : "%.13s", nm);   // leaves room for the distance; * = KEEP
         }
-        rowCol = isSel ? UI_ACCENT : c->kind == CRAFT_DEBRIS ? UI_DIM : UI_TEXT;
+        rowCol = isSel ? UI_ACCENT : mvr_is_hulk(c) ? UI_DIM : UI_TEXT;   // debris and wrecks dim; the DOCK lists leave them out
         if (nethud_list_label(c, b, (int)sizeof b, &ownCol) && !isSel) rowCol = ownCol;   // N8: other player's craft
         font_draw(lx + 12.0f, y + 3.0f, 1.0f, rowCol, 0, b);
         if (act && i != w->active) {   // distance from the active craft
@@ -205,7 +195,7 @@ static void crafts_draw(const World *w) {
     if (n > ROWS) {   // scroll bar
         float h = RH * (float)ROWS, th = h * (float)ROWS / (float)n;
         draw_rect(lx + LW + 2.0f, ROW0, 3.0f, h, RGBA(255, 255, 255, 30));
-        draw_rect(lx + LW + 2.0f, ROW0 + h * (float)s_top / (float)n, 3.0f, th, RGBA(255, 190, 110, 170));
+        draw_rect(lx + LW + 2.0f, ROW0 + h * (float)s_L.top / (float)n, 3.0f, th, RGBA(255, 190, 110, 170));
     }
     if (n == 0) font_draw(lx + LW * 0.5f, ROW0 + 20.0f, 1.0f, UI_DIM, FONT_CENTER, "NO CRAFT");
     for (r = 0; r < 3; r++)

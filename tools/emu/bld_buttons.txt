@@ -1,6 +1,6 @@
 # bld_buttons.txt - every bottom-screen builder control by real touch, plus the R1 gestures.
 # Craft (sym on): pod (0,0), tank 2x8 (0,-4.7), Heron (0,-9.4), lamps (+-1.25,-3) -> px right 242,78 left 212,78.
-# Strip: SYM OFF (22,226) SYM ON (66,226) FLIP (108,226). Bar: + (69,226) - (114,226) UNDO (160,226)
+# Strip: SYM toggle (22,226) MARKS (66,226) FLIP (108,226). Bar: + (69,226) - (114,226) UNDO (160,226)
 # REDO (205,226) STAGES (250,226) GO (296,226). Zoom + (283,13) - (259,13) menu (307,13).
 wait 40
 cmd scene builder
@@ -38,21 +38,21 @@ shot bld_b_list_scrolled
 cmd bp_stats
 # a drag that starts on a list cell and goes sideways pulls the part out: a SIDE part (nose tab) onto the tank
 log PULL-OUT
-touch 16 33
+touch 117 11
 wait 4
 shot bld_b_pull_before
 drag 66 150 243 112 20
 wait 6
 shot bld_b_pull_after
 cmd bp_stats
-# SYM OFF / SYM ON buttons
+# SYM toggle (default on): first tap = off, second tap = on (button 1 is MARKS now)
 log SYM-OFF
 touch 22 226
 wait 4
 cmd bp_stats
 shot bld_b_sym_off
 log SYM-ON
-touch 66 226
+touch 22 226
 wait 4
 cmd bp_stats
 # tiny part: grab the right lamp 2 px off its centre, drop it on the list -> both lamps go (sym on)

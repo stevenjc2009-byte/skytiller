@@ -254,6 +254,7 @@ static int graft_overlaps(const Craft *bp, int n0) {
 int bpe_graft(Craft *bp, const Craft *held, int parent, int attach, float off, int symmetry) {
     int n0 = bp->nparts;
     if (!held || held->nparts <= 0) return -1;
+    if (bp->nparts + held->nparts > CRAFT_MAX_PARTS) return -1;   // no room for all of it: place none, never drop some
     const Part *h0 = &held->parts[0];
     if (bp->nparts + 2 * held->nparts > CRAFT_MAX_PARTS) symmetry = 0;   // no room for a whole twin: none
     s_was = *bp;
@@ -353,4 +354,77 @@ void bpe_stage_new_from(Craft *bp, int from) {
         if (first >= 0 && bp->parts[i].stage >= first) bp->parts[i].stage++;
     for (int i = from; i < bp->nparts; i++)
         if (bp->parts[i].stage < 0 && g_parts[bp->parts[i].def].stageable) bp->parts[i].stage = (int8_t)at;
+}
+
+// ---- parked loose parts (2026-12-07) ----
+int bpe_fresh(Craft *held, int def) {
+    blueprint_clear(held);
+    return part_buildable(def) && blueprint_place_root(held, def) == 0;
+}
+
+// Distance from (x,y) to the box of part p (0 inside it).
+static float dist_to_box(const Part *p, float x, float y) {
+    float dx = fabsf(x - p->x) - part_w(p) * 0.5f, dy = fabsf(y - p->y) - part_h(p) * 0.5f;
+    if (dx < 0.0f) dx = 0.0f;
+    if (dy < 0.0f) dy = 0.0f;
+    return sqrtf(dx * dx + dy * dy);
+}
+
+int bpe_can_park(const Craft *bp, const Craft *held, float x, float y) {
+    if (!held || held->nparts <= 0 || bp->nparts <= 0) return 0;
+    if (bp->nparts + held->nparts > CRAFT_MAX_PARTS) return 0;
+    const Part *h0 = &held->parts[0];
+    if (g_parts[h0->def].kind == PK_SHELL) return 0;
+    int main = bpj_main(bp), near = 0;
+    int root[CRAFT_MAX_PARTS];
+    bpj_pieces(bp, root);
+    for (int i = 0; i < bp->nparts; i++)
+        if (root[i] == main && dist_to_box(&bp->parts[i], x, y) <= BPE_PARK_REACH) { near = 1; break; }
+    if (!near) return 0;
+    for (int k = 0; k < held->nparts; k++) {
+        Part q = held->parts[k];
+        q.x = x + (q.x - h0->x);
+        q.y = y + (q.y - h0->y);
+        for (int j = 0; j < bp->nparts; j++)
+            if (bpj_overlap(&q, &bp->parts[j])) return 0;
+    }
+    return 1;
+}
+
+int bpe_park(Craft *bp, const Craft *held, float x, float y) {
+    if (!bpe_can_park(bp, held, x, y)) return -1;
+    const Part *h0 = &held->parts[0];
+    int n0 = bp->nparts;
+    for (int k = 0; k < held->nparts; k++) {
+        Part *p = &bp->parts[n0 + k];
+        *p = held->parts[k];
+        p->x = x + (held->parts[k].x - h0->x);
+        p->y = y + (held->parts[k].y - h0->y);
+        if (k == 0 || held->parts[k].parent < 0) {   // part 0 is the new loose piece's root
+            p->parent = -1;
+            p->attach = ATT_ROOT;
+            p->attOff = 0.0f;
+        } else {
+            p->parent = (int8_t)(n0 + held->parts[k].parent);
+        }
+    }
+    bp->nparts = n0 + held->nparts;
+    blueprint_layout(bp);
+    return n0;
+}
+
+int bpe_main_copy(const Craft *bp, Craft *out) {
+    int root[CRAFT_MAX_PARTS], map[CRAFT_MAX_PARTS], n = 0;
+    *out = *bp;
+    if (bp->nparts <= 0 || bpj_pieces(bp, root) < 2) return 0;
+    int m = bpj_main(bp);
+    for (int i = 0; i < bp->nparts; i++) map[i] = root[i] == m ? n++ : -1;
+    for (int i = 0; i < bp->nparts; i++) {
+        if (map[i] < 0) continue;
+        out->parts[map[i]] = bp->parts[i];
+        out->parts[map[i]].parent = (int8_t)(bp->parts[i].parent >= 0 ? map[bp->parts[i].parent] : -1);
+    }
+    out->nparts = n;
+    bpj_sort(out, NULL);
+    return bp->nparts - n;
 }

@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #define NET_MAGIC 0x5354        // "ST"
-#define NET_PROTO_VER 3         // in HELLO: two games of different numbers refuse each other (NET_REFUSE_VERSION)
+#define NET_PROTO_VER 4         // in HELLO: two games of different numbers refuse each other (NET_REFUSE_VERSION)
 #define NET_WIRE_VER 1          // in every datagram: never changed, so that an old game still gets that answer
 #define NET_PORT 25580          // UDP
 #define NET_MTU 1200            // biggest datagram (3DS local wireless allows 1478)
@@ -17,6 +17,9 @@
 #define NET_UID_STRIDE 1000000  // player p hands out uids p * stride + n
 #define NET_KEEPALIVE_MS 1000
 #define NET_TIMEOUT_MS 10000
+#define NET_SAYTEXT_LEN 24      // letters in a typed team message (NM_SAYTEXT)
+#define NET_SITES 4             // launch sites 1..4 (sim/launchsite.h): 1..3 hold one craft, 4 (the joint pad) two
+#define NET_BERTHS 5            // places on them: site 1, 2, 3, then the two of site 4
 
 enum {                  // payloads, in order (u8 / u16 / u32 / f32 / f64 little endian)
     NM_HELLO = 1,       // u16 NET_PROTO_VER, str name, str code, u32 clientId, u8 wantPad
@@ -48,12 +51,29 @@ enum {                  // payloads, in order (u8 / u16 / u32 / f32 / f64 little
     NM_RACE,            // to the relay: u8 NET_RACE_OP_*, u8 kind, u32 uid; from the relay: the whole race (NetRace),
                         // u8 state, kind, host, joined, left, winner, f64 start, NET_PLAYERS times f64 finish
     NM_MARK,            // "look here" on the map (net_mark.h): u8 body, u32 uid, f64 x, f64 y; from the relay
-                        // u8 player first
+                        // u8 player first. Shown until its player clears it (MARKCLR) or leaves; one per player
+    // ---- NET_PROTO_VER 4 ----
+    NM_SAYTEXT,         // a typed team message: str text (1..NET_SAYTEXT_LEN printable letters); from the relay
+                        // u8 player first. Same rate as SAY; each console cleans it again (ng_say_clean)
+    NM_MARKCLR,         // to the relay: - (my mark is gone); from the relay: u8 player
+    NM_KEEP,            // to the relay: u32 uid, u8 on (0 / 1) for a craft another player owns; the relay
+                        // passes it to that owner only: u32 uid, u8 on, u8 player who asks
+    // Launch sites: one player per berth (net_site_*), kept by the relay. A joining player is given the site
+    // his pad number says (or another free one) at once; SITE_CLAIM moves him, SITE_RELEASE gives it up.
+    NM_SITE_CLAIM,      // to the relay: u8 site (1..NET_SITES). Answer: SITES to everybody, or SITE_DENIED to him
+    NM_SITE_RELEASE,    // to the relay: - (I hold no site any more). Answer: SITES to everybody
+    NM_SITES,           // from the relay: NET_BERTHS times u8 player who holds that berth (0 = free). The whole table
+    NM_SITE_DENIED,     // from the relay: u8 site asked, u8 player who holds it (0 = no such site). A claim over the rate limit gets no answer
     NM_COUNT
 };
-// Sent reliable ordered: WELCOME PLAYERS WARP CRAFT GONE OWN HIT DOCK_REQ DOCK_OK UNDOCK FLAG GROUP SYNCED SAY RACE MARK.
+// Sent reliable ordered: WELCOME PLAYERS WARP CRAFT GONE OWN HIT DOCK_REQ DOCK_OK UNDOCK FLAG GROUP SYNCED SAY RACE MARK
+// SAYTEXT MARKCLR KEEP SITE_CLAIM SITE_RELEASE SITES SITE_DENIED.
 // The rest are sent once and may be lost.
 
+// Launch sites (the same numbers as sim/launchsite.h, which a test compares): how many craft a site holds, and
+// the berth (0..NET_BERTHS - 1) of a site's slot. 0 / -1 = no such site / slot.
+static inline int net_site_cap(int site) { return site < 1 || site > NET_SITES ? 0 : site == NET_SITES ? 2 : 1; }
+static inline int net_site_berth(int site, int slot) { return slot < 0 || slot >= net_site_cap(site) ? -1 : site - 1 + slot; }
 enum { NET_REFUSE_FULL = 1, NET_REFUSE_VERSION, NET_REFUSE_CODE };
 enum { NET_GONE_DESTROYED = 1, NET_GONE_MERGED, NET_GONE_REMOVED };
 enum { NET_SCENE_LOBBY = 0, NET_SCENE_BUILD, NET_SCENE_FLY,
@@ -71,6 +91,7 @@ typedef struct {
     uint8_t joined, left;                // bit p - 1 per player
     double start;                        // world time
     double finish[NET_PLAYERS + 1];      // world time of reaching the goal, 0 = not yet
+    uint8_t late;                        // console only, not on the wire: 1 = it came in what the relay sent on joining, so it is not news
 } NetRace;
 
 #endif

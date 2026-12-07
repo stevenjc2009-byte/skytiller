@@ -1,6 +1,7 @@
 // nethud_map.h - the other player's craft on the map: orbit and icon in its owner's colour, the owner's
 // name next to the icon, and the craft-list row marked with the owner's name. All no-ops unless
-// netgame_on() and the craft is another player's.
+// netgame_on() and the craft is another player's. A remote player's empty ship while his astronaut is out
+// is shown as grey DEBRIS instead (nethud_role.h); his astronaut keeps the name.
 #ifndef SKY_NETHUD_MAP_H
 #define SKY_NETHUD_MAP_H
 

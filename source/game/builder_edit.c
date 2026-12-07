@@ -3,11 +3,18 @@
 #include <stdio.h>
 #include <string.h>
 #include "builder.h"
+#include "builder_site.h"
 #include "game.h"
 #include "scene.h"
 #include "../sim/blueprint.h"
+#include "../sim/bld_pure.h"
+#include "../sim/blueprint_adapt.h"
 #include "../sim/blueprint_edit.h"
+#include "../sim/blueprint_join.h"
+#include "../core/siteui.h"
 #include "../sim/design_info.h"
+#include "../sim/launchsite.h"
+#include "../sim/part_flip.h"
 #include "../platform/log.h"
 
 Builder g_bld;
@@ -52,8 +59,13 @@ void bld_update_cameras(void) {
 }
 
 void bld_recompute_stats(void) {
+    static Craft s_main;   // the main piece only: parked and gap pieces are not part of the rocket yet
     Craft *bp = &g_game.blueprint;
     float x0, y0, x1, y1;
+    if (bpj_pieces(bp, NULL) > 1) {
+        bpe_main_copy(bp, &s_main);
+        bp = &s_main;
+    }
     g_bld.mass = 0.0f;
     for (int i = 0; i < bp->nparts; i++) g_bld.mass += part_mass(&bp->parts[i]);
     craft_bounds(bp, &x0, &y0, &x1, &y1);
@@ -83,6 +95,19 @@ void bld_after_edit(void) {
     bld_update_cameras();
 }
 
+// What a part dragged from the list is, as a held craft (catalogue size): for putting it down loose.
+static const Craft *fresh_held(int def) {
+    static Craft s_fresh;
+    static int s_def = -1;
+    if (s_def != def) s_def = bpe_fresh(&s_fresh, def) ? def : -1;
+    return s_def == def ? &s_fresh : NULL;
+}
+
+static float snap_radius(int def) {
+    const PartDef *d = &g_parts[def];
+    return SNAP_PX / g_bld.botCam.scale + 0.5f * (d->w > d->h ? d->w : d->h);
+}
+
 void bld_ghost_at(float lx, float ly) {
     const Craft *bp = &g_game.blueprint;
     int def = g_bld.picked;
@@ -101,8 +126,7 @@ void bld_ghost_at(float lx, float ly) {
         return;
     }
     if (bp->nparts >= CRAFT_MAX_PARTS) return;
-    const PartDef *d = &g_parts[def];
-    float radius = SNAP_PX / g_bld.botCam.scale + 0.5f * (d->w > d->h ? d->w : d->h);
+    float radius = snap_radius(def);
     int par, att;
     float off, x, y;
     const Craft *held = bld_held();
@@ -110,7 +134,15 @@ void bld_ghost_at(float lx, float ly) {
     int found = blueprint_find_attach(bp, def, lx, ly, radius, &par, &att, &off) &&
                 bl_snap_pos(bp, def, par, att, off, &x, &y, &g_bld.gFlip);
     blueprint_place_like(NULL);
-    if (!found) return;
+    if (!found) {   // no node near: a part from the list may be put down loose (a piece of its own)
+        const Craft *fresh = g_bld.carrying ? NULL : fresh_held(def);
+        if (fresh && bpe_can_park(bp, fresh, lx, ly)) {
+            g_bld.gFree = 1;
+            g_bld.gSx = lx;
+            g_bld.gSy = ly;
+        }
+        return;
+    }
     g_bld.gValid = 1;
     g_bld.gParent = par;
     g_bld.gAttach = att;
@@ -123,8 +155,26 @@ int bld_drop(void) {
     Craft *bp = &g_game.blueprint;
     int def = g_bld.picked, idx, n0 = bp->nparts;
     if (def < 0 || !g_bld.ghostOn) return 0;
+    if (!g_bld.gValid && g_bld.gFree && !g_bld.carrying && bp->nparts > 0) {   // loose, anywhere clear
+        const Craft *fresh = fresh_held(def);
+        int pushedP = bld_undo_push();
+        idx = fresh ? bpe_park(bp, fresh, g_bld.gSx, g_bld.gSy) : -1;
+        if (idx < 0) {
+            if (pushedP) bld_undo_discard();
+            bld_toast("NO ROOM THERE", 1);
+            return 0;
+        }
+        if (g_bld.manualStages) bpe_stage_new_from(bp, n0);
+        g_bld.picked = -1;
+        g_bld.ghostOn = 0;
+        bld_after_edit();   // joins it when it touches a node
+        log_printf("builder: parked %s -> %d parts, %d pieces", g_parts[def].sprite, bp->nparts, bpj_pieces(bp, NULL));
+        return 1;
+    }
     if (!g_bld.gValid) {
-        bld_toast(bp->nparts >= CRAFT_MAX_PARTS ? "PART LIMIT REACHED" : "NO FREE NODE THERE", 1);
+        const char *why = bp->nparts >= CRAFT_MAX_PARTS ? NULL
+                        : blueprint_side_refusal(bp, def, g_bld.gx, g_bld.gy, snap_radius(def));
+        bld_toast(bp->nparts >= CRAFT_MAX_PARTS ? "PART LIMIT REACHED" : why ? why : "NO FREE NODE THERE", 1);
         return 0;
     }
     int pushed = bld_undo_push();
@@ -138,6 +188,7 @@ int bld_drop(void) {
         bld_toast("NO ROOM THERE", 1);
         return 0;
     }
+    int matched = bpa_adapt_from(bp, n0);   // a fresh tank takes the width of the joint it sits on
     if (g_bld.manualStages) bpe_stage_new_from(bp, n0);   // new stageable parts: a stage before the chutes
     g_bld.picked = -1;
     g_bld.ghostOn = 0;
@@ -146,7 +197,9 @@ int bld_drop(void) {
     if (g_bld.sym && n0 > 0 && (g_bld.gAttach == ATT_SIDE_L || g_bld.gAttach == ATT_SIDE_R) &&
         bp->nparts - n0 == 1)
         bld_toast("NO ROOM FOR THE TWIN", 1);
-    log_printf("builder: attached %s -> %d parts", g_parts[def].sprite, bp->nparts);
+    else if (matched)
+        bld_toast("TANK WIDTH MATCHED TO THE JOINT", 0);
+    log_printf("builder: attached %s -> %d parts%s", g_parts[def].sprite, bp->nparts, matched ? " (width matched)" : "");
     return 1;
 }
 
@@ -187,14 +240,15 @@ void bld_flip_selected(void) {
     Craft *bp = &g_game.blueprint;
     int i = g_bld.sel;
     if (i < 0) return;
-    if (g_parts[bp->parts[i].def].nodes & NODE_RADIAL) {
-        bld_toast("SIDE PARTS FLIP BY SIDE", 1);
+    const char *why = part_flip_refusal(bp->parts[i].def);   // FLIP = up-down, only for plain stack parts
+    if (why) {
+        bld_toast(why, 1);
         return;
     }
     int m = g_bld.sym ? mirror_of(i) : -1;   // the symmetry twin flips with it, like STAGE
     bld_undo_push();
-    bp->parts[i].flip ^= 1;
-    if (m >= 0) bp->parts[m].flip ^= 1;
+    bld_flip_pair(bp, i, m);   // the twin gets the same new state, even if the pair was uneven
+    bld_after_edit();   // the side surface changes (a fin on a flipped adapter), stats and view follow
     log_printf("builder: flip part %d -> %d, twin %d", i, bp->parts[i].flip, m);
 }
 
@@ -226,6 +280,7 @@ int bld_confirm_launch(void);   // builder_confirm.c: asks before an unsaved fli
 
 void bld_go(void) {
     g_bld.goWarned = 0;   // a fresh GO press warns again
+    g_bld.goWarnedWide = 0;
     bld_launch();
 }
 
@@ -250,6 +305,14 @@ int bld_launch(void) {
         else snprintf(msg, sizeof msg, "%d PARTS HAVE NO STAGE", un);
         bld_toast(msg, 1);
         g_bld.goWarned = 1;
+        g_bld.goT = GO_WARN_S;
+        log_printf("builder: launch warns: %s", msg);
+        return 0;
+    }
+    if (siteui_too_wide(bld_design_width()) && !g_bld.goWarnedWide) {   // the pads are 100 m apart: 60 m of craft each
+        snprintf(msg, sizeof msg, "%.0f M WIDE: PADS TAKE %d M", (double)bld_design_width(), (int)LAUNCHSITE_CRAFT_WIDTH);
+        bld_toast(msg, 1);
+        g_bld.goWarnedWide = 1;
         g_bld.goT = GO_WARN_S;
         log_printf("builder: launch warns: %s", msg);
         return 0;

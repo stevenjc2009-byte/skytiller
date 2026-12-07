@@ -4,16 +4,20 @@
   py -3 probe.py [--host 127.0.0.1] [--port 25580] [--code TEXT] [--name Probe] [--cid N]
                  [--hold SECONDS] [--bye]
 
+The join code is read from the SKYTILLER_CODE environment variable when --code is not given, so
+scripts need not put it on a command line (where `ps` shows it to every user on the machine).
+
 Prints the WELCOME (player, world time) and the last CLOCK it saw. Exit 0 = got both, 1 = no answer.
 Used to check an install from outside (install.sh / proxmox-install.sh) and in the server proof.
 """
 import argparse
+import os
 import socket
 import struct
 import sys
 import time
 
-MAGIC, PROTO, GAME = 0x5354, 1, 3     # PROTO: net_proto.h NET_WIRE_VER; GAME: NET_PROTO_VER
+MAGIC, PROTO, GAME = 0x5354, 1, 4     # PROTO: net_proto.h NET_WIRE_VER; GAME: NET_PROTO_VER
 NM_HELLO, NM_WELCOME, NM_REFUSE, NM_CLOCK, NM_BYE = 1, 2, 3, 7, 19
 
 
@@ -51,7 +55,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=25580)
-    ap.add_argument("--code", default="")
+    ap.add_argument("--code", default=os.environ.get("SKYTILLER_CODE", ""))
     ap.add_argument("--name", default="Probe")
     ap.add_argument("--cid", type=int, default=0x50524F42)
     ap.add_argument("--hold", type=float, default=2.0)

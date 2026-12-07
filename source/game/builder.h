@@ -6,18 +6,21 @@
 #define SKY_BUILDER_H
 
 #include <stdint.h>
+#include "../core/saveslots.h"
 #include "../render/camera.h"
 #include "../sim/craft.h"
 #include "builder_logic.h"
 
 #define BLD_MAX_STAGES 30   // one per stage row (BLD_STAGE_ROWS_MAX)
-#define BLD_SLOTS 6
+#define BLD_SLOTS SAVESLOTS_BLD   // 9 design slots (core/saveslots.h); slot1.txt..slot6.txt are the old ones
+// bld_modal_rect(k): 0..BLD_SLOTS-1 = the slots, then CLOSE / NO and YES (after the slots, so they never clash)
+#define BLD_MODAL_NO BLD_SLOTS
+#define BLD_MODAL_YES (BLD_SLOTS + 1)
 
 #define BLD_SLOT_DAMAGED (-2)
-enum { BM_NONE = 0, BM_CLEAR, BM_SAVE, BM_LOAD, BM_OVERWRITE, BM_REPLACE, BM_MENU, BM_TEAM };   // modal dialogs
+enum { BM_NONE = 0, BM_CLEAR, BM_SAVE, BM_LOAD, BM_OVERWRITE, BM_REPLACE, BM_MENU, BM_TEAM, BM_SITE };   // modal dialogs
 // menu rows (BM_MENU, bld_menu_rect)
-enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_TEAM, BMI_COUNT };   // TEAM: multiplayer; alone that row is BMI_PAD
-#define BMI_PAD BMI_TEAM   // single player: tap to pick the launch pad
+enum { BMI_RESUME = 0, BMI_SAVE, BMI_LOAD, BMI_CLEAR, BMI_AUTO, BMI_FLIP, BMI_QUIT, BMI_SITE, BMI_TEAM, BMI_COUNT };   // SITE: CHANGE LAUNCH SITE (builder_site.c); TEAM: multiplayer only, the 9th row
 #define BLD_STAGE_ROWS_MAX 30   // "+" stops here
 #define BLD_HOLD_S 0.4f         // stage row press-and-hold before it drags
 
@@ -28,6 +31,7 @@ typedef struct {
     int hover;               // list row part selected (shown on the top-screen part card), -1 none
     int sel;                 // selected part index, -1 none
     int sym;                 // symmetry on
+    int marks;               // centre-of-mass disc + thrust arrow shown (MARKS button)
     int manualStages;        // 1 after the player edited stages (no auto-stage on attach)
 
     // ghost (picked part following the stylus in the placement view)
@@ -61,6 +65,7 @@ typedef struct {
 
     float goT;               // > 0: launch waits (the "N PARTS HAVE NO STAGE" toast shows)
     int goWarned;            // the no-stage warning was given for this GO press
+    int goWarnedWide;        // the too-wide-for-the-pads warning was given for this GO press
 
     // cameras (local metres): auto-fit * zoom multiplier, plus pan offsets
     Camera topCam, botCam;
@@ -118,6 +123,14 @@ int bld_launch(void);                         // 1 = switching to flight
 void bld_go(void);                            // GO: warns about unstaged parts, then launches
 void bld_go_update(float dt);                 // the delayed launch after that warning
 
+// builder_legacy.c: the warning popup when the LEGACY tab is tapped, the debug-menu gate, the fairing fit
+void bld_legacy_gate(void);                  // LEGACY visible only while the debug menu is on
+void bld_fit_fairings(void);                 // fairing_autofit after edits (runs each frame, idempotent)
+void bld_legacy_popup_open(void);
+int bld_legacy_popup_is_open(void);
+int bld_legacy_popup_update(void);            // 1 = the popup is up: skip the builder's own input
+void bld_legacy_popup_draw(void);
+
 // builder_gap.c: designs in several pieces (a deleted middle part leaves a gap)
 void bld_settle(void);                        // lay out, join pieces that touch (keeps g_bld.sel)
 int bld_tag_hit(int tx, int ty);              // root part of the loose piece whose tag is there, -1
@@ -149,19 +162,21 @@ int bld_import_slot(int slot, const Craft *bp);   // QR scan: bp under its own n
 void bld_register_cmds(void);
 void bld_log_stats(void);
 
-// builder_menu.c - bottom-screen rectangles (bar k: 1 "+" / 2 "-" in STAGES mode, 3 UNDO, 4 REDO,
-// 5 STAGES, 6 GO; strip k: 0 SYM OFF, 1 SYM ON, 2 FLIP under the part list; view top-right: menu button, zoom 0 + / 1 -; modal 0..5 slots, 6 close/no,
-// 7 yes; menu rows BMI_*)
+// builder_menu.c - bottom-screen rectangles (bar k: 3 UNDO, 4 REDO, 5 STAGES, 6 GO; strip k: 0 SYM, 1 MARKS,
+// 2 FLIP under the part list, 3 "+" / 4 "-" in STAGES mode; view top-right: menu button, zoom 0 + / 1 -;
+// modal 0..BLD_SLOTS-1 slots, BLD_MODAL_NO close/no, BLD_MODAL_YES yes; menu rows BMI_*)
 void bld_bar_rect(int k, float *x, float *y, float *w, float *h);
 void bld_menu_btn_rect(float *x, float *y, float *w, float *h);
 void bld_zoom_rect(int k, float *x, float *y, float *w, float *h);
 void bld_modal_rect(int k, float *x, float *y, float *w, float *h);
 void bld_menu_rect(int k, float *x, float *y, float *w, float *h);
 int bld_menu_enabled(int k);                  // 0 = greyed (CLEAR with no parts, FLIP)
+int bld_menu_visible(int k);                  // 0 = no such row now (TEAM alone)
+int bld_menu_rows(void);                      // rows shown: 8 alone, 9 online
 void bld_open_modal(int m);                   // builder_menu.c
 void bld_toggle_sym(void);                    // Y key
-void bld_set_sym(int on);                     // strip buttons: SYM OFF / SYM ON
-void bld_strip_rect(int k, float *x, float *y, float *w, float *h);   // under the list: 0 OFF, 1 ON, 2 FLIP
+void bld_set_sym(int on);                     // the SYM toggle (and Y)
+void bld_strip_rect(int k, float *x, float *y, float *w, float *h);   // under the list: 0 SYM, 1 MARKS, 2 FLIP
 void bld_update_modal(void);                  // menu + save / load / clear dialogs
 
 // builder_starters.c: the built-in designs (sim/starters.h) in the LOAD list, above the slots
@@ -194,6 +209,9 @@ void bld_paint_draw_panel(void);
 void bld_draw_top(void);
 void bld_draw_stats(void);   // right-hand stats panel + part card (builder_stats.c)
 void bld_draw_bottom(void);
+// Which dialog layers are up, as a core/touchgate.h TG_OPEN mask (builder menu / save / load,
+// "replace flight?", QR view): every control drawn under one shows no pressed look.
+unsigned bld_layers_open(void);
 void bld_draw_ghost(const Camera *cam);
 void bld_icon_button(float x, float y, float w, float h, int icon, const char *label, int flags);
 // builder_icons.c: category tab icon c, size sz centred at (cx,cy), col on tab fill bg

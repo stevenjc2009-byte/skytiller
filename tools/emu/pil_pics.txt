@@ -9,10 +9,14 @@ cmd bp_sym 1
 touch 307 13
 wait 8
 shot pil_menu_pad1
-# tap it twice: pad 3, the menu stays open
+# CHANGE LAUNCH SITE (menu row 8), PAD 3 on the site screen, OK; reopen the menu
 touch 160 214
+wait 8
+touch 160 113
 wait 6
-touch 160 214
+touch 245 216
+wait 8
+touch 307 13
 wait 8
 shot pil_menu_pad3
 # LOAD -> LANDER

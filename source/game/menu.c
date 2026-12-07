@@ -12,6 +12,7 @@
 #include "../sim/blueprint.h"
 #include "../ui/ui.h"
 #include "builder_confirm.h"
+#include "continue_load.h"
 #include "game.h"
 #include "menu_common.h"
 #include "scene.h"
@@ -50,6 +51,8 @@ static const char *const k_tips[] = {
 
 static int s_sel;
 static int s_replace;       // 1 while "REPLACE CURRENT FLIGHT?" is up (TUTORIAL over an unsaved flight)
+static int s_loading;       // 1 while CONTINUE is loading the newest save (no flight in memory)
+static char s_msg[32];      // why CONTINUE found nothing
 static float s_t;
 static int s_tip;
 static char s_flight[96];   // cached on enter: nothing here changes while the menu is up
@@ -59,7 +62,8 @@ static char s_parts[40];
 static int enabled(int i)
 {
     if (i == M_TUTOR) return !g_game.online;
-    return i != M_CONTINUE || g_game.flightActive;
+    // No flight in memory: CONTINUE loads the newest save, unless a try already found none (continue_load.h)
+    return i != M_CONTINUE || g_game.flightActive || (!g_game.online && !cont_known_empty());
 }
 
 static void step_sel(int dir)
@@ -84,6 +88,9 @@ static void menu_enter(void *arg)
     (void)arg;
     s_t = 0.0f;
     s_replace = 0;
+    s_loading = 0;
+    s_msg[0] = 0;
+    cont_prefetch();   // recent.idx, read off the frame
     s_tip = (int)(timing_frame() % (unsigned)N_TIPS);
     s_sel = g_game.flightActive ? M_CONTINUE : M_BUILD;
     s_flight[0] = 0;
@@ -96,9 +103,24 @@ static void menu_enter(void *arg)
     menu_apply_settings();
 }
 
+static void cont_done(int ok, int slot)
+{
+    (void)slot;
+    s_loading = 0;
+    if (ok) scene_set_by_name("flight", NULL);
+    else snprintf(s_msg, sizeof s_msg, "NO SAVED FLIGHT TO LOAD");
+}
+
 static void activate(int i)
 {
     if (!enabled(i)) return;
+    if (i == M_CONTINUE && !g_game.flightActive) {   // nothing in memory: the newest save
+        if (s_loading) return;
+        s_msg[0] = 0;
+        s_loading = 1;
+        if (!cont_start(cont_done)) s_loading = 0;
+        return;
+    }
     if (i == M_TUTOR) {
         if (worldsave_flight_unsaved() && !s_replace) { s_replace = 1; return; }   // it would be lost: ask
         s_replace = 0;
@@ -111,6 +133,7 @@ static void menu_update(float dt)
 {
     s_t += dt;
     ui_update();
+    if (s_loading) return;   // LOADING...: cont_done leaves for the flight (or says why not)
     if (s_replace) {
         int a = replace_confirm_input();
         if (a > 0) activate(M_TUTOR);
@@ -168,7 +191,9 @@ static void menu_draw_bottom(void)
         draw_sprite(SHEET_UI, k_icon[i], BTN_X + 28, y + BTN_H * 0.5f, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f, col, false);
         font_draw(BTN_X + 56, y + BTN_H * 0.5f, 1.0f, col, FONT_VCENTER | FONT_BIG, k_label[i]);
     }
-    font_draw(BOT_W / 2, 228, 1.0f, UI_DIM, FONT_CENTER, "D-PAD MOVE   A SELECT   B BACK");
+    if (s_loading) font_draw(BOT_W / 2, 228, 1.0f, UI_ACCENT, FONT_CENTER, "LOADING...");
+    else if (s_msg[0]) font_draw(BOT_W / 2, 228, 1.0f, UI_BAD, FONT_CENTER, s_msg);
+    else font_draw(BOT_W / 2, 228, 1.0f, UI_DIM, FONT_CENTER, "D-PAD MOVE   A SELECT   B BACK");
     if (s_replace) replace_confirm_draw();
 }
 

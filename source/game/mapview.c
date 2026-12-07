@@ -2,6 +2,8 @@
 // screen), the numbers mapview_panel.c (top screen); orbit caches in mapview_orbit.c.
 #include <math.h>
 #include "mapview_int.h"
+#include "mapview_keep.h"
+#include "mapview_rules.h"
 #include "netplay.h"
 #include "netteam.h"
 #include "undock_pick.h"
@@ -14,6 +16,7 @@
 #define FOLLOW_PX 220.0       // panned further than this off a followed craft: let go of it
 
 MapState g_map = { 0, BODY_EARTH, -1, { 0.0, 0.0 }, 1.0e-5f, -1, BODY_EARTH };
+static MvKeep keep;   // the view the map was closed with (only one held on a craft)
 
 int mv_craft_ok(const World *w, int i) {
     return i >= 0 && i < WORLD_MAX_CRAFTS && w->crafts[i].alive &&
@@ -118,6 +121,13 @@ void mv_clamp_zoom(const World *w) {
     m->scale = (float)mv_scale_clamp((double)m->scale);
     if (m->follow >= 0 && v2d_len(m->pan) * (double)m->scale > FOLLOW_PX) unfollow(w);
     if (m->follow >= 0) return;
+    {   // the view stays within reach of the system (1.5 x the furthest body): dragging no longer loses it in deep space
+        Vec2d c, cc;
+        if (!isfinite(m->pan.x) || !isfinite(m->pan.y)) m->pan = v2d(0.0, 0.0);
+        c = mv_view_centre(w);
+        cc = mvr_clamp_centre(c, mvr_pan_limit());
+        if (cc.x != c.x || cc.y != c.y) m->pan = v2d_add(m->pan, v2d_sub(cc, c));
+    }
     for (i = 0; i < BODY_COUNT; i++) {
         Vec2d bp = body_pos(i, w->time), rel = v2d_sub(mv_view_centre(w), bp), to = v2d(0.0, 1.0);
         if (v2d_len(rel) > 3.0 * g_bodies[i].radius) continue;
@@ -164,9 +174,25 @@ void mapview_open(const World *w) {
     mv_fit_view(w);
     note_ids(w);
     m->cycleHome = m->focus;
+    {   // closed while holding a craft: the same craft in the middle at the same zoom
+        int f = mvk_follow(&keep, w), s = mvk_find(w, keep.selUid);
+        if (f >= 0 && mv_craft_ok(w, f)) {
+            mv_follow_craft(w, f);
+            m->pan = keep.pan;
+            m->scale = (float)mv_scale_clamp((double)keep.scale);
+            if (s >= 0 && mv_craft_ok(w, s)) m->sel = s;
+            note_ids(w);
+        }
+    }
 }
 
 void mapview_close(World *w) {
+    MapState *m = &g_map;
+    if (m->open) {   // (a close with the map already shut keeps what was kept)
+        if (m->follow >= 0 && mv_craft_ok(w, m->follow))
+            mvk_save(&keep, w, w->crafts[m->follow].uid, mv_craft_ok(w, m->sel) ? w->crafts[m->sel].uid : 0, m->scale, m->pan);
+        else mvk_clear(&keep);
+    }
     mv_warp_stop(w, NULL);
     mv_popup_close();
     mv_list_set(MV_LIST_NONE);

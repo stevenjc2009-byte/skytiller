@@ -10,6 +10,8 @@ void rl_late_reset(RlSlot *s) {
     s->lateCraft = s->lateOwn = s->lateFlag = 0;
     s->ngone = 0;
     s->latePlayers = s->lateRace = 0;
+    s->lateMark = 0;
+    s->lateSites = 0;
 }
 
 static int here(const NetRelay *r, int player) { return r->slot[player].connected && r->slot[player].established; }
@@ -74,6 +76,15 @@ void rl_pump_late(NetRelay *r, int player, uint32_t now) {
     if (s->lateRace) {
         if (rl_put_race(r, player)) return;
         s->lateRace = 0;
+    }
+    if (s->lateSites) {                              // the site table: as it is now
+        if (rl_put_sites(r, player)) return;
+        s->lateSites = 0;
+    }
+    for (i = 1; i <= NET_PLAYERS; i++) {             // a mark, or that it is gone: the state it is now
+        if (!(s->lateMark & (1u << (i - 1)))) continue;
+        if (rl_put_mark(r, player, i)) return;
+        s->lateMark &= (uint8_t)~(1u << (i - 1));
     }
     while (s->ngone) {
         if (send5(r, player, NM_GONE, s->goneQ[0], s->goneWhy[0])) return;

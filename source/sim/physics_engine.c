@@ -147,10 +147,14 @@ double physics_engines(Craft *c, double pfrac, double vAir, double dt, double u,
         for (i = 0; i < c->nparts; i++) {
             Part *p = &c->parts[i];
             int L = lab[i];
-            if (L < 0 || g_parts[p->def].kind != PK_TANK || avail[L] <= 0.0 || take[L] <= 0.0)
+            double v;
+            if (L < 0 || g_parts[p->def].kind != PK_TANK || avail[L] <= 0.0 || take[L] <= 0.0 || p->fuel <= 0.0f)
                 continue;
-            p->fuel -= (float)((double)p->fuel * take[L] / avail[L]);
-            if (p->fuel < 0.0f) p->fuel = 0.0f;
+            v = (double)p->fuel - (double)p->fuel * take[L] / avail[L] + c->resCarry[PC_FUEL];   // what a float cannot show this step stays in the pool carry
+            if (v < 0.0) v = 0.0;
+            if (v > (double)part_cap(p)) v = (double)part_cap(p);
+            p->fuel = (float)v;
+            c->resCarry[PC_FUEL] = v - (double)p->fuel;
         }
     }
     if (isnan(u)) u = cap > 1e-6 ? clampd(sasTorque / cap, -1.0, 1.0) : 0.0;

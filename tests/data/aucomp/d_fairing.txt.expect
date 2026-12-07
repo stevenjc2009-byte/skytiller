@@ -1,0 +1,28 @@
+d head 0 0 0 [FAIRING_TEST] parts 7 soi 0 rails 0 ground 0 parked 0 stage 0 crew 0
+d ctl 0 sas 1 0 rcs 0 0 0 in 0 eva 0 0 g 0 0 0 0
+d power 0 0 0 thrust 0 alt 0
+d pos 0 0
+d vel 0 0
+d rot 0 0
+d parkRel 0 0
+d mass 0 0
+d com 0 0
+d ext 0
+d orbit 0 0 0 0 0 0 0 0 0 0 0 0
+d been 0
+d rec 0 0 0 0 0 0 0 0 0 0
+d p0 2 probe par -1 att 0 flip 0 xy 0 0 st -1 state 8 dock 0 0 0 0 fuel 30 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p1 20 decoupler_2 par 0 att 2 flip 0 xy 0 -0.450000018 st 2 state 8 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p2 29 fairing_2 par 1 att 2 flip 0 xy 0 -0.800000072 st -1 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p3 71 fairing_half par 2 att 4 flip 0 xy 0.800000012 0.899999917 st 1 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off 0 size 1.60000002 3 0
+d p4 71 fairing_half par 2 att 3 flip 1 xy -0.800000012 0.899999917 st 1 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off 0 size 1.60000002 3 0
+d p5 7 tank_2x2 par 2 att 2 flip 0 xy 0 -2 st -1 state 0 dock 0 0 0 0 fuel 2000 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d p6 14 eng_wren par 5 att 2 flip 0 xy 0 -3.75 st 0 state 0 dock 0 0 0 0 fuel 0 temp 290 anim 0 aux 0 air 1 0 off 0 size 0 0 0
+d extra tele 0 drive 0 0
+d p0 paint 0
+d p1 paint 0
+d p2 paint 0
+d p3 paint 0
+d p4 paint 0
+d p5 paint 0
+d p6 paint 0

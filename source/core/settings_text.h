@@ -13,6 +13,8 @@ typedef struct {
     int leftHand;       // 1 = bottom-screen buttons mirrored for the left hand; default 0
     int bigText;        // 1 = taller small text on the screens that have room; default 0
     int dimPanels;      // 1 = darker panels, softer text; default 0
+    int noNavball;      // 1 = no attitude ball on the flight screen; default 0 (shown)
+    int noVelArrow;     // 1 = no velocity arrow on the flight screen; default 0 (shown)
 } Settings;
 
 // Writes the "key value" lines into buf. Length written, -1 if cap is too small.

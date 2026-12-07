@@ -95,7 +95,7 @@ TEST(audit_wheel_torque_per_mass) {
         n++;
         CHECK_MSG(k > 4.0 && k < 7.0, "%s: %.1f N*m per kg", d->name, k);
     }
-    CHECK(n == 9);
+    CHECK(n == 10);   // 9 before the rover cab (2026-12-07, 5.0 N*m per kg)
 }
 
 // The stick spins a small craft up to 1.5 rad/s and no faster; a faster spin is still stopped.

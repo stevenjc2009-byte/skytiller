@@ -19,6 +19,7 @@ typedef struct {
     // share
     int making;        // the code is being made on the worker
     int ver, ecl, ms;  // made code: version, level, screen pixels a module (0 = none / failed)
+    int failWhy, failChars, failMax;   // ms == 0: why (BPQR_FIT_*), the text length it needs, the most one code holds
     // scan
     int camOk;         // the camera runs
     int frames;        // camera pictures seen

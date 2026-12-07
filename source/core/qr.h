@@ -43,6 +43,9 @@ int qr_decode_grid(QrCode *qr, uint8_t *out, int cap, int *outLen);
 // work: caller memory of qr_scan_work_size(w, h) bytes (the binarised picture + tables).
 // Returns 0 (payload in out / *outLen), -1 none found or unreadable.
 int qr_scan_work_size(int w, int h);
+
+// Most alphanumeric characters a code of this version (1..40) and ECC level can hold; 0 for bad arguments.
+int qr_alnum_capacity(int ver, int ecl);
 int qr_scan(const uint8_t *grey, int w, int h, uint8_t *work, uint8_t *out, int cap, int *outLen);
 
 // Statistics of the last successful qr_scan / qr_decode_grid (for logs and tests).

@@ -1,6 +1,7 @@
 // ui.c - see ui.h.
 #include "ui.h"
 #include "../core/tapmute.h"
+#include "../core/touchgate.h"
 #include "../gfx/font.h"
 #include "../gfx/sprites.h"
 #include "../platform/audio.h"
@@ -30,6 +31,7 @@ static bool ui_touch_started_in(float x, float y, float w, float h) {
 }
 
 bool ui_touching(float x, float y, float w, float h) {
+    if (touchgate_on()) return false;   // drawing a control a dialog covers: no pressed look
     return ui_touch_started_in(x, y, w, h) && inside(input_touch_x(), input_touch_y(), x, y, w, h);
 }
 

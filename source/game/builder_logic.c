@@ -26,6 +26,11 @@ static int sort_before(int a, int b) {
     return a < b;
 }
 
+static int s_legacy;
+void bl_set_legacy(int on) { s_legacy = on != 0; }
+int bl_legacy_on(void) { return s_legacy; }
+int bl_cat_visible(int c) { return c >= 0 && c < CAT_COUNT && (c != CAT_LEGACY || s_legacy); }
+
 int bl_cat_parts(int cat, int *out, int max) {
     static int order[CAT_COUNT][P_COUNT], count[CAT_COUNT];
     static int built;
@@ -41,7 +46,7 @@ int bl_cat_parts(int cat, int *out, int max) {
             order[c][k] = i;
         }
     }
-    if (cat < 0 || cat >= CAT_COUNT) return 0;
+    if (cat < 0 || cat >= CAT_COUNT || !bl_cat_visible(cat)) return 0;   // gate read here: the cache is static
     int n = count[cat] < max ? count[cat] : max;
     for (int k = 0; k < n; k++) out[k] = order[cat][k];
     return n;
@@ -56,19 +61,29 @@ int bl_grid_gesture(int dx, int dy) {
 float bl_left_x(void) { return uiopt_mx(0.0f, (float)BL_LEFT_W); }
 float bl_view_x(void) { return uiopt_mx((float)BL_VIEW_X, (float)BL_VIEW_W); }
 
+int bl_tab_cols(void) {
+    int c, vis = 0;
+    for (c = 0; c < CAT_COUNT; c++) vis += bl_cat_visible(c);
+    return vis > BL_TAB_ROWS * 5 ? 6 : 5;
+}
+
+int bl_tab_w(void) { return BL_LEFT_W / bl_tab_cols(); }
+
 void bl_tab_rect(int c, float *x, float *y, float *w, float *h) {
-    *x = bl_left_x() + (float)((c % BL_TAB_COLS) * BL_TAB_W);
-    *y = (float)(BL_TAB_Y + (c / BL_TAB_COLS) * BL_TAB_H);
-    *w = (float)BL_TAB_W;
+    int cols = bl_tab_cols(), tw = bl_tab_w();
+    *x = bl_left_x() + (float)((c % cols) * tw);
+    *y = (float)(BL_TAB_Y + (c / cols) * BL_TAB_H);
+    *w = (float)tw;
     *h = (float)BL_TAB_H;
 }
 
 int bl_tab_hit(float x, float y) {
+    int cols = bl_tab_cols(), tw = bl_tab_w();
     x -= bl_left_x();
-    if (x < 0.0f || x >= (float)(BL_TAB_COLS * BL_TAB_W)) return -1;
+    if (x < 0.0f || x >= (float)(cols * tw)) return -1;
     if (y < (float)BL_TAB_Y || y >= (float)(BL_TAB_Y + BL_TAB_ROWS * BL_TAB_H)) return -1;
-    int c = (int)((y - (float)BL_TAB_Y) / (float)BL_TAB_H) * BL_TAB_COLS + (int)(x / (float)BL_TAB_W);
-    return c < CAT_COUNT ? c : -1;
+    int c = (int)((y - (float)BL_TAB_Y) / (float)BL_TAB_H) * cols + (int)(x / (float)tw);
+    return bl_cat_visible(c) ? c : -1;
 }
 
 void bl_grid_cell(int i, float scroll, float *x, float *y, float *w, float *h) {

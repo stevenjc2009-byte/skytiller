@@ -297,7 +297,7 @@ TEST(rover_drive_goal_counts_only_driving_here) {
     CHECK(!drive_goal(BODY_EARTH));
 }
 
-// The way driven so far and its body are kept in the world save (version 8).
+// The way driven so far and its body are kept in the world save (version 8 and later).
 TEST(rover_drive_count_saved) {
     static World got;
     static Craft gbp;
@@ -309,7 +309,7 @@ TEST(rover_drive_count_saved) {
     cr()->driveBody = BODY_MOON;
     n = wsfmt_encoded_size(&s_w, &s_bp);
     buf = (unsigned char *)malloc(n);
-    CHECK(buf && wsfmt_encode(&s_w, &s_bp, "R", buf, n) == n && buf[4] == 8);
+    CHECK(buf && wsfmt_encode(&s_w, &s_bp, "R", buf, n) == n && buf[4] == WSFMT_VERSION && WSFMT_VERSION >= WSFMT_V_DRIVE);
     CHECK(wsfmt_decode(buf, n, &got, &gbp, name) == WSF_OK);
     CHECK(got.crafts[s_ci].driveM == 640.5f && got.crafts[s_ci].driveBody == BODY_MOON);
     CHECK(got.crafts[s_ci].nparts == 5 && got.crafts[s_ci].parts[3].def == P_ROVER_WHEEL);

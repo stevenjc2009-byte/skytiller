@@ -1,0 +1,871 @@
+@@@ 0 pod1
+SKYTILLER_CRAFT 2
+name P0
+parts 2
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 1 pod3
+SKYTILLER_CRAFT 2
+name P1
+parts 2
+pod3 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 2 probe
+SKYTILLER_CRAFT 2
+name P2
+parts 2
+probe -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 3 tank_1x1
+SKYTILLER_CRAFT 2
+name P3
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_1x1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 4 tank_1x2
+SKYTILLER_CRAFT 2
+name P4
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_1x2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 5 tank_1x4
+SKYTILLER_CRAFT 2
+name P5
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_1x4 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 6 tank_2x1
+SKYTILLER_CRAFT 2
+name P6
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_2x1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 7 tank_2x2
+SKYTILLER_CRAFT 2
+name P7
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_2x2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 8 tank_2x4
+SKYTILLER_CRAFT 2
+name P8
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 9 tank_2x6
+SKYTILLER_CRAFT 2
+name P9
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_2x6 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 10 tank_2x8
+SKYTILLER_CRAFT 2
+name P10
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_2x8 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 11 tank_3x2
+SKYTILLER_CRAFT 2
+name P11
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_3x2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 12 tank_3x4
+SKYTILLER_CRAFT 2
+name P12
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_3x4 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 13 tank_3x8
+SKYTILLER_CRAFT 2
+name P13
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_3x8 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 14 eng_wren
+SKYTILLER_CRAFT 2
+name P14
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_wren 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 15 eng_kestrel
+SKYTILLER_CRAFT 2
+name P15
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_kestrel 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 16 eng_heron
+SKYTILLER_CRAFT 2
+name P16
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_heron 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 17 eng_lumen
+SKYTILLER_CRAFT 2
+name P17
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_lumen 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 18 eng_goliath
+SKYTILLER_CRAFT 2
+name P18
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_goliath 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 19 decoupler_1
+SKYTILLER_CRAFT 2
+name P19
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+decoupler_1 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 20 decoupler_2
+SKYTILLER_CRAFT 2
+name P20
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+decoupler_2 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 21 decoupler_3
+SKYTILLER_CRAFT 2
+name P21
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+decoupler_3 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 22 sidesep
+SKYTILLER_CRAFT 2
+name P22
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+sidesep 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 23 adapter_21
+SKYTILLER_CRAFT 2
+name P23
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+adapter_21 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 24 adapter_32
+SKYTILLER_CRAFT 2
+name P24
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+adapter_32 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 25 nose_1
+SKYTILLER_CRAFT 2
+name P25
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+nose_1 0 1 0 0.0000 -1 0.000 0.000 0.000
+@@@ 26 nose_2
+SKYTILLER_CRAFT 2
+name P26
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+nose_2 0 1 0 0.0000 -1 0.000 0.000 0.000
+@@@ 27 nose_3
+SKYTILLER_CRAFT 2
+name P27
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+nose_3 0 1 0 0.0000 -1 0.000 0.000 0.000
+@@@ 28 fin
+SKYTILLER_CRAFT 2
+name P28
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fin 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 29 fairing_2
+SKYTILLER_CRAFT 2
+name P29
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fairing_2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 30 fairing_3
+SKYTILLER_CRAFT 2
+name P30
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fairing_3 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 31 chute
+SKYTILLER_CRAFT 2
+name P31
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+chute 0 1 0 0.0000 0 0.000 0.000 0.000
+@@@ 32 chute_radial
+SKYTILLER_CRAFT 2
+name P32
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+chute_radial 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 33 heatshield_2
+SKYTILLER_CRAFT 2
+name P33
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+heatshield_2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 34 heatshield_3
+SKYTILLER_CRAFT 2
+name P34
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+heatshield_3 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 35 legs
+SKYTILLER_CRAFT 2
+name P35
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+legs 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 37 solar_tile
+SKYTILLER_CRAFT 2
+name P37
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+solar_tile 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 38 solar_drum
+SKYTILLER_CRAFT 2
+name P38
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+solar_drum 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 39 solar_wing
+SKYTILLER_CRAFT 2
+name P39
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+solar_wing 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 40 solar_array
+SKYTILLER_CRAFT 2
+name P40
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+solar_array 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 41 battery_pack
+SKYTILLER_CRAFT 2
+name P41
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+battery_pack 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 42 battery_1
+SKYTILLER_CRAFT 2
+name P42
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+battery_1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 43 battery_2
+SKYTILLER_CRAFT 2
+name P43
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+battery_2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 44 fuelcell
+SKYTILLER_CRAFT 2
+name P44
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fuelcell 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 45 rtg
+SKYTILLER_CRAFT 2
+name P45
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+rtg 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 46 rcs_quad
+SKYTILLER_CRAFT 2
+name P46
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+rcs_quad 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 47 rcs_single
+SKYTILLER_CRAFT 2
+name P47
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+rcs_single 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 48 mono_radial
+SKYTILLER_CRAFT 2
+name P48
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+mono_radial 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 49 mono_1
+SKYTILLER_CRAFT 2
+name P49
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+mono_1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 50 mono_2
+SKYTILLER_CRAFT 2
+name P50
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+mono_2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 51 drill_small
+SKYTILLER_CRAFT 2
+name P51
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+drill_small 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 52 drill_big
+SKYTILLER_CRAFT 2
+name P52
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+drill_big 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 53 ore_1
+SKYTILLER_CRAFT 2
+name P53
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ore_1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 54 ore_2
+SKYTILLER_CRAFT 2
+name P54
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ore_2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 55 ore_radial
+SKYTILLER_CRAFT 2
+name P55
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ore_radial 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 56 converter
+SKYTILLER_CRAFT 2
+name P56
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+converter 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 57 light_small
+SKYTILLER_CRAFT 2
+name P57
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+light_small 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 58 light_flood
+SKYTILLER_CRAFT 2
+name P58
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+light_flood 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 59 ladder
+SKYTILLER_CRAFT 2
+name P59
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ladder 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 60 ladder_long
+SKYTILLER_CRAFT 2
+name P60
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ladder_long 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 61 flag_mast
+SKYTILLER_CRAFT 2
+name P61
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+flag_mast 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 62 legs_small
+SKYTILLER_CRAFT 2
+name P62
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+legs_small 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 63 legs_big
+SKYTILLER_CRAFT 2
+name P63
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+legs_big 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 64 heatshield_1
+SKYTILLER_CRAFT 2
+name P64
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+heatshield_1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 65 sidesep_big
+SKYTILLER_CRAFT 2
+name P65
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+sidesep_big 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 66 fin_small
+SKYTILLER_CRAFT 2
+name P66
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fin_small 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 67 fin_large
+SKYTILLER_CRAFT 2
+name P67
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fin_large 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 68 fairing_1
+SKYTILLER_CRAFT 2
+name P68
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fairing_1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 69 srb_small
+SKYTILLER_CRAFT 2
+name P69
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+srb_small 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 70 srb_big
+SKYTILLER_CRAFT 2
+name P70
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+srb_big 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 71 fairing_half
+SKYTILLER_CRAFT 2
+name P71
+parts 1
+fairing_half -1 0 0 0.0000 0 0.000 0.000 0.000
+@@@ 72 fuel_line
+SKYTILLER_CRAFT 2
+name P72
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+fuel_line 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 73 eng_ion
+SKYTILLER_CRAFT 2
+name P73
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_ion 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 74 gas_flask
+SKYTILLER_CRAFT 2
+name P74
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+gas_flask 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 75 wing_short
+SKYTILLER_CRAFT 2
+name P75
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+wing_short 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 76 wing_long
+SKYTILLER_CRAFT 2
+name P76
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+wing_long 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 77 elevator
+SKYTILLER_CRAFT 2
+name P77
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+elevator 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 78 jet_small
+SKYTILLER_CRAFT 2
+name P78
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+jet_small 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 79 jet_big
+SKYTILLER_CRAFT 2
+name P79
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+jet_big 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 80 dock_1
+SKYTILLER_CRAFT 2
+name P80
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+dock_1 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 81 dock_2
+SKYTILLER_CRAFT 2
+name P81
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+dock_2 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 82 pod_thimble
+SKYTILLER_CRAFT 2
+name P82
+parts 2
+pod_thimble -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 83 pod_duet
+SKYTILLER_CRAFT 2
+name P83
+parts 2
+pod_duet -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 84 pod_citadel
+SKYTILLER_CRAFT 2
+name P84
+parts 2
+pod_citadel -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 85 probe_speck
+SKYTILLER_CRAFT 2
+name P85
+parts 2
+probe_speck -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 86 probe_beacon
+SKYTILLER_CRAFT 2
+name P86
+parts 2
+probe_beacon -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 87 probe_oracle
+SKYTILLER_CRAFT 2
+name P87
+parts 2
+probe_oracle -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 88 tank_0s
+SKYTILLER_CRAFT 2
+name P88
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_0s 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 89 tank_0m
+SKYTILLER_CRAFT 2
+name P89
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_0m 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 90 tank_0l
+SKYTILLER_CRAFT 2
+name P90
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_0l 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 91 tank_1s
+SKYTILLER_CRAFT 2
+name P91
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_1s 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 92 tank_3s
+SKYTILLER_CRAFT 2
+name P92
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_3s 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 93 tank_3l
+SKYTILLER_CRAFT 2
+name P93
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+tank_3l 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 94 mono_3
+SKYTILLER_CRAFT 2
+name P94
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+mono_3 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 95 gas_drum
+SKYTILLER_CRAFT 2
+name P95
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+gas_drum 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 96 eng_finch
+SKYTILLER_CRAFT 2
+name P96
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_finch 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 97 eng_robin
+SKYTILLER_CRAFT 2
+name P97
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_robin 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 98 eng_plover
+SKYTILLER_CRAFT 2
+name P98
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_plover 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 99 eng_magpie
+SKYTILLER_CRAFT 2
+name P99
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_magpie 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 100 eng_albatross
+SKYTILLER_CRAFT 2
+name P100
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_albatross 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 101 eng_condor
+SKYTILLER_CRAFT 2
+name P101
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_condor 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 102 eng_limpet
+SKYTILLER_CRAFT 2
+name P102
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_limpet 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 103 eng_barnacle
+SKYTILLER_CRAFT 2
+name P103
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+eng_barnacle 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 104 decoupler_0
+SKYTILLER_CRAFT 2
+name P104
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+decoupler_0 1 2 0 0.0000 0 0.000 0.000 0.000
+@@@ 105 adapter_10
+SKYTILLER_CRAFT 2
+name P105
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+adapter_10 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 106 adapter_31
+SKYTILLER_CRAFT 2
+name P106
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+adapter_31 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 107 flare_01
+SKYTILLER_CRAFT 2
+name P107
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+flare_01 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 108 flare_12
+SKYTILLER_CRAFT 2
+name P108
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+flare_12 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 109 flare_23
+SKYTILLER_CRAFT 2
+name P109
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+flare_23 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 110 flare_13
+SKYTILLER_CRAFT 2
+name P110
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+flare_13 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 111 nose_0
+SKYTILLER_CRAFT 2
+name P111
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+nose_0 0 1 0 0.0000 -1 0.000 0.000 0.000
+@@@ 112 heatshield_0
+SKYTILLER_CRAFT 2
+name P112
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+heatshield_0 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 113 heatshield_1l
+SKYTILLER_CRAFT 2
+name P113
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+heatshield_1l 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 114 chute_big
+SKYTILLER_CRAFT 2
+name P114
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+chute_big 0 1 0 0.0000 0 0.000 0.000 0.000
+@@@ 115 drogue
+SKYTILLER_CRAFT 2
+name P115
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+drogue 0 1 0 0.0000 0 0.000 0.000 0.000
+@@@ 116 drogue_radial
+SKYTILLER_CRAFT 2
+name P116
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+drogue_radial 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 117 battery_0
+SKYTILLER_CRAFT 2
+name P117
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+battery_0 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 118 battery_3
+SKYTILLER_CRAFT 2
+name P118
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+battery_3 1 2 0 0.0000 -1 0.000 0.000 0.000
+@@@ 119 ant_whip
+SKYTILLER_CRAFT 2
+name P119
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ant_whip 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 120 ant_dish
+SKYTILLER_CRAFT 2
+name P120
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ant_dish 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 121 ant_tower
+SKYTILLER_CRAFT 2
+name P121
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+ant_tower 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 122 legs_truss
+SKYTILLER_CRAFT 2
+name P122
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+legs_truss 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 123 legs_shell
+SKYTILLER_CRAFT 2
+name P123
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+legs_shell 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 124 legs_xl
+SKYTILLER_CRAFT 2
+name P124
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+legs_xl 1 4 0 0.0000 0 0.000 0.000 0.000
+@@@ 125 wheel
+SKYTILLER_CRAFT 2
+name P125
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+wheel 1 4 0 0.0000 -1 0.000 0.000 0.000
+@@@ 126 rover_wheel
+SKYTILLER_CRAFT 2
+name P126
+parts 3
+pod1 -1 0 0 0.0000 -1 0.000 0.000 0.000
+tank_2x4 0 2 0 0.0000 -1 0.000 0.000 0.000
+rover_wheel 1 4 0 0.0000 -1 0.000 0.000 0.000

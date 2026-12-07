@@ -34,6 +34,11 @@ float blueprint_leg_off(int def, const Part *P, float off);
 int blueprint_find_attach(const Craft *bp, int def, float px, float py, float radius,
                           int *parent, int *attach, float *offset);
 
+// Why a TANK has no place on the side of the body near (px,py), or NULL when that is not the reason.
+// A tank hangs on the side of a tank / adapter / gas / mono / ore body, never on a command pod or probe;
+// the builder shows this text when a dropped tank finds no node beside a pod.
+const char *blueprint_side_refusal(const Craft *bp, int def, float px, float py, float radius);
+
 // Attach `def` to parent at the given node. If `symmetry` and the attach is
 // radial (SIDE_L/R), also attaches a mirrored twin on the opposite side.
 // Returns index of the (first) new part or -1 (no room / overlapping / invalid).

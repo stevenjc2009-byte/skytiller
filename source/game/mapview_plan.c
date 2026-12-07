@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "mapview_int.h"
+#include "mapview_rules.h"
 #include "flight_ap.h"
 #include "../gfx/draw.h"
 #include "../gfx/font.h"
@@ -212,19 +213,21 @@ static Vec2f dot(const MvFrame *f, int k) {
 
 int mv_plan_hit(const World *w, int x, int y) {
     MvFrame f;
+    double d[MNV_PLAN_MAX];
     int k;
     if (!mv_plan_chips()) return -1;
     if ((float)y < CHIP_Y + CHIP_H + 2.0f)
         for (k = 0; k < g_plan.count; k++)
             if ((float)x >= chip_x(k) - 1.0f && (float)x < chip_x(k) + CHIP_W + 1.0f) return k;
     mv_frame(&f, w);
-    for (k = 0; k < g_plan.count; k++) {
+    for (k = 0; k < g_plan.count; k++) {   // the NEAREST dot within 12 px (two dots close together: the one touched)
         Vec2f q;
+        d[k] = INFINITY;
         if (k == g_plan.sel || g_plan.n[k].bad) continue;
         q = dot(&f, k);
-        if (hypotf((float)x - q.x, (float)y - q.y) < 12.0f) return k;
+        d[k] = (double)hypotf((float)x - q.x, (float)y - q.y);
     }
-    return -1;
+    return mvr_nearest(d, g_plan.count, 12.0);
 }
 
 void mv_plan_select(int k) {

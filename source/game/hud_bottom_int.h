@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 #include "flight.h"
+#include "../sim/resources.h"
 
 typedef struct {
     PartKind kind;
@@ -39,6 +40,8 @@ void hud_rcs_icon(float cx, float cy, uint32_t col);
 // Gauge panel at gx, gy (272 x 42 expected).
 // Jetpack fuel or the burning stage's fuel, 0..1; -1 = no engine.
 float hud_fuel_frac(const Craft *c);
+// res_totals(c) worked out once per draw frame and shared by the top screen and the gauges.
+void hud_res_totals(const Craft *c, ResTotals *t);
 void hud_draw_gauges(const Craft *c, float gx, float gy, float gw, float gh);
 
 #endif

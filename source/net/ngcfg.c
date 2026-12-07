@@ -172,7 +172,10 @@ int ngcfg_bake(NgCfg *c, const char *addr, const char *code) {
 }
 
 size_t ngcfg_write(const NgCfg *c, char *buf, size_t cap) {
-    int n = snprintf(buf, cap, FILE_HEAD "\naddr=%s\nname=%s\ncode=%s\nid=%08lx\nbake=%08lx\n", c->addr, c->name, c->code,
+    // A typed-in address that is not host[:port] stays in the list while it is edited, but must never reach the file:
+    // ngcfg_parse refuses a bad addr= line as a whole, and the next start would forget the name, the id and every server.
+    const char *addr = ngcfg_addr_ok(c->addr) ? c->addr : "";
+    int n = snprintf(buf, cap, FILE_HEAD "\naddr=%s\nname=%s\ncode=%s\nid=%08lx\nbake=%08lx\n", addr, c->name, c->code,
                      (unsigned long)c->clientId, (unsigned long)c->bake);
     int i;
     for (i = c->baked ? 1 : 0; i < c->nsrv && n > 0 && (size_t)n < cap; i++)

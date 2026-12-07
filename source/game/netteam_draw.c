@@ -2,6 +2,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "netteam_int.h"
+#include "netteam_geom.h"
+#include "builder_logic.h"
 #include "flight.h"
 #include "flight_fmt.h"
 #include "netgame.h"
@@ -14,9 +16,8 @@
 #include "../platform/input.h"
 #include "../ui/ui.h"
 
-typedef struct { float x, y, w, h; } Rect;
+typedef NtgRect Rect;
 
-static const Rect R_BACK = { 10.0f, 198.0f, 300.0f, 38.0f };
 static const Rect R_WARP = { 10.0f, 104.0f, 147.0f, 42.0f };
 static const Rect R_HAND = { 163.0f, 104.0f, 147.0f, 42.0f };
 static const Rect R_SAY = { 10.0f, 150.0f, 147.0f, 42.0f };
@@ -24,10 +25,8 @@ static const Rect R_RACE = { 163.0f, 150.0f, 147.0f, 42.0f };
 static const Rect R_LEFT = { 10.0f, 136.0f, 147.0f, 42.0f };     // race page: JOIN / START
 static const Rect R_RIGHT = { 163.0f, 136.0f, 147.0f, 42.0f };   // race page: LEAVE
 
-static Rect say_rect(int i) {
-    Rect r = { 10.0f + (float)(i % 3) * 101.0f, 28.0f + (float)(i / 3) * 42.0f, 98.0f, 38.0f };
-    return r;
-}
+static Rect say_rect(int i) { return ntg_say(i); }
+static Rect back_rect(void) { return ntg_back(g_nt.page == NTM_SAY); }   // shares its row with TYPE... on MESSAGES
 
 static Rect goal_rect(int i) {
     Rect r = { 10.0f + (float)(i % 2) * 153.0f, 48.0f + (float)(i / 2) * 42.0f, 147.0f, 38.0f };
@@ -88,10 +87,11 @@ static void update_race(const NetRace *q) {
 
 void netteam_update(void) {
     NetSync *s = netgame_sync();
+    Rect back = back_rect(), type = ntg_type();
     int i;
     if (!s) return;
     g_fl.jetTouch = 0;
-    if (tap(&R_BACK)) { netteam_show(g_nt.page == NTM_MAIN ? NTM_CLOSED : NTM_MAIN); return; }
+    if (tap(&back)) { netteam_show(ntg_back_target(g_nt.page, netgame_joined())); return; }
     switch (g_nt.page) {
     case NTM_MAIN:
         if (nt_warp_level() && tap(&R_WARP)) netteam_warp();
@@ -104,6 +104,7 @@ void netteam_update(void) {
             Rect r = say_rect(i);
             if (nt_say_ready() && ui_tap(r.x, r.y, r.w, r.h)) { nt_say(i); return; }
         }
+        if (nt_say_ready() && tap(&type)) nt_type();
         break;
     case NTM_RACE: update_race(netsync_race(s)); break;
     default: break;
@@ -147,11 +148,13 @@ static void draw_main(NetSync *s) {
 }
 
 static void draw_say(void) {
+    Rect type = ntg_type();
     int i, fl = nt_say_ready() ? 0 : UI_DISABLED;
     for (i = 0; i < NET_SAY_COUNT; i++) {
         Rect r = say_rect(i);
         ui_button(r.x, r.y, r.w, r.h, -1, ng_say_words(i), fl);
     }
+    button2(&type, "TYPE...", NULL, fl);
 }
 
 static void racer_rows(const NetRace *q, float y, float pitch, int onlyDone) {
@@ -214,13 +217,25 @@ void netteam_draw(void) {
     NetSync *s = netgame_sync();
     uint32_t col;
     const char *line = netteam_line(&col);
+    Rect back = back_rect();
     draw_rect(0.0f, 0.0f, 320.0f, 240.0f, RGB(16, 19, 24));
     if (!s) return;
     ui_panel(4.0f, 2.0f, 312.0f, 194.0f);
     font_draw(16.0f, 8.0f, 1.0f, UI_ACCENT, FONT_LEFT | FONT_BIG, k_title[g_nt.page]);
-    if (line[0]) font_draw(306.0f, 12.0f, 1.0f, col, FONT_RIGHT, line);
+    if (line[0]) {
+        const char *rest = NULL;
+        int n = (int)strlen(line) <= NTG_LINE_MAXCH ? (int)strlen(line) : bl_wrap(line, NTG_LINE_MAXCH, &rest);
+        if (!rest || !rest[0]) font_draw(306.0f, 12.0f, 1.0f, col, FONT_RIGHT, line);
+        else {   // too long to sit beside the title in one row: two rows
+            char row[NTG_LINE_MAXCH + 1];
+            memcpy(row, line, (size_t)n);
+            row[n] = 0;
+            font_draw(306.0f, 8.0f, 1.0f, col, FONT_RIGHT, row);
+            font_draw(306.0f, 17.0f, 1.0f, col, FONT_RIGHT, rest);
+        }
+    }
     if (g_nt.page == NTM_MAIN) draw_main(s);
     else if (g_nt.page == NTM_SAY) draw_say();
     else draw_race(netsync_race(s));
-    ui_button(R_BACK.x, R_BACK.y, R_BACK.w, R_BACK.h, -1, "BACK", 0);
+    ui_button(left_of(&back), back.y, back.w, back.h, -1, "BACK", 0);
 }

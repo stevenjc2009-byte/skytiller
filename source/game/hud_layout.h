@@ -24,20 +24,20 @@
 #define HUD_RX 262
 #define HUD_RW 135
 #define HUD_CRAFT_Y 3
-#define HUD_CRAFT_H 54                  // rockets: with the TWR / DV row
-#define HUD_EVA_H 44
+#define HUD_CRAFT_H 28                  // rockets: G / RCS / HEAT row + heat bar
+#define HUD_EVA_H 38
 #define HUD_ORB_Y 191                   // flying: 4 rows
 #define HUD_ORB_H 46
 #define HUD_LAND_Y 217                  // landed: one line
 #define HUD_LAND_H 20
 // attitude dial, bottom centre
 #define HUD_DIAL_CX 200
-#define HUD_DIAL_CY 215
-#define HUD_DIAL_R 16
-#define HUD_DIAL_X 176
-#define HUD_DIAL_Y 192
-#define HUD_DIAL_W 48
-#define HUD_DIAL_H 46
+#define HUD_DIAL_CY 208
+#define HUD_DIAL_R 17
+#define HUD_DIAL_X 175
+#define HUD_DIAL_Y 187
+#define HUD_DIAL_W 50
+#define HUD_DIAL_H 50                   // ball + the NOSE line under it; ends at 237
 // angle of attack (craft with wings, in the air), left of the dial
 #define HUD_AOA_X 127
 #define HUD_AOA_Y 215
@@ -65,5 +65,21 @@
 #define MAP_NET_Y 84
 #define MAP_NET_W 132
 #define MAP_NET_H 21
+
+// Bottom-screen gauge panel (hud_gauges.c, hud_bottom.c R_GAUGES): 272 x 42, positions inside it.
+// Row 1: four columns STAGE | FUEL | MONO | ORE-or-GAS. Row 2: POWER (left half) | HEAT (right half,
+// starts under MONO and ends under the last column).
+#define HUDG_PANEL_W 272
+#define HUDG_PANEL_H 42
+#define HUDG_PAD 4
+#define HUDG_GAUGE_H 15                 // label line 10 + bar 5
+#define HUDG_ROW1_Y 4
+#define HUDG_ROW2_Y 23
+#define HUDG_COL_W 62
+#define HUDG_COL_PITCH 66
+#define HUDG_COL_X(i) (HUDG_PAD + (i) * HUDG_COL_PITCH)
+#define HUDG_HALF_W 128
+#define HUDG_POWER_X HUDG_COL_X(0)
+#define HUDG_HEAT_X HUDG_COL_X(2)
 
 #endif

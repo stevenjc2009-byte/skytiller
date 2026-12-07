@@ -3,12 +3,14 @@
 // another pod with a free seat (CREW).
 #include <stdio.h>
 #include "flight.h"
+#include "hud_xfer.h"
 #include "netplay.h"
 #include "undock_pick.h"
 #include "../platform/log.h"
 #include "../sim/dock.h"
 #include "../sim/dock_fuel.h"
 #include "../sim/dock_ships.h"
+#include "../sim/dock_xfer.h"
 #include "../sim/simint.h"
 #include "../ui/ui.h"
 
@@ -38,7 +40,7 @@ void flight_act_undock(void) {
     if (undock_pick_start(w->active)) return;   // multiplayer, three or more ships: choose the pair
     other = world_undock(w, w->active, -1);
     if (other < 0) {
-        flight_msg("NOT DOCKED", UI_DIM);
+        flight_msg(other == DOCK_NO_ROOM ? "WORLD FULL: CANNOT UNDOCK" : "NOT DOCKED", UI_DIM);
         log_printf("flight: undock refused");
         return;
     }
@@ -62,8 +64,8 @@ void flight_act_fuel(void) {
     for (dir = c->fuelMove == FMOVE_OFF ? FMOVE_IN : c->fuelMove == FMOVE_IN ? FMOVE_OUT : FMOVE_OFF;
          dir != FMOVE_OFF; dir = dir == FMOVE_IN ? FMOVE_OUT : FMOVE_OFF) {
         int from = dir == FMOVE_IN ? 2 : 1;
-        if (fuel[from] < 0.5) continue;
-        if (room[3 - from] < 0.5) { why = "TANKS FULL"; continue; }
+        if (fuel[from] < FMOVE_MIN_KG) continue;
+        if (room[3 - from] < FMOVE_MIN_KG) { why = "TANKS FULL"; continue; }
         if (dock_fuel_blocked(c, dir, w->net.player)) { why = "NOT YOUR FUEL"; continue; }
         break;
     }
@@ -73,6 +75,30 @@ void flight_act_fuel(void) {
     if (dir == FMOVE_OUT) snprintf(buf, sizeof buf, "FUEL OUT TO %s", dock_ships_far_name(c, side));
     if (dir != FMOVE_OFF) flight_msg(buf, UI_GOOD);
     log_printf("flight: fuel move %d", dir);
+}
+
+// A tap on the TRANSFER FUEL submenu (hud_xfer.c): CURRENT -> DOCKED, DOCKED -> CURRENT (the running one
+// again stops it), STOP, BACK. Returns 1 when the submenu should close.
+int flight_act_xfer(int btn) {
+    World *w = &g_game.world;
+    Craft *c;
+    const char *why;
+    char buf[40];
+    int side[CRAFT_MAX_PARTS], prev, close;
+    if (btn == XFER_BTN_BACK || !flight_active_ok()) return 1;
+    if (netplay_locked()) { netplay_set_warp(w, 0); return 0; }
+    c = &w->crafts[w->active];
+    if (!dock_fuel_sides(c, side)) { flight_msg("NOT DOCKED", UI_DIM); return 1; }
+    prev = c->fuelMove;
+    close = dock_xfer_press(c, btn, w->net.player, &why);
+    if (why) flight_msg(why, UI_DIM);
+    else if (c->fuelMove == FMOVE_OFF && prev != FMOVE_OFF) flight_msg("FUEL STOPPED", UI_TEXT);
+    else if (c->fuelMove != FMOVE_OFF) {
+        snprintf(buf, sizeof buf, c->fuelMove == FMOVE_IN ? "FUEL IN FROM %s" : "FUEL OUT TO %s", dock_ships_far_name(c, side));
+        flight_msg(buf, UI_GOOD);
+    }
+    log_printf("flight: fuel xfer button %d -> move %d", btn, c->fuelMove);
+    return close;
 }
 
 void flight_act_transfer(void) {

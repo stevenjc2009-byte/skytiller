@@ -107,6 +107,7 @@ static void update_draw_top(void)
     } else if (st == UPD_CHECK_FAILED) {
         font_draw(200, 98, 1.0f, UI_BAD, FONT_CENTER, "COULD NOT CHECK");
         font_draw(200, 114, 1.0f, UI_TEXT, FONT_CENTER, updater_error());
+        font_draw(200, 128, 1.0f, UI_DIM, FONT_CENTER, updater_error_code());
     }
     menu_fps_overlay(1);
     menu_top_planet(30.0f);
@@ -129,6 +130,7 @@ static void draw_state(int st)
     if (s_sure) { a = "THE FLIGHT IN PROGRESS IS LOST"; b = "SAVE IT FIRST IF YOU NEED IT"; col = UI_BAD; }
     font_draw(BOT_W / 2, 50, 1.0f, col, FONT_CENTER, a);
     font_draw(BOT_W / 2, 66, 1.0f, UI_TEXT, FONT_CENTER, b);
+    if (st == UPD_FAILED && !s_sure) font_draw(BOT_W / 2, 80, 1.0f, UI_DIM, FONT_CENTER, updater_error_code());
     if (st == UPD_LOADING || st == UPD_FINISHING) {
         float p = st == UPD_FINISHING ? 1.0f : updater_progress();
         ui_bar(BTN_X, 74, BTN_W, 14, p, UI_GOOD);

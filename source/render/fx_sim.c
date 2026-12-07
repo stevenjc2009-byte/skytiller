@@ -208,13 +208,10 @@ void fx_on_events(const World *w) {
         case EV_CHUTE_OPEN: fx_spawn_puff(b, e->pos, e->vel, 0.8f, FX_RGB(236, 228, 210), 3, t); break;
         case EV_CHUTE_CUT: fx_spawn_puff(b, e->pos, e->vel, 0.5f, FX_RGB(236, 228, 210), 2, t); break;
         case EV_CHUTE_RIP: fx_spawn_puff(b, e->pos, e->vel, 0.6f, FX_RGB(236, 228, 210), 2, t); break;
-        case EV_BURNUP: {
-            Particle *p = fx_alloc(FXT_FLASH, b, to_rel(b, e->pos, t), to_vel(b, e->vel, t), 0.3f,
-                                   sz * 2.0f, sz * 3.0f, FX_RGB(255, 190, 120), 0.9f);
-            p->drag = 2.0f;
+        case EV_BURNUP:   // a part reached maxTemp: a real explosion (event_is_blast), plus hot sparks
+            fx_spawn_explosion(b, e->pos, e->vel, sz, t);
             fx_spawn_sparks(b, e->pos, e->vel, 25.0f, 16, t);
             break;
-        }
         case EV_SHATTER:   // a panel / antenna snapped off: a few sparks and a small puff, no fireball
             fx_spawn_sparks(b, e->pos, e->vel, 12.0f, 10, t);
             fx_spawn_puff(b, e->pos, e->vel, 0.5f, FX_RGB(226, 226, 222), 3, t);

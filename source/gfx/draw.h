@@ -55,6 +55,10 @@ void draw_line(float x1, float y1, float x2, float y2, float thick, uint32_t c);
 void draw_circle(float x, float y, float r, uint32_t c);            // filled
 void draw_gradient_v(float x, float y, float w, float h, uint32_t top, uint32_t bottom);
 void draw_tri(float x1, float y1, float x2, float y2, float x3, float y3, uint32_t c);
+// Everything drawn between draw_clip() and draw_clip_end() is cut at the rectangle (screen pixels, y down;
+// screenW = 400 for the top screen, 320 for the bottom): a scrolling list slides out under its edge.
+void draw_clip(float x, float y, float w, float h, int screenW);
+void draw_clip_end(void);
 
 // Panel: a flat rounded rectangle in `fill` with a 1px `edge` border.
 void draw_panel(float x, float y, float w, float h, uint32_t fill, uint32_t edge);

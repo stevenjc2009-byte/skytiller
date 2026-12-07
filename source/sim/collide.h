@@ -9,6 +9,10 @@
 // Feet hold on to a tiny moon where gravity is under this, m/s^2 (Phobos 0.0057, Deimos 0.003, the
 // next one is the Moon's 1.62). Also where physics.c lets the player's wheels tip a landed ship.
 #define GRIP_G 0.05
+// Longest contact sub-step (s) physics_step uses near the ground. The tyre / foot damper is explicit
+// (collide.c), so its gain per sub-step (2*Z*W*h per foot) must stay under 2: collide.c sizes the damper
+// of each foot by how many feet the craft has, for exactly this step.
+#define CONTACT_H (1.0 / 240.0)
 
 typedef struct {
     Vec2d force;     // world-frame total contact force (N)

@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "mapview_int.h"
+#include "mapview_pick.h"
 #include "flight.h"
 #include "netplay.h"
 #include "flight_ap.h"
@@ -14,8 +15,7 @@
 #include "../ui/ui.h"
 
 #define PW 108.0f
-#define PH 60.0f
-#define TAP_PX 14.0          // how far off the line a finger may be
+#define PH 64.0f
 #define WARP_GIVE_UP 30      // steps a refused warp is tried again
 
 enum { SEG_ORBIT = -2, SEG_INNER = -1 };   // the craft's own orbit / its path inside the next SOI
@@ -30,7 +30,7 @@ static struct {
 
 static struct { int on, refused, uid; double t; } s_warp;
 
-static const char *const k_why[] = { "", "ALREADY PASSED", "AFTER THE IMPACT", "AFTER THE ENCOUNTER", "OUT OF REACH" };
+static const char *const k_why[] = { "", "ALREADY PASSED", "AFTER THE IMPACT", "AFTER ENCOUNTER", "OUT OF REACH" };   // 108 px box: 18 letters at most
 
 void mv_popup_close(void) { s_pop.open = 0; mv_ship_close(); }
 int mv_popup_open(void) { return s_pop.open || mv_ship_open(); }
@@ -84,7 +84,8 @@ int mv_popup_tap_map(World *w, int x, int y) {
     const MvPath *p;
     MvSeg g;
     double slack, chi, chiIn = 0.0, chiP = 0.0, d = INFINITY, dIn = INFINITY, dP = INFINITY;
-    int seg = 0, part = 0, k;
+    double dist[3];
+    int seg = 0, part = 0, k, pick;
     s_w = w;
     if (mv_ship_tap(w, x, y)) return 1;
     if (!mv_craft_ok(w, w->active) || !mv_orbit_of(w, w->active, &o)) return 0;
@@ -110,10 +111,14 @@ int mv_popup_tap_map(World *w, int x, int y) {
         q = mvg_nearest(g.p, g.o, &win, (double)x, (double)y, g_bodies[g.o->body].radius, &c);
         if (q < dP) { dP = q; chiP = c; seg = k / 3; part = k % 3; }
     }
-    if (d > TAP_PX && dIn > TAP_PX && dP > TAP_PX) return 0;
+    dist[0] = d;    // the orbit, then the path inside the next SOI, then the planned paths
+    dist[1] = dIn;
+    dist[2] = dP;
+    pick = mvp_pick(dist, 3, MVP_REACH);
+    if (pick < 0) return 0;
     s_pop.open = 1;
     s_pop.uid = w->crafts[w->active].uid;
-    if (dP < d && dP < dIn) {
+    if (pick == 2) {
         mv_plan_seg(w, seg, part, &g);
         s_pop.seg = seg;
         s_pop.part = part;
@@ -122,7 +127,7 @@ int mv_popup_tap_map(World *w, int x, int y) {
         else s_pop.t = mvg_time_at(g.o, chiP, g.t0);
         s_pop.why = part == 1 ? MVG_OK : mvg_reach(g.o, g.t0, s_pop.t, g_bodies[s_pop.body].soi,
                                                    g_bodies[s_pop.body].radius, g.tEnd);
-    } else if (dIn < d) {
+    } else if (pick == 1) {
         s_pop.seg = SEG_INNER;
         s_pop.body = e->child;
         s_pop.t = e->tEnter + orbit__tau_from_chi(&e->in, chiIn) - orbit__tau_from_chi(&e->in, e->path.c0);
@@ -233,10 +238,10 @@ void mv_popup_update(World *w, int own) {
     if (!pop_box(w, &f, &b, &p) || (s_pop.why == MVG_OK && w->time >= s_pop.t) ||
         !mv_on_screen(p, 60.0f)) { s_pop.open = 0; return; }
     if (!own || s_pop.why != MVG_OK) return;
-    if (mv_node_can(w) && ui_tap(b.x + 4.0f, b.y + 14.0f, PW - 8.0f, 20.0f)) {
+    if (mv_node_can(w) && ui_tap(b.x + 4.0f, b.y + 14.0f, PW - 8.0f, 22.0f)) {
         node_here(w);
         s_pop.open = 0;
-    } else if (s_pop.seg < 0 && ui_tap(b.x + 4.0f, b.y + 36.0f, PW - 8.0f, 20.0f)) {
+    } else if (s_pop.seg < 0 && ui_tap(b.x + 4.0f, b.y + 38.0f, PW - 8.0f, 22.0f)) {
         warp_start(w, s_pop.t);
         s_pop.open = 0;
     }
@@ -263,6 +268,6 @@ void mv_popup_draw(const MvFrame *f) {
         mv_plan_name(nm, (int)sizeof nm, idx);
         snprintf(s, sizeof s, "MOVE %s", nm);
     } else snprintf(s, sizeof s, "%s", move ? "MOVE NODE HERE" : "ADD NODE");
-    ui_button(b.x + 4.0f, b.y + 14.0f, PW - 8.0f, 20.0f, -1, s, ok && !no && mv_node_can(f->w) ? 0 : UI_DISABLED);
-    ui_button(b.x + 4.0f, b.y + 36.0f, PW - 8.0f, 20.0f, -1, "TIME WARP HERE", ok && s_pop.seg < 0 ? 0 : UI_DISABLED);
+    ui_button(b.x + 4.0f, b.y + 14.0f, PW - 8.0f, 22.0f, -1, s, ok && !no && mv_node_can(f->w) ? 0 : UI_DISABLED);
+    ui_button(b.x + 4.0f, b.y + 38.0f, PW - 8.0f, 22.0f, -1, "TIME WARP HERE", ok && s_pop.seg < 0 ? 0 : UI_DISABLED);
 }

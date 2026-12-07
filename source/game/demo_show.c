@@ -44,7 +44,7 @@ static const ShowPart s_show2[] = {
     { P_HEATSHIELD_1L, 0, ATT_BOTTOM, 0, 0.0f },
     { P_DECOUPLER_1, 2, ATT_BOTTOM, 0, 0.0f },
     { P_MONO_1, 3, ATT_BOTTOM, 0, 0.0f },
-    { P_SOLAR_DRUM, 4, ATT_BOTTOM, 0, 0.0f },
+    { P_BATT_1, 4, ATT_BOTTOM, 0, 0.0f },   // was the Sun Drum (LEGACY since 2026-12-07)
     { P_BATT_1, 5, ATT_BOTTOM, 0, 0.0f },
     { P_FUELCELL, 6, ATT_BOTTOM, 0, 0.0f },
     { P_TANK_1x2, 7, ATT_BOTTOM, 0, 0.0f },
@@ -260,12 +260,32 @@ static const ShowPart s_show18[] = {
     { P_ROVER_WHEEL, 2, ATT_SIDE_R, 0, -0.3f },
 };
 
+// rover: cab on a battery frame, two motor wheels, a light bar up front (rover bodies batch 2026-12-07).
+// The wheels sit where the weight is: one on the cab's side, one on the frame, 2.7 m apart with the
+// com within 0.02 m of their midpoint (they used to be 0.64 m off it and the rover flipped on its roof).
+static const ShowPart s_show19[] = {
+    { P_ROVER_CAB, 0, ATT_ROOT, 0, 0.0f },
+    { P_ROVER_CHASSIS, 0, ATT_BOTTOM, 0, 0.0f },
+    { P_ROVER_WHEEL, 0, ATT_SIDE_R, 0, 0.5f },
+    { P_ROVER_WHEEL, 1, ATT_SIDE_R, 0, -0.5f },
+    { P_ROVER_LIGHTBAR, 0, ATT_SIDE_L, 0, 0.5f },
+};
+
+// miner: tank, refinery and drill, with a radiator carrying their heat away (radiator 2026-12-07)
+static const ShowPart s_show20[] = {
+    { P_POD3, 0, ATT_ROOT, 0, 0.0f },
+    { P_TANK_2x4, 0, ATT_BOTTOM, 0, 0.0f },
+    { P_CONVERTER, 1, ATT_BOTTOM, 0, 0.0f },
+    { P_DRILL_S, 1, ATT_SIDE_R, 0, 0.0f },
+    { P_RADIATOR, 1, ATT_SIDE_L, 0, 0.0f },
+};
+
 #define SHOW(n) { #n, s_##n, (int)(sizeof s_##n / sizeof s_##n[0]) }
 static const Show s_shows[] = {
     SHOW(show1), SHOW(show2), SHOW(show3), SHOW(show4), SHOW(show5), SHOW(show6),
     SHOW(show7), SHOW(show8), SHOW(show9), SHOW(show10), SHOW(show11),
     SHOW(show12), SHOW(show13), SHOW(show14), SHOW(show15), SHOW(show16),
-    SHOW(show17), SHOW(show18),
+    SHOW(show17), SHOW(show18), SHOW(show19), SHOW(show20),
 };
 
 int demo_show_count(void) { return (int)(sizeof s_shows / sizeof s_shows[0]); }

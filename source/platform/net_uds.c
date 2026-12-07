@@ -39,14 +39,19 @@ static struct {
     char pass[40];
     char name[NET_NAME_LEN];
     int joinIdx;
-    udsNetworkStruct found[NETUDS_MAX_GAMES];
+    udsNetworkStruct found[NETUDS_MAX_GAMES];   // the published scan result: main thread reads, written under s_gameLock
     NetUdsGame games[NETUDS_MAX_GAMES];
+    udsNetworkStruct scanFound[NETUDS_MAX_GAMES];   // the scan worker's private copy, published when the scan ends
+    NetUdsGame scanGames[NETUDS_MAX_GAMES];
     int nGames, peers, relayTurn;
     uint64_t lastPoll;
     bool pollNow;
     NetLocal *local;
     uint8_t scratch[UDS_DATAFRAME_MAXSIZE];
 } S;
+// Guards S.found / S.games / S.nGames: the scan worker publishes a finished list while the main thread
+// (lobby, netgame, netprobe) may be reading it. The worker builds in S.scanGames / S.scanFound alone.
+static LightLock s_gameLock = 1;        // 1 = unlocked (libctru's LightLock_Init value)
 
 static void set_err(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void set_err(const char *fmt, ...)
@@ -67,15 +72,15 @@ static void op_scan(void)
 {
     udsNetworkScanInfo *nets = NULL;
     size_t total = 0, i;
+    int n = 0;
     void *buf = malloc(UDS_SCANBUF);
-    S.nGames = 0;
     if (!buf) { S.opRc = 0xFFFFFFFFu; return; }
     S.opRc = udsScanBeacons(buf, UDS_SCANBUF, &nets, &total, UDS_ID, 0, NULL, false);
     if (R_SUCCEEDED(S.opRc))
-        for (i = 0; i < total && S.nGames < NETUDS_MAX_GAMES; i++) {
+        for (i = 0; i < total && n < NETUDS_MAX_GAMES; i++) {
             AppData ad;
             size_t sz = 0;
-            NetUdsGame *g = &S.games[S.nGames];
+            NetUdsGame *g = &S.scanGames[n];
             memset(&ad, 0, sizeof ad);
             if (R_FAILED(udsGetNetworkStructApplicationData(&nets[i].network, &ad, sizeof ad, &sz))) continue;
             if (sz < sizeof ad || ad.magic != APPDATA_MAGIC) continue;     // not ours
@@ -85,9 +90,15 @@ static void op_scan(void)
             g->compatible = ad.version == NET_PROTO_VER;
             g->nodes = nets[i].network.total_nodes;
             g->maxNodes = nets[i].network.max_nodes;
-            S.found[S.nGames++] = nets[i].network;
+            S.scanFound[n++] = nets[i].network;
         }
+    free(nets);   // udsScanBeacons malloc'd the list (uds.h); every scan leaked it
     free(buf);
+    LightLock_Lock(&s_gameLock);        // publish in one step: a reader sees the old list or the new one, never a mix
+    memcpy(S.games, S.scanGames, sizeof S.games);
+    memcpy(S.found, S.scanFound, sizeof S.found);
+    S.nGames = n;
+    LightLock_Unlock(&s_gameLock);
 }
 
 static void op_create(void)
@@ -237,16 +248,28 @@ uint32_t netuds_rc(int which) { return (which >= 0 && which < NETUDS_RC_COUNT) ?
 int netuds_scan(void)
 {
     if (netuds_init() < 0 || S.state != NETUDS_IDLE) return -1;
+    LightLock_Lock(&s_gameLock);        // the list of the last scan is gone while the new one runs, as before
+    S.nGames = 0;
+    LightLock_Unlock(&s_gameLock);
     return start_op(OP_SCAN, NETUDS_SCANNING);
 }
 
-int netuds_scan_count(void) { return S.nGames; }
+int netuds_scan_count(void)
+{
+    int n;
+    LightLock_Lock(&s_gameLock);
+    n = S.nGames;
+    LightLock_Unlock(&s_gameLock);
+    return n;
+}
 
 int netuds_scan_get(int i, NetUdsGame *out)
 {
-    if (i < 0 || i >= S.nGames) return -1;
-    *out = S.games[i];
-    return 0;
+    int rc = -1;
+    LightLock_Lock(&s_gameLock);
+    if (i >= 0 && i < S.nGames) { *out = S.games[i]; rc = 0; }
+    LightLock_Unlock(&s_gameLock);
+    return rc;
 }
 
 int netuds_host(const char *name, const char *code)
@@ -260,9 +283,10 @@ int netuds_host(const char *name, const char *code)
 
 int netuds_join(int gameIndex, const char *code)
 {
+    NetUdsGame g;
     if (netuds_init() < 0 || S.state != NETUDS_IDLE) return -1;
-    if (gameIndex < 0 || gameIndex >= S.nGames) { set_err("NO SUCH GAME"); return -1; }
-    if (!S.games[gameIndex].compatible) { set_err("THAT GAME IS A DIFFERENT VERSION"); return -1; }
+    if (netuds_scan_get(gameIndex, &g) < 0) { set_err("NO SUCH GAME"); return -1; }
+    if (!g.compatible) { set_err("THAT GAME IS A DIFFERENT VERSION"); return -1; }
     S.joinIdx = gameIndex;
     make_pass(code);
     return start_op(OP_JOIN, NETUDS_JOINING);

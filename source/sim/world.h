@@ -98,6 +98,7 @@ typedef struct {
     uint16_t goals[BODY_COUNT];        // per body: bit GoalKind set = goal done (goals.h)
     char saveName[WORLD_SAVENAME_LEN]; // the player's name for this flight in the saves list, "" = none
     uint8_t pad;     // 1..4 = the launch pad this flight started on (all pads on); 0 = before pads could be picked
+    uint8_t site, slot;                // 1..4 = the launch site (launchsite.h) this flight started on, slot 0..capacity-1; 0 = before sites: ground by pad
     Shard shards[SHARD_MAX];           // broken-off panel / antenna pieces (debris.c), not saved
     WorldNet net;                      // multiplayer (remote.c), not saved
     int dbgCheat;                      // debug menu toggles (CHEAT_*) for my active craft only; not saved

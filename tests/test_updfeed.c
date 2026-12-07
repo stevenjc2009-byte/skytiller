@@ -60,3 +60,24 @@ TEST(updfeed_versions_compare_as_numbers) {
     CHECK(upd_ver_parse("1.2.3.4", v) < 0 && upd_ver_parse("v1.2.3", v) < 0 && upd_ver_parse("1..3", v) < 0);
     CHECK(upd_ver_parse("1.2.1000", v) < 0 && upd_ver_parse("", v) < 0 && upd_ver_parse(NULL, v) < 0);
 }
+
+// libcurl codes as the updater sees them: 6 resolve, 7 connect, 18 partial file, 22 HTTP error, 23 write error,
+// 27 out of memory, 28 timeout, 35 SSL connect, 42 aborted by callback, 52 got nothing, 55 send, 56 recv, 60 bad cert.
+TEST(updfeed_transient_failures_are_retried) {
+    static const int codes[] = {6, 7, 18, 28, 35, 52, 55, 56};
+    unsigned i;
+    for (i = 0; i < sizeof codes / sizeof codes[0]; i++) CHECK(upd_transient(codes[i], 0) == 1);
+    CHECK(upd_transient(22, 500) == 1 && upd_transient(22, 502) == 1 && upd_transient(22, 503) == 1);
+    CHECK(upd_transient(22, 599) == 1 && upd_transient(22, 429) == 1);
+}
+
+TEST(updfeed_final_failures_are_not_retried) {
+    static const int codes[] = {0, 1, 23, 27, 42, 58, 60};
+    unsigned i;
+    for (i = 0; i < sizeof codes / sizeof codes[0]; i++) CHECK(upd_transient(codes[i], 0) == 0);
+    CHECK(upd_transient(22, 404) == 0 && upd_transient(22, 403) == 0 && upd_transient(22, 400) == 0);
+    CHECK(upd_transient(22, 0) == 0 && upd_transient(22, 499) == 0 && upd_transient(22, 600) == 0);
+    CHECK(upd_transient(23, 503) == 0);             // our own write failure wins over a stale HTTP status
+    CHECK(upd_transient(42, 200) == 0);             // cancel
+    CHECK(upd_transient(-1, 0) == 0 && upd_transient(9999, 0) == 0);
+}

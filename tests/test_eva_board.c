@@ -4,6 +4,7 @@
 #include <math.h>
 #include "t.h"
 #include "test_flight_util.h"
+#include "test_eva_util.h"
 
 TEST(eva_board_only_through_a_pod) {
     static World w;
@@ -15,6 +16,7 @@ TEST(eva_board_only_through_a_pod) {
     astro = world_eva(&w);
     CHECK(astro >= 0);
     if (astro < 0) return;
+    te_stand_on_ground(&w, astro);   // the hatch is high up and the fall would kill him (test_eva_pad.c)
     for (i = 0; i < 900 && !w.crafts[astro].grounded; i++) { world_step(&w, TF_DT); w.nevents = 0; }
     CHECK(w.crafts[astro].grounded);
     double h = (double)w.crafts[rocket].halfExtent;

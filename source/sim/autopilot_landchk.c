@@ -12,7 +12,7 @@
 #define TURN_S 15.0     // s of full wheel drain kept back for the turns
 #define BRAKE_S 300.0   // s from the low point to the ground
 #define TINY_DOWN 450.0 // s a tiny moon's straight-down landing takes
-#define SLOPE_MAX 0.35  // tan: the flattest ground it can reach is steeper than this (~19 deg) = no landing
+#define SLOPE_MAX 0.20  // tan: the flattest ground it can reach is steeper than this (~11 deg) = no landing (the starter lander's fixed legs stand to 14 deg: tests/test_audit_aulegs.c)
 
 // Power made by the generators (always) and the panels (only in the sun).
 static void made(const Craft *c, double *gen, double *panels) {

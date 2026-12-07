@@ -29,6 +29,8 @@ int ns_give(NetSync *s, uint32_t uid, int player) {
     if (netlink_put(s->link, NM_OWN, b, 5, 1) != 0) return -1;
     t->giveTo = (uint8_t)player;
     t->giveMs = s->now;
+    if (s->w->crafts[slot].dockLock < NS_GIVE_MS / 1000.0f)        // the new owner may merge it any moment: nobody docks it here meanwhile
+        s->w->crafts[slot].dockLock = NS_GIVE_MS / 1000.0f;
     return 0;
 }
 
@@ -91,6 +93,7 @@ void ns_dock_gained(NetSync *s, uint32_t uid) {
     ia = world_find_uid(w, (int)s->dock.a);
     ib = world_find_uid(w, (int)uid);
     if (ib < 0) return;
+    if (ia >= 0 && ns_track(s, s->dock.a, 0) && ns_track(s, s->dock.a, 0)->giveTo) return;   // A is on its way to someone else: the relay would refuse the merge, and A with it
     if (ia < 0 || !ns_mine(w, ia) || w->crafts[ia].needSplit || s->now - s->dock.ms > 2 * NS_GIVE_MS ||
         !meet(w, ia, s->dock.pa, ib, s->dock.pb, MERGE_M)) return;        // ns_dock_tx hands it back
     tag(&w->crafts[ia], s->player);
@@ -138,11 +141,26 @@ static void hand_step(NetSync *s) {
     s->handUid = 0;
 }
 
+// A hand over is undecided while its OWN may still come: the relay may have it and only the answer is late. The 5 s are counted
+// only while the line is up (a silent one is neither "yes" nor "refused"), and while it is undecided nobody docks the ship here:
+// the new owner can merge it any moment, and a dock here as well would give its parts twice.
+static void give_step(NetSync *s) {
+    int i;
+    for (i = 0; i < NS_TRACKS; i++) {
+        NsTrack *t = &s->tr[i];
+        int slot;
+        if (!t->used || !t->giveTo) continue;
+        if (netlink_dead(s->link, s->now + NET_TIMEOUT_MS - NS_QUIET_MS)) t->giveMs = s->now;   // silent for NS_QUIET_MS: the clock waits
+        else if (s->now - t->giveMs > NS_GIVE_MS) t->giveTo = 0;                                // not confirmed: the relay refused it
+        slot = t->giveTo ? world_find_uid(s->w, (int)t->uid) : -1;
+        if (slot >= 0 && s->w->crafts[slot].dockLock < 1.0f) s->w->crafts[slot].dockLock = 1.0f;
+    }
+}
+
 void ns_dock_tx(NetSync *s) {
     World *w = s->w;
     int i, p;
-    for (i = 0; i < NS_TRACKS; i++)                // not confirmed: the relay refused it
-        if (s->tr[i].used && s->tr[i].giveTo && s->now - s->tr[i].giveMs > NS_GIVE_MS) s->tr[i].giveTo = 0;
+    give_step(s);
     hand_step(s);
     if (s->dock.on && s->now - s->dock.ms > 2 * NS_GIVE_MS) s->dock.on = 0;
     if (w->net.dockA && w->net.dockB) {

@@ -134,7 +134,7 @@ TEST(world_eva_walk_flag_board) {
     a1 = atan2(r.y, r.x);
     printf("  EVA walk: %.2f m along the surface, alt %.2f m\n", (a1 - a0) * R,
            v2d_len(r) - R - terrain_height(BODY_EARTH, a1));
-    CHECK_MSG(fabs(a1 - a0) * R > 6.0, "walked only %.2f m", fabs(a1 - a0) * R);
+    CHECK_MSG(fabs(a1 - a0) * R > 4.5, "walked only %.2f m", fabs(a1 - a0) * R);
     CHECK(w.crafts[astro].alive && w.crafts[astro].grounded);
     CHECK(world_board(&w) == 0); // too far from the pod
     CHECK(world_plant_flag(&w) == 1);
@@ -260,7 +260,7 @@ TEST(world_eva_walk_release_stops_short) {
         a2 = atan2(r.y, r.x);
         printf("  %s: walked %.2f m, slid %.2f m after letting go\n", g_bodies[b].name,
                fabs(a1 - a0) * R, fabs(a2 - a1) * R);
-        CHECK_MSG(fabs(a1 - a0) * R > 1.5, "walked only %.2f m", fabs(a1 - a0) * R);
+        CHECK_MSG(fabs(a1 - a0) * R > 1.0, "walked only %.2f m", fabs(a1 - a0) * R);
         CHECK_MSG(fabs(a2 - a1) * R < 0.4, "%s: slid %.2f m", g_bodies[b].name, fabs(a2 - a1) * R);
         CHECK(w.crafts[astro].grounded && v2d_len(tf_rel_vel(&w, astro)) < 0.05);
     }

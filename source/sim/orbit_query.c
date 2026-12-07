@@ -117,7 +117,7 @@ static double min_gap_time(const Orbit *o, int k, double a, double b, double *gm
 
 #define ENC_MAX_SAMPLES 400
 
-int orbit_find_encounter(const Orbit *o, double t0, double tMax, int *child, double *tEnter) {
+static int enc_search(const Orbit *o, double t0, double tMax, int *child, double *tEnter, int nSamples, int depth) {
     int kids[BODY_COUNT], nk = 0, i, s;
     double tEnd = tMax, vmax, rmin, al = orbit__alpha(o), minStep, t, tPrev = t0, tPrev2 = t0;
     double gp[BODY_COUNT], gp2[BODY_COUNT], vk[BODY_COUNT], vrp[BODY_COUNT];
@@ -140,9 +140,9 @@ int orbit_find_encounter(const Orbit *o, double t0, double tMax, int *child, dou
     // max craft speed: vis-viva at the lowest radius it can reach before tEnd
     rmin = o->rp > g_bodies[o->body].radius ? o->rp : g_bodies[o->body].radius;
     vmax = sqrt(o->gm * fabs(2.0 / rmin - al));
-    minStep = (tEnd - t0) / ENC_MAX_SAMPLES;
+    minStep = (tEnd - t0) / nSamples;
     t = t0;
-    for (s = 0; s <= ENC_MAX_SAMPLES; s++) {
+    for (s = 0; s <= nSamples; s++) {
         double best = INFINITY, step = INFINITY;
         int bestK = -1, j;
         for (j = 0; j < nk; j++) {
@@ -173,11 +173,25 @@ int orbit_find_encounter(const Orbit *o, double t0, double tMax, int *child, dou
         }
         if (t >= tEnd) break;
         if (step < minStep) step = minStep;
+        if (s == 0 && depth < 4) {
+            // the three-sample dip test above needs two earlier samples, so a pass that starts inside the very first
+            // (floored) interval was never seen. If a child is within reach during that interval, search the interval
+            // itself with a finer step (same rules, 100 samples; it recurses if its own first interval is floored)
+            double t1 = t + step < tEnd ? t + step : tEnd;
+            int reach = 0;
+            for (j = 0; j < nk; j++)
+                if (gp[j] > 0.0 && gp[j] < (vmax + vk[j]) * (t1 - t)) reach = 1;
+            if (reach && t1 - t > 0.5 && enc_search(o, t, t1, child, tEnter, 100, depth + 1)) return 1;
+        }
         tPrev2 = tPrev;
         tPrev = t;
         t = t + step < tEnd ? t + step : tEnd;
     }
     return 0;
+}
+
+int orbit_find_encounter(const Orbit *o, double t0, double tMax, int *child, double *tEnter) {
+    return enc_search(o, t0, tMax, child, tEnter, ENC_MAX_SAMPLES, 0);
 }
 
 double orbit_encounter_horizon(const Orbit *o, double t0) {

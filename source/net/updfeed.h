@@ -33,4 +33,9 @@ int upd_newer(const UpdInfo *u, const char *have);  // 1 = the file's version is
 // Address of a release file. 0 = good, -1 = did not fit.
 int upd_url(char *out, size_t cap, const char *base, const UpdInfo *u);
 
+// 1 = this transfer failure is worth another try (connection trouble, GitHub 5xx/429). 0 = it would fail
+// again or must not be repeated (cancel, 404, write error, out of memory, bad certificate, curl OK).
+// `curl` is libcurl's CURLcode number, `http` the last HTTP status (0 = none).
+int upd_transient(int curl, long http);
+
 #endif

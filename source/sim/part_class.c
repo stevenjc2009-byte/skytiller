@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "part_class.h"
+#include "part_flip.h"
 
 static const float k_w[PSZ_COUNT] = { 0.6f, 1.2f, 2.0f, 3.0f };
 static const char *const k_ws[PSZ_COUNT] = { "0.6", "1.2", "2", "3" };
@@ -15,7 +16,14 @@ int part_class_of(float w) {
 }
 
 void part_joints(int def, PartJoints *j) {
-    const PartDef *d = &g_parts[def];
+    const PartDef *d;
+    if (def < 0 || def >= P_COUNT) {   // a bad id from outside: no joints at all, never a read past g_parts
+        j->side = j->hasTop = j->hasBot = 0;
+        j->topW = j->botW = 0.0f;
+        j->topCls = j->botCls = -1;
+        return;
+    }
+    d = &g_parts[def];
     j->side = (d->nodes & (NODE_RADIAL | NODE_SHELL)) != 0;
     j->hasTop = !j->side && (d->nodes & NODE_TOP) && d->topW > 0.0f;
     j->hasBot = !j->side && (d->nodes & NODE_BOTTOM) && d->kind != PK_ENGINE && d->kind != PK_SRB;
@@ -28,6 +36,7 @@ void part_joints(int def, PartJoints *j) {
 int part_size_rank(int def) {
     PartJoints j;
     int c;
+    if (def < 0 || def >= P_COUNT) return PSZ_COUNT - 1;
     part_joints(def, &j);
     if (j.side) return PSZ_SIDE;
     if (g_parts[def].kind == PK_ADAPTER && j.topCls >= 0 && j.botCls >= 0)
@@ -40,6 +49,12 @@ int part_size_rank(int def) {
 int part_size_label(int def, const Part *p, char *out, int len) {
     PartJoints j;
     part_joints(def, &j);
+    if (p && part_vflip(p)) {   // upside down: the top joint is the bottom one
+        float w = j.topW;
+        int c = j.topCls;
+        j.topW = j.botW; j.topCls = j.botCls;
+        j.botW = w; j.botCls = c;
+    }
     if (j.side) return snprintf(out, (size_t)len, "SIDE MOUNT");
     if (p && (p->sizeW > 0.0f || p->sizeH > 0.0f) && part_resizable(def)) {   // resized: its width x length
         int c = part_class_of(part_w(p));
@@ -49,14 +64,60 @@ int part_size_label(int def, const Part *p, char *out, int len) {
     if (j.hasTop && j.hasBot && j.topCls >= 0 && j.botCls >= 0 && j.topCls != j.botCls)
         return snprintf(out, (size_t)len, "TOP SIZE %d / BOTTOM SIZE %d", j.topCls, j.botCls);
     int c = j.hasTop ? j.topCls : j.botCls;
-    if (c >= 0) return snprintf(out, (size_t)len, "SIZE %d (%s m)", c, k_ws[c]);
+    if (c >= 0) return snprintf(out, (size_t)len, "(%s METERS)", k_ws[c]);
     return snprintf(out, (size_t)len, "CUSTOM %.1f m", (double)(j.hasTop ? j.topW : j.botW));
+}
+
+const char *part_type_name(int def) {
+    const PartDef *d;
+    if (def < 0 || def >= P_COUNT) return "PART";
+    d = &g_parts[def];
+    switch (d->kind) {
+    case PK_POD: return "COMMAND POD";
+    case PK_PROBE: return "PROBE CORE";
+    case PK_TANK: return "FUEL TANK";
+    case PK_ENGINE: return d->ion ? "ION ENGINE" : d->jetMach > 0.0f ? "JET ENGINE" : "ENGINE";
+    case PK_SRB: return "SOLID BOOSTER";
+    case PK_DECOUPLER: return "DECOUPLER";
+    case PK_SIDESEP: return "SIDE DECOUPLER";
+    case PK_ADAPTER: return "ADAPTER";
+    case PK_NOSE: return "NOSE CONE";
+    case PK_FIN: return "FIN";
+    case PK_FAIRING: return "FAIRING BASE";
+    case PK_CHUTE: return "PARACHUTE";
+    case PK_HEATSHIELD: return "HEAT SHIELD";
+    case PK_LEGS: return "LANDING LEGS";
+    case PK_ASTRONAUT: return "ASTRONAUT";
+    case PK_SOLAR: return "SOLAR PANEL";
+    case PK_BATTERY: return "BATTERY";
+    case PK_FUELCELL: return "FUEL CELL";
+    case PK_GENERATOR: return "GENERATOR";
+    case PK_RCS: return "RCS THRUSTER";
+    case PK_MONOTANK: return "MONO TANK";
+    case PK_DRILL: return "ORE DRILL";
+    case PK_ORETANK: return "ORE TANK";
+    case PK_CONVERTER: return "ORE REFINERY";
+    case PK_LIGHT: return "LIGHT";
+    case PK_LADDER: return "LADDER";
+    case PK_FLAG: return "FLAG";
+    case PK_SHELL: return "FAIRING HALF";
+    case PK_FUELLINE: return "FUEL LINE";
+    case PK_GASTANK: return "GAS TANK";
+    case PK_WING: return d->gimbal > 0.0f ? "CONTROL SURFACE" : "WING";
+    case PK_DOCK: return "DOCKING PORT";
+    case PK_ANTENNA: return "ANTENNA";
+    case PK_WHEEL: return "WHEEL";
+    case PK_RADIATOR: return "RADIATOR";
+    default: return "PART";
+    }
 }
 
 int part_size_badge(int def, char *out, int len) {
     PartJoints j;
     part_joints(def, &j);
     if (j.side) return snprintf(out, (size_t)len, "SIDE");
+    if (def >= 0 && def < P_COUNT && g_parts[def].kind == PK_POD && j.botCls >= 0)   // a pod: the size it sits on, not its nose
+        return snprintf(out, (size_t)len, "S%d", j.botCls);
     if (j.hasTop && j.hasBot && j.topCls >= 0 && j.botCls >= 0 && j.topCls != j.botCls)
         return snprintf(out, (size_t)len, "S%d-%d", j.topCls, j.botCls);
     int c = j.hasTop ? j.topCls : j.botCls;

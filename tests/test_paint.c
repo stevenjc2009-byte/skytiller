@@ -41,7 +41,9 @@ static int unpainted(const Craft *c) {
 }
 
 TEST(paint_values_and_range) {
-    for (unsigned v = 0; v < 256; v++) CHECK_MSG(paint_ok(v) == (v <= 7 || (v >= 9 && v <= 15)), "value %u", v);
+    // since pattern ids (paint.h): every old value as before, and the pattern values 16..47 (test_paint_pattern.c)
+    for (unsigned v = 0; v < 16; v++) CHECK_MSG(paint_ok(v) == (v <= 7 || (v >= 9 && v <= 15)), "value %u", v);
+    for (unsigned v = 48; v < 256; v++) CHECK_MSG(!paint_ok(v), "value %u", v);
     CHECK(paint_color(13) == 5 && paint_stripe(13) && !paint_stripe(5));
 }
 

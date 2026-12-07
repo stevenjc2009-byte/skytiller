@@ -1,0 +1,33 @@
+# bld_strip.txt - the builder strip: SYM and MARKS toggles, FLIP; tank FILL panel.
+# Strip: SYM (26,226) MARKS (73,226) FLIP (113,226).
+wait 40
+cmd scene builder
+wait 20
+cmd bp_clear
+cmd bp_sym 1
+cmd bp_pick pod1
+cmd bp_drop 0 0
+cmd bp_pick tank 2x8
+cmd bp_drop 0 -4.7
+cmd bp_pick heron
+cmd bp_drop 0 -9.4
+wait 6
+shot strip_start
+log SYM-TOGGLE
+touch 26 226
+wait 4
+shot strip_sym_off
+touch 26 226
+wait 4
+log MARKS-TOGGLE
+touch 73 226
+wait 4
+shot strip_marks_off
+touch 73 226
+wait 4
+shot strip_marks_on
+log SELECT-TANK
+cmd bp_select 0 -4.7
+wait 4
+shot strip_tank_sel
+quit

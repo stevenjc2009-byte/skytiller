@@ -97,14 +97,16 @@ static Vec2f leg_foot_up(const Part *p) {   // part_leg_foot of the part standin
     return v2f(p->x, p->y - d->h * 0.5f);
 }
 
-// Saves from before 2026-12-03 kept the foot's reach in metres here: out of range = no trim.
+// Landing legs have a fixed length: Part.aux of a leg (a length trim in saves of 2026-12-03..06, the foot's reach in
+// metres before that) is not read any more. Kept as a function so the renderer and the net code stay as they are.
 float part_leg_trim(const Part *p) {
-    return p->aux >= LEG_TRIM_MIN && p->aux <= LEG_TRIM_MAX ? p->aux : 0.0f;
+    (void)p;
+    return 0.0f;
 }
 
 float part_leg_stretch(const Part *p) {   // squared: the tip never rises first as the leg starts to swing
     float e = leg_ext(p->anim);
-    return (1.0f + LEG_REACH * e * e) * (1.0f + part_leg_trim(p));
+    return 1.0f + LEG_REACH * e * e;
 }
 
 void craft_compact(Craft *c) {

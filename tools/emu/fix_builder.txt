@@ -61,7 +61,7 @@ touch 307 13
 wait 6
 touch 160 64
 wait 6
-touch 220 85
+touch 160 85
 wait 8
 shot fxb_saved_empty
 # slot 3 holds a damaged file: LOAD refuses it, SAVE asks before replacing it
@@ -70,7 +70,7 @@ wait 6
 touch 160 89
 wait 6
 log damaged-load
-touch 100 119
+touch 239 85
 wait 6
 shot fxb_load_damaged
 press B
@@ -79,7 +79,7 @@ touch 307 13
 wait 6
 touch 160 64
 wait 6
-touch 100 119
+touch 239 85
 wait 6
 shot fxb_overwrite_damaged
 log damaged-ask

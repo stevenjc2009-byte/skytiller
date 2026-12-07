@@ -50,6 +50,7 @@ TEST(lay_mirror_box) {
 // The builder's part column: a tap in the middle of what is drawn hits that thing, in both layouts.
 TEST(lay_builder_taps_follow_the_drawing) {
     float x0[CAT_COUNT];
+    bl_set_legacy(1);                   // the debug-only LEGACY tab is part of the tab grid too
     for (int left = 0; left < 2; left++) {
         uiopt_set(left, 0, 0);
         CHECK_NEAR(bl_left_x(), left ? 188.0f : 0.0f, 0.001);
@@ -75,7 +76,13 @@ TEST(lay_builder_taps_follow_the_drawing) {
         CHECK(!bl_in_delete_zone(view, 80.0f));
         CHECK(bl_grid_hit(view, (float)BL_GRID_Y + 5.0f, 0.0f, 12) == -1);
         CHECK(bl_tab_hit(view, 5.0f) == -1);
+        float lx, ly, lw, lh;           // debug menu off: the LEGACY tab is not a tap target, in both layouts
+        bl_set_legacy(0);
+        bl_tab_rect(CAT_LEGACY, &lx, &ly, &lw, &lh);
+        CHECK_MSG(bl_tab_hit(lx + lw * 0.5f, ly + lh * 0.5f) == -1, "hidden legacy tab hit, left %d", left);
+        bl_set_legacy(1);
     }
+    bl_set_legacy(0);
     uiopt_set(0, 0, 0);
 }
 

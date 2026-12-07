@@ -1,5 +1,5 @@
 # AUTO slot: a short interval (20 s of game time) writes auto.sav while flying; the saves
-# list then shows the AUTO row.
+# list then shows the AUTO row (row 10 of 11: on page 2, so DRIGHT turns the page first).
 cmd demo twostage
 wait 20
 cmd orbit Earth 80000
@@ -8,6 +8,8 @@ cmd autosave 20
 wait 1500
 cmd scene saves
 wait 60
+press DRIGHT
+wait 20
 shot auto_saves_list
 log
 quit

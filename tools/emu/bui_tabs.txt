@@ -1,6 +1,6 @@
-# bui_tabs.txt - builder screens after the 8-tab palette + top-screen stats move.
-# Opens every category tab by a real tap (2 rows of 4 tabs: row 1 y 11, row 2 y 33,
-# columns x 16 49 82 115), scrolls the long tabs (FUEL 14 parts, UTILITY 13) by
+# bui_tabs.txt - builder screens after the 10-tab palette (11 categories; the 11th, LEGACY, shows only with the debug menu on) + top-screen stats move.
+# Opens every category tab by a real tap (2 rows of 5 tabs: row 1 y 11 = CMD FUEL ENG CPL AERO,
+# row 2 y 33 = UTIL PWR MINE FLAME ROVER, columns x 13 39 65 91 117), scrolls the long tabs (FUEL 24 parts, UTILITY 19) by
 # dragging the grid up, then part cards in hand from POWER / MINING / RCS and a
 # rocket with solar, battery, RCS and drill parts. Shots: tab_* (bottom screen),
 # top_* (top screen), copied to docs/screens/parts by hand.
@@ -9,41 +9,41 @@ cmd scene builder
 wait 20
 cmd bp_clear
 wait 4
-touch 16 11
+touch 13 11
 wait 6
 shot tab_command_1
-touch 49 11
+touch 39 11
 wait 6
 shot tab_fuel_1
 # drag the grid up one row (starts on a cell: it is picked, then the grid scrolls)
 drag 66 190 66 120 12
 wait 8
 shot tab_fuel_2
-touch 82 11
+touch 65 11
 wait 6
 shot tab_engines_1
-touch 115 11
+touch 91 11
 wait 6
 shot tab_coupling_1
-touch 16 33
+touch 117 11
 wait 6
 shot tab_aero_1
-touch 49 33
+touch 13 33
 wait 6
 shot tab_utility_1
 drag 66 190 66 120 12
 wait 8
 shot tab_utility_2
-touch 82 33
+touch 39 33
 wait 6
 shot tab_power_1
-touch 115 33
+touch 65 33
 wait 6
 shot tab_mining_1
 # part cards: a part in hand from each new category (real tap on a grid cell)
-touch 82 33
+touch 39 33
 wait 6
-touch 22 146
+touch 110 107
 wait 6
 shot top_hand_power_sun_tile
 cmd bp_pick sun array
@@ -52,7 +52,7 @@ shot top_hand_power_sun_array
 cmd bp_pick fuel cell
 wait 6
 shot top_hand_power_fuel_cell
-touch 115 33
+touch 65 33
 wait 6
 touch 22 106
 wait 6

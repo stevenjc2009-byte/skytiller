@@ -5,14 +5,14 @@
 #include "settings_text.h"
 #include "snd_logic.h"
 
-#define KEYS 10
+#define KEYS 12   // keys never contain one another: the parser finds them with strstr
 
 static const char *const k_key[KEYS] = { "showFps", "fpsMode", "invertRotate", "debugMenu", "soundVol", "musicVol",
-                                         "noShake", "leftHand", "bigText", "dimPanels" };
+                                         "noShake", "leftHand", "bigText", "dimPanels", "noNavball", "noVelArrow" };
 
 static void fields(Settings *s, int *out[KEYS]) {
     int *f[KEYS] = { &s->showFps, &s->fpsMode, &s->invertRotate, &s->debugMenu, &s->soundVol, &s->musicVol,
-                     &s->noShake, &s->leftHand, &s->bigText, &s->dimPanels };
+                     &s->noShake, &s->leftHand, &s->bigText, &s->dimPanels, &s->noNavball, &s->noVelArrow };
     memcpy(out, f, sizeof f);
 }
 
@@ -39,4 +39,6 @@ void settings_parse(const char *text, Settings *s) {
     }
     s->soundVol = snd_vol_clamp(s->soundVol);
     s->musicVol = snd_vol_clamp(s->musicVol);
+    s->noNavball = s->noNavball != 0;
+    s->noVelArrow = s->noVelArrow != 0;
 }

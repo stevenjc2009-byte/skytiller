@@ -31,6 +31,29 @@ static double ground_thrust(const Craft *c, double ve, double pfrac) {
     return share;
 }
 
+// Acceleration (m/s^2) the engines give at the ground (air pressure share pfrac): the lit ones, or
+// with none lit yet the next stage's, which the run fires when it wants thrust.
+static double land_accel(const Craft *c, double pfrac) {
+    double lit = 0.0, next = 0.0;
+    int i, s = c->nextStage, any = 0;
+    for (i = 0; i < c->nparts; i++)
+        if (part_alive(&c->parts[i]) && g_parts[c->parts[i].def].kind == PK_ENGINE && c->parts[i].stage == s) any = 1;
+    if (!any) s++;
+    for (i = 0; i < c->nparts; i++) {
+        const Part *p = &c->parts[i];
+        const PartDef *d = &g_parts[p->def];
+        float fu, cap;
+        double f;
+        if (!part_alive(p) || d->kind != PK_ENGINE || d->ion || d->jetMach > 0.0f) continue;
+        craft_fuel_group(c, i, &fu, &cap);
+        if (fu <= 0.0f) continue;
+        f = (double)d->thrust * ((double)d->ispVac + (double)(d->ispSl - d->ispVac) * pfrac) / (double)d->ispVac;
+        if ((p->state & PS_ACTIVE) && !(p->state & PS_FLAMEOUT)) lit += f;
+        else if (p->stage == s) next += f;
+    }
+    return c->mass > 0.0f ? (lit > 0.0 ? lit : next) / (double)c->mass : 0.0;
+}
+
 static int has_engine(const Craft *c) {
     int i;
     for (i = 0; i < c->nparts; i++) {
@@ -202,7 +225,7 @@ static const char *land_why(const Craft *c, const Body *b, const Orbit *o, doubl
         }
     }
     if (direct && la->powered) {   // coming down already: is there room to stop?
-        double a = ap_accel(c), v = v2d_len(vel);
+        double a = land_accel(c, pGround), v = v2d_len(vel);
         if (a > 0.0 && v * v / (2.0 * fmax(0.2, a - g)) > 0.9 * fmax((double)c->altitude - (double)c->halfExtent, 1.0) + (la->air == 2 ? 1e6 : fabs(v2d_cross(pos, vel)) / r * v / fmax(a, 0.2)))
             return "TOO LOW AND TOO FAST";
     }
@@ -224,6 +247,7 @@ int ap_start_land(Autopilot *ap, const World *w) {
         return 0;
     }
     c = &w->crafts[w->active];
+    if ((why = ap_turned_why(c, 1)) != NULL) { ap_abort(ap, why); return 0; }
     ap->craftUid = c->uid;
     ap->lastSoi = c->soi;
     ap->target = ap->legTarget = c->soi;

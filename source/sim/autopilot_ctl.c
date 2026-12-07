@@ -31,6 +31,21 @@ double ap_off(const Craft *c, Vec2d d) {
     return fabs(wrap_angle(ap_heading_of(d) - c->rot));
 }
 
+const char *ap_turned_why(const Craft *c, int landing) {
+    int i;
+    for (i = 0; i < c->nparts; i++) {
+        const Part *p = &c->parts[i];
+        PartKind k = g_parts[p->def].kind;
+        if (!p->inv || !part_alive(p)) continue;
+        if (k == PK_ENGINE || k == PK_SRB) return "ENGINES FACE THE WRONG WAY";
+    }
+    if (landing)
+        for (i = 0; i < c->nparts; i++)
+            if (c->parts[i].inv && part_alive(&c->parts[i]) && g_parts[c->parts[i].def].kind == PK_HEATSHIELD)
+                return "SHIELD FACES THE WRONG WAY";
+    return NULL;
+}
+
 // Gimbal torque per unit turn input at full throttle share `thr` (as physics_engines).
 static double ap_gimbal_cap(const Craft *c, double thr) {
     double cap = 0.0;

@@ -13,6 +13,7 @@
 #include "../platform/timing.h"
 #include "../ui/ui.h"
 #include "game/netgame_int.h"
+#include "game/input_act.h"
 #include "game/netlobby_int.h"
 #include "net/ngwords.h"
 #include "netteam.h"
@@ -57,8 +58,10 @@ int lb_edit(char *buf, size_t cap, const char *hint, int maxLen, int allowEmpty,
     swkbdSetValidation(&kb, allowEmpty ? SWKBD_ANYTHING : SWKBD_NOTEMPTY_NOTBLANK, 0, 0);
     if (swkbdInputText(&kb, tmp, sizeof tmp) == SWKBD_BUTTON_RIGHT) {
         clean(tmp, sizeof tmp);
-        snprintf(buf, cap, "%.*s", (int)cap - 1, tmp);
-        done = 1;
+        if (ia_text_keep(tmp, allowEmpty)) {   // nothing printable left of a name: same as CANCEL
+            snprintf(buf, cap, "%.*s", (int)cap - 1, tmp);
+            done = 1;
+        }
     }
     timing_reset_window();      // the keyboard took seconds: no catch-up steps
     timing_skip_interval();

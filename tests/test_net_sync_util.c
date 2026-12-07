@@ -24,7 +24,7 @@ static void push(NtSim *n, int from, int to, const void *data, size_t len) {
     NtPkt *p;
     n->bytes[c][from == RELAY] += (long)len + 28;       // with IP + UDP headers
     n->dgrams[c][from == RELAY]++;
-    if (n->cut[c] || (int)(nt_rand(n) % 100u) < n->loss) return;
+    if (n->cut[c] || (from != RELAY && n->cutUp[c]) || (int)(nt_rand(n) % 100u) < n->loss) return;
     if (n->nq == n->capq) {
         n->capq = n->capq ? n->capq * 2 : 64;
         n->q = (NtPkt *)realloc(n->q, sizeof *n->q * (size_t)n->capq);
@@ -45,7 +45,12 @@ static void push(NtSim *n, int from, int to, const void *data, size_t len) {
 
 typedef struct { NtSim *n; int k; } Up;
 static void up_send(void *u, const void *d, size_t len) { push(((Up *)u)->n, ((Up *)u)->k, RELAY, d, len); }
-static void down_send(void *u, uint64_t addr, const void *d, size_t len) { push((NtSim *)u, RELAY, (int)addr - 1, d, len); }
+static void down_send(void *u, uint64_t addr, const void *d, size_t len) {
+    NtSim *n = (NtSim *)u;
+    int c = ((int)addr - 1) & 15;
+    if ((((int)addr - 1) >> 4) != n->bump[c]) return;       // that address is gone: nobody listens there any more
+    push(n, RELAY, c, d, len);
+}
 
 NtSim *nt_new(int latMin, int jitter, int loss, unsigned seed) { return nt_newk(2, latMin, jitter, loss, seed); }
 
@@ -97,7 +102,7 @@ static void deliver(NtSim *n) {
         if (best < 0) return;
         p = n->q[best];
         n->q[best] = n->q[--n->nq];
-        if (p.to == RELAY) relay_take(n->relay, (uint64_t)(p.from + 1), p.b, (size_t)p.n, nt_now(n));
+        if (p.to == RELAY) relay_take(n->relay, (uint64_t)(p.from + 1 + 16 * n->bump[p.from]), p.b, (size_t)p.n, nt_now(n));
         else if (!n->frozen[p.to]) {
             netsync_take(n->s[p.to], p.b, (size_t)p.n, nt_now(n));
             if (p.to == 1 && n->oldOn) netsync_take(n->s[1], n->old, (size_t)n->oldLen, nt_now(n));

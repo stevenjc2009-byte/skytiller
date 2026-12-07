@@ -47,7 +47,8 @@ TEST(show_crafts_use_every_part) {
         for (int k = 0; k < bp.nparts; k++) used[bp.parts[k].def]++;
     }
     for (int d = 0; d < P_BUILDER_COUNT; d++)
-        if (g_parts[d].cat != CAT_NONE) CHECK_MSG(used[d] > 0, "%s is in no display craft", g_parts[d].name);
+        if (g_parts[d].cat != CAT_NONE && g_parts[d].cat != CAT_LEGACY)   // legacy parts need no display craft (lane-b2 2026-12-07)
+            CHECK_MSG(used[d] > 0, "%s is in no display craft", g_parts[d].name);
 }
 
 TEST(show_crafts_joints_match) {

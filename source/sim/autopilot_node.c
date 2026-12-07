@@ -15,6 +15,7 @@
 // What a node run needs of the world, and the run set up. 0 = refused.
 static int begin(Autopilot *ap, const World *w) {
     const Craft *c;
+    const char *why;
     memset(ap, 0, sizeof *ap);
     ap->nodeMode = 1;
     ap->target = ap->legTarget = -1;
@@ -24,6 +25,7 @@ static int begin(Autopilot *ap, const World *w) {
         return 0;
     }
     c = &w->crafts[w->active];
+    if ((why = ap_turned_why(c, 0)) != NULL) { ap_abort(ap, why); return 0; }
     ap->target = ap->legTarget = c->soi;
     ap->craftUid = c->uid;
     ap->lastSoi = c->soi;

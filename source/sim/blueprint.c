@@ -66,14 +66,26 @@ void blueprint_place_like(const Part *p) { s_like = p; }
 float blueprint_new_w(int def) { return s_like && s_like->def == def ? part_w(s_like) : g_parts[def].w; }
 float blueprint_new_h(int def) { return s_like && s_like->def == def ? part_h(s_like) : g_parts[def].h; }
 
+// A tank (never a radial part, a clamp's booster is a tank too) may hang on the SIDE of a tank-like body:
+// tank, adapter, gas, mono or ore tank. Not on a command pod or probe (2026-12-07, stage 2).
+static int side_tank_parent(const PartDef *pd) {
+    if (!(pd->nodes & NODE_SURFACE)) return 0;
+    return pd->kind == PK_TANK || pd->kind == PK_ADAPTER || pd->kind == PK_MONOTANK ||
+           pd->kind == PK_ORETANK || pd->kind == PK_GASTANK;
+}
+static int side_tank_child(const PartDef *nd) {
+    return nd->kind == PK_TANK && !(nd->nodes & NODE_RADIAL);
+}
+
 // Structural placement: node compatibility + free node. Fills centre and flip.
 static int bp_place(const Craft *bp, int def, int parent, int attach, float off, float *x,
                     float *y, int *flip) {
-    const PartDef *nd = &g_parts[def];
+    const PartDef *nd;
     const PartDef *pd;
     const Part *P;
     float dir;
     if (parent < 0 || parent >= bp->nparts || !part_buildable(def)) return 0;
+    nd = &g_parts[def];   // after the guard: a bad def made an out-of-range pointer
     P = &bp->parts[parent];
     pd = &g_parts[P->def];
     *flip = 0;
@@ -93,6 +105,8 @@ static int bp_place(const Craft *bp, int def, int parent, int attach, float off,
     if (nd->nodes & NODE_RADIAL) {
         if (!(pd->nodes & NODE_SURFACE) || fabsf(off) > part_h(P) * 0.5f + 1e-4f) return 0;
         *flip = attach == ATT_SIDE_L;
+    } else if (side_tank_child(nd) && side_tank_parent(pd)) {   // a tank beside a tank: either side, any height along it
+        if (fabsf(off) > part_h(P) * 0.5f + 1e-4f) return 0;
     } else {
         int outer = P->flip ? ATT_SIDE_L : ATT_SIDE_R;
         if (!(pd->nodes & NODE_SIDEOUT) || attach != outer) return 0;
@@ -133,9 +147,17 @@ int blueprint_find_attach(const Craft *bp, int def, float px, float py, float ra
             float off = 0.0f, x, y, d2;
             int flip;
             if (is_side(atts[k])) {
-                float lim = (g_parts[def].nodes & NODE_RADIAL) ? part_h(P) * 0.5f
-                                                                : blueprint_new_h(def) * 0.5f;
+                int onTank = side_tank_child(&g_parts[def]) && side_tank_parent(&g_parts[P->def]);
+                float lim = ((g_parts[def].nodes & NODE_RADIAL) || onTank) ? part_h(P) * 0.5f
+                                                                           : blueprint_new_h(def) * 0.5f;
                 off = clampf(py - P->y, -lim, lim);
+                if (onTank) {   // line up with the parent's middle, top or bottom when within 12 cm
+                    float end = part_h(P) * 0.5f - blueprint_new_h(def) * 0.5f, c;
+                    static const float k_snap = 0.12f;
+                    c = fabsf(off) <= k_snap ? 0.0f : fabsf(off - end) <= k_snap ? end
+                      : fabsf(off + end) <= k_snap ? -end : off;
+                    off = c;
+                }
             }
             if (!bp_place(bp, def, i, atts[k], off, &x, &y, &flip)) continue;
             d2 = (x - px) * (x - px) + (y - py) * (y - py);
@@ -334,4 +356,22 @@ void blueprint_stage_new(Craft *bp) {
     for (i = 0; i < bp->nparts; i++)
         if (bp->parts[i].stage < 0 && g_parts[bp->parts[i].def].stageable)
             bp->parts[i].stage = (int8_t)at;
+}
+
+const char *blueprint_side_refusal(const Craft *bp, int def, float px, float py, float radius) {
+    int i, k;
+    if (!side_tank_child(&g_parts[def]) || !part_buildable(def)) return NULL;
+    for (i = 0; i < bp->nparts; i++) {
+        const Part *P = &bp->parts[i];
+        int kind = g_parts[P->def].kind;
+        if (kind != PK_POD && kind != PK_PROBE) continue;
+        for (k = 0; k < 2; k++) {   // where the tank would sit beside the pod, right and left
+            float lim = part_h(P) * 0.5f, off = clampf(py - P->y, -lim, lim), dx, dy;
+            float x = P->x + (k ? -1.0f : 1.0f) * (blueprint_side_hw_for(P, def, off) + blueprint_new_w(def) * 0.5f);
+            dx = x - px;
+            dy = P->y + off - py;
+            if (dx * dx + dy * dy <= radius * radius) return "NOT ON A COMMAND POD";
+        }
+    }
+    return NULL;
 }

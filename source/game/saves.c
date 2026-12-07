@@ -1,4 +1,5 @@
-// saves.c - "saves": three flight slots plus the AUTO and QUICK saves, LOAD / DELETE (confirmed) / RENAME / BACK.
+// saves.c - "saves": nine flight slots plus the AUTO and QUICK saves (6 rows to a page, < > or left / right
+// to turn the page), LOAD / DELETE (confirmed) / RENAME / BACK.
 #include <3ds.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,19 +19,18 @@
 #include "scene.h"
 #include "worldsave.h"
 #include "worldsave_fmt.h"
+#include "../core/saveslots.h"
 #include "../core/uiopt.h"
 
-#define SLOT_X 10.0f
-#define SLOT_W 300.0f
-#define SLOT_H 30.0f
-#define SLOT_Y0 34.0f
-#define SLOT_GAP 3.0f
+#define SLOT_X SAVESLOTS_ROW_X
+#define SLOT_W SAVESLOTS_ROW_W
+#define SLOT_H SAVESLOTS_ROW_H
 #define BTN_Y 202.0f
 #define BTN_H 32.0f
 #define BTN_W 72.0f      // LOAD, DELETE, RENAME, BACK side by side
 #define BTN_X(k) uiopt_mx(10.0f + (float)(k) * 76.0f, BTN_W)
 #define TEXT_X 90.0f     // row text starts right of the little pictures (saves_extra.c)
-#define NSLOT WORLDSAVE_FILES   // rows: slots 1..3, AUTO, QUICK
+#define NSLOT WORLDSAVE_FILES   // rows: slots 1..9, AUTO, QUICK
 
 static char s_first[NSLOT][48];   // "FALCON" - name part of the description, '_' as space
 static char s_rest[NSLOT][48];    // "EARTH ORBIT - T+00:12:05"
@@ -53,12 +53,15 @@ static int s_replace;   // 1 while "REPLACE CURRENT FLIGHT?" is up (LOAD over an
 static float s_t;
 static char s_msg[40];
 
-static float slot_y(int i) { return SLOT_Y0 + (float)i * (SLOT_H + SLOT_GAP); }
+static float slot_y(int i) { SlotRect r; saveslots_row_rect(i, &r); return r.y; }
 
 // "SLOT 2", "AUTOSAVE", "QUICKSAVE": what the top panel and the DELETE question call a row.
 static const char *slot_title(int i) {
-    static const char *const n[NSLOT] = { "SLOT 1", "SLOT 2", "SLOT 3", "AUTOSAVE", "QUICKSAVE" };
-    return n[i];
+    static char buf[24];
+    if (i == WORLDSAVE_AUTO) return "AUTOSAVE";
+    if (i == WORLDSAVE_QUICK) return "QUICKSAVE";
+    snprintf(buf, sizeof buf, "SLOT %d", i + 1);
+    return buf;
 }
 
 // r = worldsave_info / worldsave_info_buf result, desc its description.
@@ -75,11 +78,11 @@ static void set_slot(int i, int r, char *desc)
     s_pending &= ~(1 << i);
 }
 
-// Save worker -> save_pump: slot (user & 7) of read generation (user >> 3) has been read.
+// Save worker -> save_pump: slot (user & 15) of read generation (user >> 4) has been read.
 static void slot_read_done(void *data, size_t size, bool found, int user)
 {
-    int i = user & 7;
-    if ((user >> 3) == s_gen && i < NSLOT && (s_pending & (1 << i))) {
+    int i = user & 15;   // 4 bits: NSLOT is 11
+    if ((user >> 4) == s_gen && i < NSLOT && (s_pending & (1 << i))) {
         char desc[80];
         desc[0] = 0;
         set_slot(i, worldsave_info_buf(i, data, size, found, desc, (int)sizeof desc), desc);
@@ -100,7 +103,7 @@ static void refresh(void)
     }
     s_pending = (1 << NSLOT) - 1;
     for (int i = 0; i < NSLOT; i++)
-        if (!worldsave_read_async(i, slot_read_done, (s_gen << 3) | i)) {
+        if (!worldsave_read_async(i, slot_read_done, (s_gen << 4) | i)) {
             // could not queue (path too long): read it here, a stall beats a slot that never shows
             char desc[80];
             desc[0] = 0;
@@ -129,6 +132,13 @@ static void select_slot(int i)
     s_armed = i;
 }
 
+// A tap on a page arrow or left / right: the page turns, the pick stays in the same place on it.
+static void turn_page(int dir)
+{
+    int to = saveslots_flip(s_sel, dir, NSLOT);
+    if (to != s_sel) select_slot(to);
+}
+
 extern const Scene scene_saves;
 
 // Save worker -> save_pump: the slot LOAD asked for has been read; decode it and fly.
@@ -137,7 +147,7 @@ static void load_read_done(void *data, size_t size, bool found, int user)
     (void)found;
     // Still the same visit and still on this screen (BACK is blocked while loading, but the
     // scene could have been changed from elsewhere): else the bytes are dropped.
-    if (s_loading && user == ((s_gen << 3) | s_sel) && scene_current() == &scene_saves) {
+    if (s_loading && user == ((s_gen << 4) | s_sel) && scene_current() == &scene_saves) {
         s_loading = 0;
         if (worldsave_load_buf(s_sel, data, size) == 0) {
             fx_clear();   // no smoke or debris sparks from the previous flight
@@ -151,7 +161,7 @@ static void load_read_done(void *data, size_t size, bool found, int user)
 static void load_now(void)
 {
     s_replace = 0;
-    if (worldsave_read_async(s_sel, load_read_done, (s_gen << 3) | s_sel)) s_loading = 1;
+    if (worldsave_read_async(s_sel, load_read_done, (s_gen << 4) | s_sel)) s_loading = 1;
     else snprintf(s_msg, sizeof s_msg, "CANNOT LOAD THIS SAVE");
 }
 
@@ -234,9 +244,17 @@ static void saves_update(float dt)
         else if (input_pressed(KEY_B) || ui_tap(170, 140, 120, 40)) s_confirm = 0;
         return;
     }
-    if (input_repeat(KEY_DUP, 20, 8)) select_slot((s_sel + NSLOT - 1) % NSLOT);
-    if (input_repeat(KEY_DDOWN, 20, 8)) select_slot((s_sel + 1) % NSLOT);
-    for (int i = 0; i < NSLOT; i++)
+    if (input_repeat(KEY_DUP, 20, 8)) select_slot(saveslots_step(s_sel, -1, NSLOT));
+    if (input_repeat(KEY_DDOWN, 20, 8)) select_slot(saveslots_step(s_sel, 1, NSLOT));
+    if (input_pressed(KEY_DLEFT)) turn_page(-1);
+    if (input_pressed(KEY_DRIGHT)) turn_page(1);
+    for (int a = 0; a < 2; a++) {
+        SlotRect ar;
+        saveslots_arrow_rect(a, &ar);
+        if (ui_tap(ar.x, ar.y, ar.w, ar.h)) turn_page(a ? 1 : -1);
+    }
+    int pg0 = saveslots_page_first(saveslots_page_of(s_sel));   // only the rows of the page on screen
+    for (int i = pg0; i < pg0 + SAVESLOTS_PAGE_ROWS && i < NSLOT; i++)
         if (ui_tap(SLOT_X, slot_y(i), SLOT_W, SLOT_H)) {
             // Same for every slot: the first tap picks it, a tap on the picked slot loads.
             if (s_armed == i) do_load();
@@ -285,11 +303,19 @@ static void saves_draw_bottom(void)
 {
     menu_bottom_bg(s_t);
     menu_bottom_heading("LOAD FLIGHT");
-    for (int i = 0; i < NSLOT; i++) {
+    SlotRect ar;
+    for (int a = 0; a < 2; a++) {
+        saveslots_arrow_rect(a, &ar);
+        ui_button(ar.x, ar.y, ar.w, ar.h, -1, a ? ">" : "<", 0);
+    }
+    int pg = saveslots_page_of(s_sel), pg0 = saveslots_page_first(pg);
+    font_drawf(BOT_W / 2, slot_y(pg0 + SAVESLOTS_PAGE_ROWS - 1) + SLOT_H + 3, 1.0f, UI_DIM, FONT_CENTER, "PAGE %d/%d", pg + 1,
+               saveslots_pages(NSLOT));
+    for (int i = pg0; i < pg0 + SAVESLOTS_PAGE_ROWS && i < NSLOT; i++) {
         float y = slot_y(i);
         ui_button(SLOT_X, y, SLOT_W, SLOT_H, -1, NULL, i == s_sel && !s_confirm && !s_replace && !s_loading ? UI_ON : 0);
         uint32_t col = i == s_sel ? UI_ACCENT : UI_TEXT;
-        if (i < WORLDSAVE_SLOTS) font_drawf(SLOT_X + 12, y + 7, 1.0f, col, FONT_BIG, "%d", i + 1);
+        if (i < WORLDSAVE_SLOTS) font_drawf(SLOT_X + 12, y + (SLOT_H - 16.0f) * 0.5f, 1.0f, col, FONT_BIG, "%d", i + 1);
         else font_draw(SLOT_X + 6, y + SLOT_H * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, worldsave_slot_label(i));
         if (s_pending & (1 << i)) {
             // not read yet: blank for a frame or two
@@ -298,8 +324,8 @@ static void saves_draw_bottom(void)
             if (saves_extra_name(i)[0]) {
                 font_draw(SLOT_X + TEXT_X, y + SLOT_H * 0.5f, 1.0f, col, FONT_LEFT | FONT_VCENTER, saves_extra_name(i));
             } else {
-                font_draw(SLOT_X + TEXT_X, y + 4, 1.0f, col, FONT_LEFT, s_first[i]);
-                font_draw(SLOT_X + TEXT_X, y + 16, 1.0f, UI_DIM, FONT_LEFT, s_rest[i]);
+                font_draw(SLOT_X + TEXT_X, y + 2, 1.0f, col, FONT_LEFT, s_first[i]);
+                font_draw(SLOT_X + TEXT_X, y + 12, 1.0f, UI_DIM, FONT_LEFT, s_rest[i]);
             }
         } else if (s_bad[i]) {
             font_draw(SLOT_X + TEXT_X, y + SLOT_H * 0.5f, 1.0f, UI_BAD, FONT_LEFT | FONT_VCENTER,

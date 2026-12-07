@@ -127,3 +127,21 @@ int upd_url(char *out, size_t cap, const char *base, const UpdInfo *u) {
     int n = snprintf(out, cap, "%s/releases/download/v%s/skytiller.cia", base, u->verText);
     return n > 0 && (size_t)n < cap ? 0 : -1;
 }
+
+// libcurl's CURLcode numbers (curl/curl.h), spelled out so this file needs no curl header.
+enum {
+    C_OK = 0, C_RESOLVE_PROXY = 5, C_RESOLVE_HOST = 6, C_CONNECT = 7, C_HTTP_ERROR = 22, C_PARTIAL_FILE = 18,
+    C_TIMEOUT = 28, C_SSL_CONNECT = 35, C_GOT_NOTHING = 52, C_SEND = 55, C_RECV = 56
+};
+
+int upd_transient(int curl, long http) {
+    switch (curl) {
+    case C_RESOLVE_PROXY: case C_RESOLVE_HOST: case C_CONNECT: case C_PARTIAL_FILE: case C_TIMEOUT:
+    case C_SSL_CONNECT: case C_GOT_NOTHING: case C_SEND: case C_RECV:
+        return 1;
+    case C_HTTP_ERROR:
+        return http == 429 || (http >= 500 && http <= 599);
+    default:                            // C_OK, cancel (42), write error (23), out of memory (27), bad certificate...
+        return 0;
+    }
+}
